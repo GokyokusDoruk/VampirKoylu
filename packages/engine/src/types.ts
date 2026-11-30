@@ -1,0 +1,212 @@
+// Oyun motorunun veri modelleri. Kurallar: docs/01-kurallar-state-machine.md
+
+export type PlayerId = string;
+
+/** Epoch milisaniye. Motor saati yalnızca olaylardan (`now`) öğrenir. */
+export type Millis = number;
+
+// ── Roller ────────────────────────────────────────────────────────────────
+
+export type RoleId =
+  | "VAMPIR"
+  | "KOYLU"
+  | "DUKTUR"
+  | "KAHIN"
+  | "YEDEK_KAHIN"
+  | "KUCUK_ENISTE"
+  | "BEKCI"
+  | "SARHOS"
+  | "AVCI"
+  | "SEVGILI";
+
+export type Team = "VAMPIR" | "KOYLU";
+
+/** Ölünce ekranda yazan kategori (karar S1). */
+export type RevealCategory = "VAMPIR" | "KOYLU" | "SEVGILI" | "KUCUK_ENISTE";
+
+/** Kahin'in gördüğü sonuç. */
+export type SeerResult = "VAMPIR" | "KOYLU";
+
+/** Gece sırası (docs/01 §3.6). Bekçi sonuçları diğer ziyaretlere bağlı olduğu için en sonda. */
+export type NightTurnKind = "VAMPIR" | "DUKTUR" | "KAHIN" | "SARHOS" | "BEKCI";
+
+export type RoleCounts = Partial<Record<RoleId, number>>;
+
+// ── Ayarlar ───────────────────────────────────────────────────────────────
+
+export type VotingMode = "OPEN" | "CLOSED";
+
+/** Oda kurucusunun lobide değiştirebildiği ayarlar. */
+export interface RoomSettings {
+  dayDurationMs: Millis; //          vars. 120 000
+  nightTurnMaxMs: Millis; //         vars. 30 000
+  nightTurnMinMs: Millis; //         vars. 20 000 (erken seçimde tur burada biter)
+  votingMode: VotingMode;
+  /** null → oyuncu sayısına göre varsayılan tablo (distribution.ts). */
+  customRoles: RoleCounts | null;
+}
+
+/** Oyun başında ayarlardan + sabitlerden + ses manifestinden donan yapılandırma. */
+export interface GameConfig extends Omit<RoomSettings, "customRoles"> {
+  lastCallMs: Millis; //             10 000 — "SON 10 SANİYE"
+  revengeMs: Millis; //              20 000 — Küçük Enişte seçimi
+  hunterAimMs: Millis; //            15 000
+  setupLookMs: Millis; //            10 000 — tanışma gecesi bakış adımları
+  deathRevealMs: Millis; //          ölen kişinin fotoğraf + rol gösterimi
+  voteRevealMs: Millis;
+  /** Anons süreleri; gece turu sayacı anons bittikten sonra başlar (S11). */
+  clipDurationsMs: Record<string, Millis>;
+}
+
+// ── Oyuncu ───────────────────────────────────────────────────────────────
+
+export type DeathCause =
+  | "VAMPIR" //        gece saldırısı
+  | "LINC" //          gündüz oylaması
+  | "AVCI_ATISI" //    Avcı'nın vurduğu
+  | "AVCI_BEDELI" //   vampir olmayanı vuran Avcı'nın kendisi
+  | "UZUNTU" //        Sevgili zinciri
+  | "INTIKAM" //       Küçük Enişte
+  | "AYRILDI"; //      host oyundan çıkardı (S9)
+
+export interface Death {
+  cause: DeathCause;
+  round: number;
+  /** Oyun boyunca artan ölüm sırası; deterministik sıralama için. */
+  seq: number;
+}
+
+export interface GamePlayer {
+  id: PlayerId;
+  role: RoleId;
+  alive: boolean;
+  death: Death | null;
+  /** Sevgili ise partnerinin kimliği. */
+  loverId: PlayerId | null;
+}
+
+// ── Gündüz ───────────────────────────────────────────────────────────────
+
+export interface DayState {
+  round: number;
+  /** oyVeren → hedef. Oy geri alınamaz; yalnızca Avcı atışıyla iade edilir. */
+  votes: Record<PlayerId, PlayerId>;
+  /** Bu gündüz oy kullanamayan (sarhoş) oyuncu. */
+  drunk: PlayerId | null;
+  lastCall: boolean;
+}
+
+export type VoteResult =
+  | { kind: "ELIMINATED"; target: PlayerId; counts: Record<PlayerId, number> }
+  | { kind: "TIE"; counts: Record<PlayerId, number> }
+  | { kind: "NO_VOTES" };
+
+// ── Gece ─────────────────────────────────────────────────────────────────
+
+export interface NightRecord {
+  round: number;
+  /** vampir → hedef. Tur boyunca değiştirilebilir (S3). */
+  vampireVotes: Record<PlayerId, PlayerId>;
+  vampireTarget: PlayerId | null;
+  /** Bekçi için "ziyaretçi" sayılan vampir. */
+  attackingVampire: PlayerId | null;
+  protect: PlayerId | null;
+  seer: { target: PlayerId; result: SeerResult } | null;
+  drunk: PlayerId | null;
+  watch: { target: PlayerId; seen: PlayerId | null } | null;
+}
+
+// ── Faz (state machine durumu) ──────────────────────────────────────────
+
+export type SetupStep =
+  | "LOOK_ROLE"
+  | "EYES_CLOSE"
+  | "VAMPIRES_LOOK"
+  | "VAMPIRES_SLEEP"
+  | "LOVERS_LOOK"
+  | "LOVERS_SLEEP"
+  | "WAKE";
+
+export type NightStage = "ANNOUNCE" | "ACT" | "CLOSE";
+
+export interface PendingDeath {
+  playerId: PlayerId;
+  cause: DeathCause;
+}
+
+/** Zincir bitince nereye dönüleceği. */
+export type ChainReturn =
+  | { kind: "DAY_RESUME"; remainingMs: Millis; lastCall: boolean }
+  | { kind: "AFTER_LYNCH" }
+  | { kind: "AFTER_DAWN" }
+  | { kind: "AFTER_REMOVAL"; resume: Phase };
+
+export interface DeathChainState {
+  queue: PendingDeath[];
+  /** Ölümü şu an ekranda gösterilen oyuncu. */
+  revealing: PendingDeath | null;
+  /** İntikam hakkı bekleyen Küçük Enişteler (ölüm sırasıyla). */
+  pendingRevenge: PlayerId[];
+  /** Şu an hedef seçen Küçük Enişte. */
+  activeRevenge: PlayerId | null;
+  returnTo: ChainReturn;
+}
+
+export type Phase =
+  | { kind: "SETUP"; step: SetupStep; endsAt: Millis }
+  | { kind: "DAY"; round: number; endsAt: Millis }
+  | { kind: "HUNTER_AIM"; round: number; endsAt: Millis; resumeRemainingMs: Millis }
+  | { kind: "VOTE_REVEAL"; round: number; endsAt: Millis; result: VoteResult }
+  | {
+      kind: "NIGHT";
+      round: number;
+      turn: NightTurnKind;
+      stage: NightStage;
+      endsAt: Millis;
+      /** ACT aşamasında: seçim yapılırsa turun en erken bitebileceği an (S11). */
+      minEndsAt: Millis | null;
+    }
+  | { kind: "DAWN"; round: number; endsAt: Millis; doctorSaved: boolean }
+  | { kind: "DEATH_CHAIN"; endsAt: Millis | null; chain: DeathChainState }
+  | { kind: "GAME_OVER"; result: GameResult };
+
+// ── Sonuç ───────────────────────────────────────────────────────────────
+
+export type Winner = "KOYLU" | "VAMPIR" | "SEVGILILER" | "BERABERE";
+
+export interface GameResult {
+  winner: Winner;
+  winners: PlayerId[];
+  endedAt: Millis;
+  /** Kahin bu oyunda öldüyse true → sonraki oyunda Yedek Kahin, Kahin olur. */
+  seerDied: boolean;
+}
+
+// ── Oyun durumu ─────────────────────────────────────────────────────────
+
+export interface GameState {
+  id: string;
+  startedAt: Millis;
+  config: GameConfig;
+  /** mulberry32 iç durumu; her rastgele çekimde ilerler. */
+  rng: number;
+  startingCount: number;
+  /** Sevgililerin kazandığı canlı sayısı eşiği (docs/01 §2). */
+  loversThreshold: number;
+  /** Oyuncuların masa/ekran sırası. */
+  order: PlayerId[];
+  players: Record<PlayerId, GamePlayer>;
+  /** Oyunda bulunan rollerin gece turları, sabit sırada (ölü sahipli olsa bile oynanır). */
+  nightTurns: NightTurnKind[];
+  phase: Phase;
+  round: number;
+  day: DayState | null;
+  night: NightRecord | null;
+  /** "Üst üste aynı kişi" kısıtları için önceki gecenin hedefleri. */
+  lastProtected: PlayerId | null;
+  lastDrunk: PlayerId | null;
+  hunterBulletUsed: boolean;
+  deathSeq: number;
+  /** Rol setini görmüş oyuncular (tanışma gecesi "Gördüm"). */
+  acknowledged: PlayerId[];
+}

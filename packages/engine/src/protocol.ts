@@ -1,0 +1,141 @@
+// İstemci ↔ sunucu mesajları ve oyuncuya özel görünüm (docs/02 §4).
+import type { ClipId } from "./narration.ts";
+import type {
+  GameResult, Millis, NightTurnKind, PlayerId, RevealCategory, RoleId,
+  RoomSettings, SeerResult, SetupStep, VoteResult,
+} from "./types.ts";
+
+// ── Motor olayları (sunucu → motor) ─────────────────────────────────────
+
+export type GameEvent =
+  | { type: "TICK"; now: Millis }
+  | { type: "ACK_ROLE"; by: PlayerId; now: Millis }
+  | { type: "DAY_VOTE"; by: PlayerId; target: PlayerId; now: Millis }
+  | { type: "HUNTER_FIRE"; by: PlayerId; now: Millis }
+  | { type: "HUNTER_TARGET"; by: PlayerId; target: PlayerId; now: Millis }
+  | { type: "NIGHT_PICK"; by: PlayerId; target: PlayerId; now: Millis }
+  | { type: "REVENGE_PICK"; by: PlayerId; target: PlayerId; now: Millis }
+  | { type: "REMOVE_PLAYER"; playerId: PlayerId; now: Millis };
+
+/** Motorun sunucudan istediği yan etkiler. */
+export type Effect =
+  | { type: "NARRATE"; clip: ClipId }
+  | { type: "GAME_ENDED"; result: GameResult };
+
+// ── İstemci → sunucu ────────────────────────────────────────────────────
+
+export type ClientMessage =
+  | { t: "CREATE_ROOM"; name: string; avatar: string | null }
+  | { t: "JOIN_ROOM"; code: string; name: string; avatar: string | null }
+  | { t: "RESUME"; code: string; token: string }
+  | { t: "UPDATE_SETTINGS"; settings: Partial<RoomSettings> }
+  | { t: "START_GAME" }
+  | { t: "PLAY_AGAIN" }
+  | { t: "KICK"; playerId: PlayerId }
+  | { t: "LEAVE" }
+  | { t: "GAME"; action: GameAction };
+
+/** Oyuncunun oyun içi niyeti; sunucu `by` ve `now` ekleyip GameEvent'e çevirir. */
+export type GameAction =
+  | { type: "ACK_ROLE" }
+  | { type: "DAY_VOTE"; target: PlayerId }
+  | { type: "HUNTER_FIRE" }
+  | { type: "HUNTER_TARGET"; target: PlayerId }
+  | { type: "NIGHT_PICK"; target: PlayerId }
+  | { type: "REVENGE_PICK"; target: PlayerId };
+
+// ── Sunucu → istemci ────────────────────────────────────────────────────
+
+export type ServerMessage =
+  | { t: "WELCOME"; code: string; playerId: PlayerId; token: string }
+  | { t: "SNAPSHOT"; view: PlayerView; serverNow: Millis }
+  | { t: "NARRATE"; clip: ClipId; serverNow: Millis } //  yalnızca anlatıcıya
+  | { t: "AVATARS"; avatars: Record<PlayerId, string | null> }
+  | { t: "ERROR"; code: ErrorCode; message: string };
+
+export type ErrorCode =
+  | "ODA_YOK"
+  | "ODA_DOLU"
+  | "OYUN_BASLADI"
+  | "AD_ALINMIS"
+  | "OTURUM_GECERSIZ"
+  | "YETKI_YOK"
+  | "GECERSIZ_HAMLE";
+
+// ── Oyuncuya özel görünüm ───────────────────────────────────────────────
+
+export interface PublicPlayer {
+  id: PlayerId;
+  name: string;
+  connected: boolean;
+  /** Bağlantı koptuysa ne zamandan beri (2 dk sonra host "Oyundan çıkar" görür). */
+  disconnectedSince: Millis | null;
+  isHost: boolean;
+  /** Oyun sırasında: canlı mı. */
+  alive: boolean | null;
+  /** Öldüyse açıklanan kategori. */
+  revealed: RevealCategory | null;
+}
+
+export interface PlayerView {
+  code: string;
+  status: "LOBBY" | "IN_GAME" | "POST_GAME";
+  me: { id: PlayerId; isHost: boolean; isNarrator: boolean };
+  players: PublicPlayer[];
+  settings: RoomSettings;
+  game: GameView | null;
+}
+
+export interface GameView {
+  round: number;
+  phase: PhaseView;
+  me: {
+    role: RoleId;
+    alive: boolean;
+    /** Vampirse diğer vampirler, Sevgiliyse partner. */
+    knownAllies: PlayerId[];
+  };
+  /** Ölüyse veya oyun bittiyse tüm roller (S6). */
+  allRoles: Record<PlayerId, RoleId> | null;
+}
+
+export type PhaseView =
+  | { kind: "SETUP"; step: SetupStep; endsAt: Millis; acknowledged: boolean; /** VAMPIRES_LOOK / LOVERS_LOOK sırasında yalnızca ilgililere. */ reveal: PlayerId[] | null }
+  | {
+      kind: "DAY";
+      endsAt: Millis;
+      lastCall: boolean;
+      canVote: boolean;
+      myVote: PlayerId | null;
+      drunk: boolean;
+      votedCount: number;
+      eligibleCount: number;
+      /** Yalnızca açık oylamada. */
+      votes: Record<PlayerId, PlayerId> | null;
+      canFire: boolean;
+    }
+  | { kind: "HUNTER_AIM"; endsAt: Millis; hunterId: PlayerId; amHunter: boolean }
+  | { kind: "VOTE_REVEAL"; endsAt: Millis; result: VoteResult }
+  | {
+      kind: "NIGHT";
+      turn: NightTurnKind;
+      stage: "ANNOUNCE" | "ACT" | "CLOSE";
+      endsAt: Millis;
+      /** Yalnızca sırası gelen canlı oyuncuda dolu; diğerleri karanlık ekran. */
+      myTurn: {
+        options: PlayerId[];
+        myPick: PlayerId | null;
+        /** Vampirler: diğer vampirlerin anlık seçimleri. */
+        allyPicks: Record<PlayerId, PlayerId> | null;
+        /** Kahin / Bekçi sonucu — yalnızca tur sürerken (kanıt yok ilkesi). */
+        result: { kind: "SEER"; target: PlayerId; result: SeerResult } | { kind: "WATCH"; target: PlayerId; seen: PlayerId | null } | null;
+      } | null;
+    }
+  | { kind: "DAWN"; endsAt: Millis; doctorSaved: boolean; nobodyDied: boolean }
+  | {
+      kind: "DEATH_CHAIN";
+      endsAt: Millis | null;
+      revealing: { playerId: PlayerId; category: RevealCategory; heartbreak: boolean } | null;
+      revenge: { enisteId: PlayerId; amEniste: boolean; options: PlayerId[] } | null;
+    }
+  | { kind: "GAME_OVER"; result: GameResult };
