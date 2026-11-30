@@ -1,0 +1,55 @@
+import { useCallback, useState } from "react";
+import { HomeScreen } from "./screens/HomeScreen.tsx";
+import { LobbyScreen } from "./screens/LobbyScreen.tsx";
+import { ProfileScreen } from "./screens/ProfileScreen.tsx";
+import { loadProfile, loadSession, saveProfile, saveSession, type Profile, type Session } from "./storage.ts";
+import { useRoom } from "./useRoom.ts";
+
+const codeFromUrl = () => new URLSearchParams(location.search).get("kod")?.replace(/\D/g, "").slice(0, 4) ?? "";
+
+export function App() {
+  const [profile, setProfile] = useState<Profile | null>(loadProfile);
+  const [editing, setEditing] = useState(false);
+  const [session, setSession] = useState<Session | null>(loadSession);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const startSession = (s: Session) => {
+    saveSession(s);
+    setNotice(null);
+    setSession(s);
+  };
+  const endSession = useCallback((reason: string | null) => {
+    saveSession(null);
+    setSession(null);
+    setNotice(reason);
+    if (location.search) history.replaceState(null, "", "/");
+  }, []);
+
+  if (!profile || editing) {
+    return (
+      <ProfileScreen
+        initial={profile}
+        onDone={(p) => {
+          saveProfile(p);
+          setProfile(p);
+          setEditing(false);
+        }}
+      />
+    );
+  }
+  if (session) return <Room key={`${session.code}:${session.token}`} session={session} onEnd={endSession} />;
+  return (
+    <HomeScreen
+      profile={profile}
+      initialCode={codeFromUrl()}
+      notice={notice}
+      onSession={startSession}
+      onEditProfile={() => setEditing(true)}
+    />
+  );
+}
+
+function Room({ session, onEnd }: { session: Session; onEnd: (reason: string | null) => void }) {
+  const room = useRoom(session, onEnd);
+  return <LobbyScreen room={room} onLeave={() => onEnd(null)} />;
+}

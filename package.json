@@ -4,6 +4,10 @@
   "packageManager": "pnpm@10.34.7",
   "scripts": {
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test"
+    "test": "pnpm -r --if-present test",
+    "build": "pnpm --filter @vk/web build",
+    "dev:server": "pnpm --filter @vk/server dev",
+    "dev:web": "pnpm --filter @vk/web dev",
+    "deploy": "pnpm build && pnpm --filter @vk/server deploy"
   }
 }
