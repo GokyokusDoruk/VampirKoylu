@@ -24,10 +24,28 @@ export type Effect =
 
 // ── İstemci → sunucu ────────────────────────────────────────────────────
 
+// Oda kurma / katılma HTTP ile yapılır, dönen token ile WebSocket'e bağlanılır.
+// POST /api/rooms               → CreateRoomRequest → JoinResponse
+// POST /api/rooms/:code/join    → CreateRoomRequest → JoinResponse
+// GET  /ws/:code (upgrade)      → ilk mesaj RESUME
+export interface CreateRoomRequest {
+  name: string;
+  /** 128×128 WebP data URL veya null. */
+  avatar: string | null;
+}
+export interface JoinResponse {
+  code: string;
+  playerId: PlayerId;
+  token: string;
+}
+export interface ErrorResponse {
+  error: ErrorCode;
+  message: string;
+}
+
+/** WebSocket üzerinden gönderilen mesajlar. İlk mesaj her zaman RESUME olmalı (ilk bağlanma da dahil). */
 export type ClientMessage =
-  | { t: "CREATE_ROOM"; name: string; avatar: string | null }
-  | { t: "JOIN_ROOM"; code: string; name: string; avatar: string | null }
-  | { t: "RESUME"; code: string; token: string }
+  | { t: "RESUME"; token: string }
   | { t: "UPDATE_SETTINGS"; settings: Partial<RoomSettings> }
   | { t: "START_GAME" }
   | { t: "PLAY_AGAIN" }
@@ -47,7 +65,7 @@ export type GameAction =
 // ── Sunucu → istemci ────────────────────────────────────────────────────
 
 export type ServerMessage =
-  | { t: "WELCOME"; code: string; playerId: PlayerId; token: string }
+  | { t: "WELCOME"; code: string; playerId: PlayerId }
   | { t: "SNAPSHOT"; view: PlayerView; serverNow: Millis }
   | { t: "NARRATE"; clip: ClipId; serverNow: Millis } //  yalnızca anlatıcıya
   | { t: "AVATARS"; avatars: Record<PlayerId, string | null> }
@@ -59,6 +77,7 @@ export type ErrorCode =
   | "OYUN_BASLADI"
   | "AD_ALINMIS"
   | "OTURUM_GECERSIZ"
+  | "KOD_GECERSIZ"
   | "YETKI_YOK"
   | "GECERSIZ_HAMLE";
 

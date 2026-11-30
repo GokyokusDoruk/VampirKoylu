@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import { createRoom, joinRoom, kickFromLobby, leaveRoom, markDisconnected, normalizeName, roomView, updateSettings, type RoomRecord } from "./room.ts";
+
+const never = () => false;
+const always = () => true;
+
+function lobby(): RoomRecord {
+  const r = createRoom("1234", "host", "h-hash", "Doruk", null, 1000);
+  if (!r.ok) throw new Error(r.message);
+  return r.value;
+}
+
+function add(room: RoomRecord, id: string, name: string, connected: (id: string) => boolean = always): RoomRecord {
+  const r = joinRoom(room, id, `${id}-hash`, name, null, 2000, connected);
+  if (!r.ok) throw new Error(r.message);
+  return r.value.room;
+}
+
+describe("oda kurma ve katılma", () => {
+  it("kuran kişi host ve anlatıcı olur", () => {
+    const r = lobby();
+    expect(r.hostId).toBe("host");
+    expect(r.narratorId).toBe("host");
+    expect(r.settings.dayDurationMs).toBe(120_000);
+  });
+
+  it("adı temizler ve sınırları uygular", () => {
+    expect(normalizeName("  Ali   Veli ")).toBe("Ali Veli");
+    expect(createRoom("1", "x", "h", "   ", null, 0).ok).toBe(false);
+    expect(createRoom("1", "x", "h", "a".repeat(17), null, 0).ok).toBe(false);
+  });
+
+  it("bozuk profil fotoğrafını reddeder", () => {
+    expect(createRoom("1", "x", "h", "Ali", "javascript:alert(1)", 0).ok).toBe(false);
+    expect(createRoom("1", "x", "h", "Ali", "data:image/webp;base64,AAAA", 0).ok).toBe(true);
+  });
+
+  it("bağlı bir oyuncunun adı (Türkçe büyük/küçük harf dahil) alınamaz", () => {
+    const r = add(lobby(), "p1", "İpek");
+    const dup = joinRoom(r, "p2", "x", "ipek", null, 0, always);
+    expect(dup.ok).toBe(false);
+    if (!dup.ok) expect(dup.error).toBe("AD_ALINMIS");
+  });
+
+  it("bağlı olmayan oyuncunun adıyla girilirse o oyuncu olarak geri dönülür ve token yenilenir", () => {
+    const r = add(lobby(), "p1", "Ece");
+    const back = joinRoom(r, "yeni-id", "yeni-hash", "Ece", null, 0, never);
+    expect(back.ok).toBe(true);
+    if (back.ok) {
+      expect(back.value.playerId).toBe("p1");
+      expect(back.value.rejoined).toBe(true);
+      expect(back.value.room.members.find((m) => m.id === "p1")!.tokenHash).toBe("yeni-hash");
+      expect(back.value.room.members).toHaveLength(2);
+    }
+  });
+
+  it("oyun başladıysa yeni oyuncu giremez ama eski oyuncu dönebilir", () => {
+    const r = { ...add(lobby(), "p1", "Ece"), status: "IN_GAME" as const };
+    expect(joinRoom(r, "p9", "x", "Yeni", null, 0, never).ok).toBe(false);
+    expect(joinRoom(r, "p9", "x", "Ece", null, 0, never).ok).toBe(true);
+  });
+
+  it("20 kişiden sonra oda dolar", () => {
+    let r = lobby();
+    for (let i = 1; i < 20; i++) r = add(r, `p${i}`, `Oyuncu${i}`);
+    const full = joinRoom(r, "p20", "x", "Fazla", null, 0, always);
+    expect(full.ok).toBe(false);
+    if (!full.ok) expect(full.error).toBe("ODA_DOLU");
+  });
+});
+
+describe("ayarlar, çıkarma, ayrılma", () => {
+  it("ayarları yalnızca host değiştirir ve sınırlar uygulanır", () => {
+    const r = add(lobby(), "p1", "Ece");
+    expect(updateSettings(r, "p1", { votingMode: "OPEN" }).ok).toBe(false);
+    expect(updateSettings(r, "host", { dayDurationMs: 5_000 }).ok).toBe(false);
+    expect(updateSettings(r, "host", { nightTurnMinMs: 40_000 }).ok).toBe(false);
+    const ok = updateSettings(r, "host", { votingMode: "OPEN", dayDurationMs: 90_000 });
+    expect(ok.ok && ok.value.settings.votingMode).toBe("OPEN");
+  });
+
+  it("host oyuncu çıkarabilir, başkası çıkaramaz", () => {
+    const r = add(add(lobby(), "p1", "Ece"), "p2", "Can");
+    expect(kickFromLobby(r, "p1", "p2").ok).toBe(false);
+    const k = kickFromLobby(r, "host", "p2");
+    expect(k.ok && k.value.members.map((m) => m.id)).toEqual(["host", "p1"]);
+  });
+
+  it("host ayrılırsa en eski üye host ve anlatıcı olur; son kişi çıkınca oda kapanır", () => {
+    const r = add(add(lobby(), "p1", "Ece"), "p2", "Can");
+    const l = leaveRoom(r, "host");
+    expect(l.ok && l.value?.hostId).toBe("p1");
+    expect(l.ok && l.value?.narratorId).toBe("p1");
+    const alone = leaveRoom(lobby(), "host");
+    expect(alone.ok && alone.value).toBeNull();
+  });
+});
+
+describe("görünüm", () => {
+  it("kopma zamanını yalnızca bağlı değilken gösterir", () => {
+    const r = markDisconnected(add(lobby(), "p1", "Ece"), "p1", 5000);
+    const off = roomView(r, "host", (id) => id === "host");
+    expect(off.players.find((p) => p.id === "p1")).toMatchObject({ connected: false, disconnectedSince: 5000 });
+    expect(off.me).toEqual({ id: "host", isHost: true, isNarrator: true });
+    const on = roomView(r, "p1", always);
+    expect(on.players.find((p) => p.id === "p1")!.disconnectedSince).toBeNull();
+  });
+
+  it("görünüm token özeti veya profil fotoğrafı içermez", () => {
+    const text = JSON.stringify(roomView(add(lobby(), "p1", "Ece"), "p1", always));
+    expect(text).not.toContain("hash");
+    expect(text).not.toContain("avatar");
+  });
+});

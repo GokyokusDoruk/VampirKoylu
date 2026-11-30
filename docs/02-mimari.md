@@ -62,11 +62,13 @@ Next.js kullanmıyoruz: sunucu tarafında sayfa üretmeye (SSR) ihtiyaç yok, Ca
 
 ## 4. Protokol
 
+- **Oda kurma / katılma (HTTP):** `POST /api/rooms` ve `POST /api/rooms/:kod/join` → `{kod, playerId, token}`. Kod sunucuda rastgele seçilir, doluysa başka kod denenir.
+- **WebSocket:** `GET /ws/:kod`. İlk mesaj her zaman `RESUME {token}`. İlk bağlanma ile yeniden bağlanma aynı yoldan geçer.
 - **İstemci → sunucu:** yalnızca niyet (`protocol.ts` → `ClientMessage`).
 - **Sunucu → istemci:**
   - `SNAPSHOT` — o oyuncunun **tam** kişisel görünümü + `serverNow`. Her durum değişiminde ve her bağlanmada gönderilir. Fark (diff) yok; görünüm birkaç KB.
   - `NARRATE` — yalnızca anlatıcı telefona: "şu anonsu çal".
-  - `AVATARS` — profil fotoğrafları ayrı ve bir kez gönderilir (görünüm şişmesin).
+  - `AVATARS` — profil fotoğrafları ayrı gönderilir: bağlanınca hepsi, sonra yalnızca değişenler (istemci birleştirir).
   - `ERROR`.
 - **Zaman:** Görünümdeki tüm süreler mutlak `endsAt`; istemci `serverNow` ile saat farkını düzeltir.
 - **Kimlik:** Odaya ilk girişte 128 bit rastgele `sessionToken`; sunucu yalnızca özetini (hash) saklar, telefon `localStorage`'da `{kod, token}` tutar.

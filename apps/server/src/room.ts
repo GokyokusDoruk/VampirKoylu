@@ -1,0 +1,203 @@
+// Oda (lobi) mantığı — saf fonksiyonlar. Durable Object yalnızca bunları çağırır ve sonucu kaydeder.
+import {
+  MAX_PLAYERS,
+  type ErrorCode,
+  type GameState,
+  type Millis,
+  type PlayerId,
+  type PlayerView,
+  type RoomSettings,
+} from "@vk/engine";
+
+/** Kopan oyuncu bu süreden sonra host'un ekranında "Oyundan çıkar" ile görünür (S9). */
+export const RECONNECT_GRACE_MS = 2 * 60_000;
+export const MAX_NAME_LENGTH = 16;
+export const MAX_AVATAR_CHARS = 60_000;
+
+export const DEFAULT_SETTINGS: RoomSettings = {
+  dayDurationMs: 120_000,
+  nightTurnMaxMs: 30_000,
+  nightTurnMinMs: 20_000,
+  votingMode: "CLOSED",
+  customRoles: null,
+};
+
+export interface Member {
+  id: PlayerId;
+  name: string;
+  avatar: string | null;
+  /** sessionToken'ın SHA-256 özeti; token'ın kendisi saklanmaz. */
+  tokenHash: string;
+  joinedAt: Millis;
+  /** null = bağlı (veya hiç bağlanmadı ama yeni katıldı). */
+  disconnectedSince: Millis | null;
+}
+
+export interface RoomRecord {
+  code: string;
+  createdAt: Millis;
+  status: "LOBBY" | "IN_GAME" | "POST_GAME";
+  hostId: PlayerId;
+  narratorId: PlayerId;
+  members: Member[];
+  settings: RoomSettings;
+  /** Önceki oyunda Polis öldüyse sonraki oyunda Polis olacak Yedek Polis. */
+  forcedPolis: PlayerId | null;
+  game: GameState | null;
+}
+
+export type Result<T> = { ok: true; value: T } | { ok: false; error: ErrorCode; message: string };
+
+const ok = <T>(value: T): Result<T> => ({ ok: true, value });
+const fail = <T>(error: ErrorCode, message: string): Result<T> => ({ ok: false, error, message });
+
+export function normalizeName(raw: string): string {
+  return raw.normalize("NFC").replace(/\s+/g, " ").trim();
+}
+
+const sameName = (a: string, b: string) => a.toLocaleLowerCase("tr") === b.toLocaleLowerCase("tr");
+
+function validateProfile(rawName: string, avatar: string | null): Result<{ name: string; avatar: string | null }> {
+  const name = normalizeName(rawName);
+  if (name.length < 1 || name.length > MAX_NAME_LENGTH) {
+    return fail("GECERSIZ_HAMLE", `Kullanıcı adı 1–${MAX_NAME_LENGTH} karakter olmalı`);
+  }
+  if (avatar !== null) {
+    if (avatar.length > MAX_AVATAR_CHARS || !/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(avatar)) {
+      return fail("GECERSIZ_HAMLE", "Profil fotoğrafı geçersiz veya çok büyük");
+    }
+  }
+  return ok({ name, avatar });
+}
+
+export function createRoom(
+  code: string,
+  playerId: PlayerId,
+  tokenHash: string,
+  rawName: string,
+  avatar: string | null,
+  now: Millis,
+): Result<RoomRecord> {
+  const profile = validateProfile(rawName, avatar);
+  if (!profile.ok) return profile;
+  return ok({
+    code,
+    createdAt: now,
+    status: "LOBBY",
+    hostId: playerId,
+    narratorId: playerId,
+    members: [{ id: playerId, ...profile.value, tokenHash, joinedAt: now, disconnectedSince: null }],
+    settings: { ...DEFAULT_SETTINGS },
+    forcedPolis: null,
+    game: null,
+  });
+}
+
+/**
+ * Odaya katılma. Aynı ad, bağlı olmayan bir üyeye aitse o üyenin yerine geçilir
+ * (token kaybolduğunda geri dönme yolu, docs/01 §8) ve token yenilenir.
+ */
+export function joinRoom(
+  room: RoomRecord,
+  newPlayerId: PlayerId,
+  tokenHash: string,
+  rawName: string,
+  avatar: string | null,
+  now: Millis,
+  isConnected: (id: PlayerId) => boolean,
+): Result<{ room: RoomRecord; playerId: PlayerId; rejoined: boolean }> {
+  const profile = validateProfile(rawName, avatar);
+  if (!profile.ok) return profile;
+  const { name } = profile.value;
+
+  const existing = room.members.find((m) => sameName(m.name, name));
+  if (existing) {
+    if (isConnected(existing.id)) return fail("AD_ALINMIS", "Bu kullanıcı adı odada kullanılıyor");
+    const members = room.members.map((m) =>
+      m.id === existing.id ? { ...m, tokenHash, avatar: profile.value.avatar ?? m.avatar } : m,
+    );
+    return ok({ room: { ...room, members }, playerId: existing.id, rejoined: true });
+  }
+
+  if (room.status === "IN_GAME") return fail("OYUN_BASLADI", "Oyun başladı; yalnızca oyundaki oyuncular geri dönebilir");
+  if (room.members.length >= MAX_PLAYERS) return fail("ODA_DOLU", `Oda dolu (en fazla ${MAX_PLAYERS} kişi)`);
+
+  const member: Member = { id: newPlayerId, ...profile.value, tokenHash, joinedAt: now, disconnectedSince: null };
+  return ok({ room: { ...room, members: [...room.members, member] }, playerId: newPlayerId, rejoined: false });
+}
+
+export function findByTokenHash(room: RoomRecord, tokenHash: string): Member | undefined {
+  return room.members.find((m) => m.tokenHash === tokenHash);
+}
+
+export function markConnected(room: RoomRecord, playerId: PlayerId): RoomRecord {
+  return { ...room, members: room.members.map((m) => (m.id === playerId ? { ...m, disconnectedSince: null } : m)) };
+}
+
+export function markDisconnected(room: RoomRecord, playerId: PlayerId, now: Millis): RoomRecord {
+  return {
+    ...room,
+    members: room.members.map((m) => (m.id === playerId && m.disconnectedSince === null ? { ...m, disconnectedSince: now } : m)),
+  };
+}
+
+export function updateSettings(room: RoomRecord, by: PlayerId, patch: Partial<RoomSettings>): Result<RoomRecord> {
+  if (by !== room.hostId) return fail("YETKI_YOK", "Ayarları yalnızca oda kurucusu değiştirebilir");
+  if (room.status === "IN_GAME") return fail("OYUN_BASLADI", "Oyun sırasında ayar değişmez");
+  const s = { ...room.settings, ...patch };
+  const inRange = (v: number, min: number, max: number) => Number.isInteger(v) && v >= min && v <= max;
+  if (!inRange(s.dayDurationMs, 30_000, 600_000)) return fail("GECERSIZ_HAMLE", "Gündüz süresi 30 sn – 10 dk olmalı");
+  if (!inRange(s.nightTurnMaxMs, 10_000, 120_000)) return fail("GECERSIZ_HAMLE", "Gece tur süresi 10 sn – 2 dk olmalı");
+  if (!inRange(s.nightTurnMinMs, 5_000, s.nightTurnMaxMs)) return fail("GECERSIZ_HAMLE", "En kısa tur süresi en uzun süreyi aşamaz");
+  if (s.votingMode !== "OPEN" && s.votingMode !== "CLOSED") return fail("GECERSIZ_HAMLE", "Oylama tipi geçersiz");
+  return ok({ ...room, settings: s });
+}
+
+/** Lobide host herkesi çıkarabilir. Oyun sırasında çıkarma motora (REMOVE_PLAYER) gider — Task 4. */
+export function kickFromLobby(room: RoomRecord, by: PlayerId, target: PlayerId): Result<RoomRecord> {
+  if (by !== room.hostId) return fail("YETKI_YOK", "Oyuncuyu yalnızca oda kurucusu çıkarabilir");
+  if (target === by) return fail("GECERSIZ_HAMLE", "Kendini çıkaramazsın");
+  if (room.status === "IN_GAME") return fail("GECERSIZ_HAMLE", "Oyun sırasında çıkarma henüz desteklenmiyor");
+  if (!room.members.some((m) => m.id === target)) return fail("GECERSIZ_HAMLE", "Oyuncu bulunamadı");
+  return ok(removeMember(room, target));
+}
+
+/** Lobiden ayrılma. Odada kimse kalmazsa null döner (oda kapanır). */
+export function leaveRoom(room: RoomRecord, playerId: PlayerId): Result<RoomRecord | null> {
+  if (room.status === "IN_GAME") return fail("OYUN_BASLADI", "Oyun sırasında ayrılmak için host seni oyundan çıkarmalı");
+  const next = removeMember(room, playerId);
+  return ok(next.members.length === 0 ? null : next);
+}
+
+function removeMember(room: RoomRecord, playerId: PlayerId): RoomRecord {
+  const members = room.members.filter((m) => m.id !== playerId);
+  const successor = members[0]?.id ?? room.hostId; // en eski üye
+  return {
+    ...room,
+    members,
+    hostId: room.hostId === playerId ? successor : room.hostId,
+    narratorId: room.narratorId === playerId ? successor : room.narratorId,
+    forcedPolis: room.forcedPolis === playerId ? null : room.forcedPolis,
+  };
+}
+
+/** Oyuncuya özel görünüm (oyun görünümü Task 4'te motorun viewFor'u ile dolacak). */
+export function roomView(room: RoomRecord, playerId: PlayerId, isConnected: (id: PlayerId) => boolean): PlayerView {
+  return {
+    code: room.code,
+    status: room.status,
+    me: { id: playerId, isHost: playerId === room.hostId, isNarrator: playerId === room.narratorId },
+    players: room.members.map((m) => ({
+      id: m.id,
+      name: m.name,
+      connected: isConnected(m.id),
+      disconnectedSince: isConnected(m.id) ? null : m.disconnectedSince,
+      isHost: m.id === room.hostId,
+      alive: null,
+      revealed: null,
+    })),
+    settings: room.settings,
+    game: null,
+    music: null,
+  };
+}
