@@ -36,3 +36,21 @@ export type ClipId =
   | "WIN_VAMPIR"
   | "WIN_SEVGILILER"
   | "WIN_BERABERE";
+
+// ── Müzik (docs/02 §8) ──────────────────────────────────────────────────
+
+/** Anlatıcı telefonda oda kurucusunun seçtiği dosyalarla doldurulan müzik yuvaları. */
+export type MusicCue = "NIGHT_AMBIENCE" | "DAY_INTRO" | "DAY_LOOP" | "DOCTOR_THEME";
+
+export const MUSIC_CUES: readonly MusicCue[] = ["NIGHT_AMBIENCE", "DAY_INTRO", "DAY_LOOP", "DOCTOR_THEME"];
+
+export interface MusicState {
+  cue: MusicCue;
+  loop: boolean;
+  /** 0–1 kazanç (Web Audio GainNode). */
+  volume: number;
+  /** Tek seferlik parçalar için üst süre; sonunda kısılarak susar. */
+  maxMs: number | null;
+  /** Bu parçanın başladığı an — yeniden bağlanan anlatıcı aynı parçayı yeniden başlatmaz. */
+  since: number;
+}

@@ -1,5 +1,5 @@
 // İstemci ↔ sunucu mesajları ve oyuncuya özel görünüm (docs/02 §4).
-import type { ClipId } from "./narration.ts";
+import type { ClipId, MusicState } from "./narration.ts";
 import type {
   GameResult, Millis, NightTurnKind, PlayerId, RevealCategory, RoleId,
   RoomSettings, SeerResult, SetupStep, VoteResult,
@@ -84,6 +84,8 @@ export interface PlayerView {
   players: PublicPlayer[];
   settings: RoomSettings;
   game: GameView | null;
+  /** Yalnızca anlatıcı telefonda dolu: şu an çalması gereken müzik (yeniden bağlanınca da doğru parça). */
+  music: MusicState | null;
 }
 
 export interface GameView {
@@ -103,6 +105,7 @@ export type PhaseView =
   | { kind: "SETUP"; step: SetupStep; endsAt: Millis; acknowledged: boolean; /** VAMPIRES_LOOK / LOVERS_LOOK sırasında yalnızca ilgililere. */ reveal: PlayerId[] | null }
   | {
       kind: "DAY";
+      stage: "INTRO" | "OPEN";
       endsAt: Millis;
       lastCall: boolean;
       canVote: boolean;
@@ -115,7 +118,7 @@ export type PhaseView =
       canFire: boolean;
     }
   | { kind: "HUNTER_AIM"; endsAt: Millis; hunterId: PlayerId; amHunter: boolean }
-  | { kind: "VOTE_REVEAL"; endsAt: Millis; result: VoteResult }
+  | { kind: "VOTE_REVEAL"; stage: "SUSPENSE" | "RESULT"; endsAt: Millis; result: VoteResult }
   | {
       kind: "NIGHT";
       turn: NightTurnKind;

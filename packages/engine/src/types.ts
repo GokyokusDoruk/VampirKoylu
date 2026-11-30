@@ -54,6 +54,8 @@ export interface GameConfig extends Omit<RoomSettings, "customRoles"> {
   setupLookMs: Millis; //            10 000 — tanışma gecesi bakış adımları
   deathRevealMs: Millis; //          ölen kişinin fotoğraf + rol gösterimi
   voteRevealMs: Millis;
+  dayIntroMs: Millis; //            10 000 — DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"
+  lynchSuspenseMs: Millis; //       8 000 — ölmeden önce gerilim şarkısı
   /** Anons süreleri; gece turu sayacı anons bittikten sonra başlar (S11). */
   clipDurationsMs: Record<string, Millis>;
 }
@@ -154,9 +156,11 @@ export interface DeathChainState {
 
 export type Phase =
   | { kind: "SETUP"; step: SetupStep; endsAt: Millis }
-  | { kind: "DAY"; round: number; endsAt: Millis }
+  /** INTRO: DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"; OPEN: sayaç ve oylama. */
+  | { kind: "DAY"; round: number; stage: "INTRO" | "OPEN"; endsAt: Millis }
   | { kind: "HUNTER_AIM"; round: number; endsAt: Millis; resumeRemainingMs: Millis }
-  | { kind: "VOTE_REVEAL"; round: number; endsAt: Millis; result: VoteResult }
+  /** SUSPENSE: ölecek kişi görünür, gerilim şarkısı çalar; RESULT: sonuç ekranı. */
+  | { kind: "VOTE_REVEAL"; round: number; stage: "SUSPENSE" | "RESULT"; endsAt: Millis; result: VoteResult }
   | {
       kind: "NIGHT";
       round: number;

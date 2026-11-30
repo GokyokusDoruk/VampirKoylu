@@ -99,6 +99,7 @@ Her bakış adımı sabit süredir (öneri 10 sn) ve **erken bitmez** (§6.2).
 
 ### 3.4 DAY (gündüz)
 
+- Gündüz başında `DAY_INTRO` sesi çalar (en fazla 10 sn) → ekranlarda **GÜNDÜZ BAŞLADI** → sayaç başlar ve `DAY_LOOP` %50 seste döngüde çalar (docs/02 §8).
 - Sayaç **2 dakika** (host değiştirebilir). Anons: "Tartışma başlasın".
 - Sayaç boyunca her canlı ve sarhoş olmayan oyuncu **bir kez** oy verir; **oy geri alınamaz**.
 - Açık oylama: kim kime oy verdiği canlı görünür. Kapalı oylama: yalnızca "X kişi oy verdi" görünür, kimin kime verdiği hiç gösterilmez.
@@ -113,7 +114,7 @@ Her bakış adımı sabit süredir (öneri 10 sn) ve **erken bitmez** (§6.2).
 ### 3.5 VOTE_REVEAL
 
 1. Sayaç biter → oylar sayılır.
-2. En çok oyu alan **tek kişi** varsa: tüm ekranlarda fotoğrafı + adı → ardından rolü (KÜÇÜK ENİŞTE / SEVGİLİ / KÖYLÜ / VAMPİR) → DEATH_CHAIN.
+2. En çok oyu alan **tek kişi** varsa: tüm ekranlarda fotoğrafı + adı, gerilim şarkısı (`DOCTOR_THEME`) ~8 sn çalar → ardından rolü (KÜÇÜK ENİŞTE / SEVGİLİ / KÖYLÜ / VAMPİR) → DEATH_CHAIN.
 3. Eşitlik veya hiç oy yok: "Kimse ölmedi".
 4. WIN_CHECK → "Geceye geçiliyor" → NIGHT.
 
