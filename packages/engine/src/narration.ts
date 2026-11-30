@@ -40,9 +40,9 @@ export type ClipId =
 // ── Müzik (docs/02 §8) ──────────────────────────────────────────────────
 
 /** Anlatıcı telefonda oda kurucusunun seçtiği dosyalarla doldurulan müzik yuvaları. */
-export type MusicCue = "NIGHT_AMBIENCE" | "DAY_INTRO" | "DAY_LOOP" | "DOCTOR_THEME";
+export type MusicCue = "NIGHT_AMBIENCE" | "DAY_INTRO" | "DAY_LOOP" | "DOCTOR_THEME" | "POLICE_THEME";
 
-export const MUSIC_CUES: readonly MusicCue[] = ["NIGHT_AMBIENCE", "DAY_INTRO", "DAY_LOOP", "DOCTOR_THEME"];
+export const MUSIC_CUES: readonly MusicCue[] = ["NIGHT_AMBIENCE", "DAY_INTRO", "DAY_LOOP", "DOCTOR_THEME", "POLICE_THEME"];
 
 export interface MusicState {
   cue: MusicCue;

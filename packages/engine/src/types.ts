@@ -11,8 +11,8 @@ export type RoleId =
   | "VAMPIR"
   | "KOYLU"
   | "DUKTUR"
-  | "KAHIN"
-  | "YEDEK_KAHIN"
+  | "POLIS"
+  | "YEDEK_POLIS"
   | "KUCUK_ENISTE"
   | "BEKCI"
   | "SARHOS"
@@ -24,11 +24,11 @@ export type Team = "VAMPIR" | "KOYLU";
 /** Ölünce ekranda yazan kategori (karar S1). */
 export type RevealCategory = "VAMPIR" | "KOYLU" | "SEVGILI" | "KUCUK_ENISTE";
 
-/** Kahin'in gördüğü sonuç. */
+/** Polis'in gördüğü sonuç. */
 export type SeerResult = "VAMPIR" | "KOYLU";
 
 /** Gece sırası (docs/01 §3.6). Bekçi sonuçları diğer ziyaretlere bağlı olduğu için en sonda. */
-export type NightTurnKind = "VAMPIR" | "DUKTUR" | "KAHIN" | "SARHOS" | "BEKCI";
+export type NightTurnKind = "VAMPIR" | "DUKTUR" | "POLIS" | "SARHOS" | "BEKCI";
 
 export type RoleCounts = Partial<Record<RoleId, number>>;
 
@@ -182,7 +182,7 @@ export interface GameResult {
   winner: Winner;
   winners: PlayerId[];
   endedAt: Millis;
-  /** Kahin bu oyunda öldüyse true → sonraki oyunda Yedek Kahin, Kahin olur. */
+  /** Polis bu oyunda öldüyse true → sonraki oyunda Yedek Polis, Polis olur. */
   seerDied: boolean;
 }
 

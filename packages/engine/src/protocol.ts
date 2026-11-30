@@ -130,7 +130,7 @@ export type PhaseView =
         myPick: PlayerId | null;
         /** Vampirler: diğer vampirlerin anlık seçimleri. */
         allyPicks: Record<PlayerId, PlayerId> | null;
-        /** Kahin / Bekçi sonucu — yalnızca tur sürerken (kanıt yok ilkesi). */
+        /** Polis / Bekçi sonucu — yalnızca tur sürerken (kanıt yok ilkesi). */
         result: { kind: "SEER"; target: PlayerId; result: SeerResult } | { kind: "WATCH"; target: PlayerId; seen: PlayerId | null } | null;
       } | null;
     }

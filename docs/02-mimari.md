@@ -102,6 +102,7 @@ viewFor(state: GameState, playerId: PlayerId): GameView
 |---|---|---|---|
 | `NIGHT_AMBIENCE` | "Geceye geçiliyor"dan sabah "Herkes gözlerini açsın"a kadar | Döngü | %50 |
 | `DOCTOR_THEME` | Gece: Duktur sırasının anonsu bitince → "Duktur gözlerini kapatsın" anonsuna kadar. Bu sürede gece ambiyansı duraklar. Duktur ölmüş olsa bile çalar, yoksa ses ölümü ele verir. | Döngü | %100 |
+| `POLICE_THEME` | Gece: Polis sırasının anonsu bitince → "Polis gözlerini kapatsın" anonsuna kadar. Gece ambiyansı duraklar. Polis ölmüş olsa bile çalar. | Döngü | %100 |
 | `DAY_INTRO` | Her gündüzün başında bir kez → sonra ekranda **GÜNDÜZ BAŞLADI** yazar | Tek sefer, en fazla 10 sn, sonra kısılarak susar | %100 |
 | `DAY_LOOP` | Gündüz 2 dk sayacı başlayınca; Avcı nişan alırken duraklar | Döngü | %50 |
 | `DOCTOR_THEME` (gerilim) | Oylama bitti, biri ölecek: fotoğrafı + adı görünür, şarkı ~8 sn çalar, **sonra** rolü açıklanır. Eşitlikte çalmaz. | Tek sefer | %100 |
@@ -110,12 +111,12 @@ Müzik yalnızca anlatıcı telefonda çalar. Motor hangi parçanın çalacağı
 
 ### 8.2 Ses dosyaları — YouTube'dan değil, anlatıcı telefondan
 
-Verilen dört bağlantı başkalarına ait içerik: bir TV programının jeneriği, bir TV yayınından kesit, bir şirketin videosu ve bir ambiyans kanalı. Bunlar:
+Verilen beş bağlantı da başkalarına ait içerik: iki TV dizisi/programı müziği, bir TV yayınından kesit, bir şirketin videosu ve bir ambiyans kanalı. Bunlar:
 
 - **Siteye gömülüp herkese açık bir domainden yayınlanamaz:** telif hakkı sahiplerine ait.
 - **YouTube oynatıcısıyla da çalınamaz:** oyunun ortasında reklam girebilir. iOS'ta YouTube oynatıcısının sesi koddan kısılamaz, yani %50 kısıklık uygulanamaz. YouTube kuralları da oynatıcının gizlenmesine izin vermez.
 
-**Çözüm:** Lobide oda kurucusunun telefonunda **"Sesler"** ekranı olur. Her yuva (`NIGHT_AMBIENCE`, `DAY_INTRO`, `DAY_LOOP`, `DOCTOR_THEME`) için kurucu kendi telefonundan bir ses dosyası seçer. Dosyalar yalnızca o telefonun tarayıcı deposunda (IndexedDB) kalır, sunucuya yüklenmez, domainde yayınlanmaz. Bir sonraki oyunlarda yeniden seçmek gerekmez. Yuvası boş kalan efekt sessiz geçer. İstenirse gece ambiyansı için telifsiz (CC0) bir cırcır böceği/kurt sesi varsayılan olarak pakete eklenebilir.
+**Çözüm:** Lobide oda kurucusunun telefonunda **"Sesler"** ekranı olur. Her yuva (`NIGHT_AMBIENCE`, `DAY_INTRO`, `DAY_LOOP`, `DOCTOR_THEME`, `POLICE_THEME`) için kurucu kendi telefonundan bir ses dosyası seçer. Dosyalar yalnızca o telefonun tarayıcı deposunda (IndexedDB) kalır, sunucuya yüklenmez, domainde yayınlanmaz. Bir sonraki oyunlarda yeniden seçmek gerekmez. Yuvası boş kalan efekt sessiz geçer. İstenirse gece ambiyansı için telifsiz (CC0) bir cırcır böceği/kurt sesi varsayılan olarak pakete eklenebilir.
 
 ### 8.3 Ses seviyesi
 iOS Safari'de `<audio>.volume` salt okunurdur. Bu yüzden tüm sesler Web Audio API üzerinden çalınır. İki kanal vardır: **müzik** (parça başına kazanç: %50 / %100) ve **anons** (%100). Anons çalarken müzik kısa süreliğine kısılır (ducking).

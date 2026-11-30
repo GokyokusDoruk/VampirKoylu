@@ -20,7 +20,7 @@
 
 Sevgililer **ayrı rol slotudur** (2 oyuncuya "Sevgili" kartı verilir). Orijinal tabloda 9–11 kişi satırlarının toplamı tutmadığı için düzeltildi; 12 ve sonrası aynen korundu.
 
-| Kişi | V | Duktur | Kahin | Yedek K. | Enişte | Bekçi | Sarhoş | Avcı | Sevgili | Köylü |
+| Kişi | V | Duktur | Polis | Yedek K. | Enişte | Bekçi | Sarhoş | Avcı | Sevgili | Köylü |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 4 | 1 | 1 | 1 | | | | | | | 1 |
 | 5 | 1 | 1 | 1 | | 1 | | | | | 1 |
@@ -45,8 +45,8 @@ Host rol setini değiştirebilir; doğrulama: en az 1 vampir, vampirler oyuncula
 | Vampir | Vampir | VAMPİR | Evet — ortak oylama | Vampir arkadaşını seçemez. |
 | Köylü | Köylü | KÖYLÜ | — | |
 | Duktur | Köylü | KÖYLÜ *(S1)* | Evet | Kendini koruyamaz; önceki gece koruduğunu koruyamaz; yalnızca vampire karşı korur. |
-| Kahin | Köylü | KÖYLÜ *(S1)* | Evet | Sonuç: yalnızca "Vampir" / "Köylü". |
-| Yedek Kahin | Köylü | KÖYLÜ | — | Kahin bu oyunda öldüyse, aynı odadaki sonraki oyunda Kahin kartı bu oyuncuya verilir. |
+| Polis | Köylü | KÖYLÜ *(S1)* | Evet | Sonuç: yalnızca "Vampir" / "Köylü". |
+| Yedek Polis | Köylü | KÖYLÜ | — | Polis bu oyunda öldüyse, aynı odadaki sonraki oyunda Polis kartı bu oyuncuya verilir. |
 | Küçük Enişte | Köylü | KÜÇÜK ENİŞTE | — | Ölünce intikam hedefi seçer (§5). |
 | Bekçi | Köylü | KÖYLÜ *(S1)* | Evet | Kendini seçemez. Hedefe gelenlerden rastgele birinin **adını** görür. |
 | Sarhoş | Köylü | KÖYLÜ *(S1)* | Evet | Önceki gece seçtiğini seçemez; kendini seçemez. Hedef ertesi gündüz oy veremez. |
@@ -69,7 +69,7 @@ Host rol setini değiştirebilir; doğrulama: en az 1 vampir, vampirler oyuncula
 ```
 LOBBY ──(host: Başlat)──▶ IN_GAME ──(oyun bitti)──▶ POST_GAME ──(host: Tekrar Oyna)──▶ LOBBY
 ```
-Lobi: kullanıcı adı + profil fotoğrafı, oda kodu, ayarlar (gündüz süresi, gece tur süresi, açık/kapalı oylama, rol seti). Oda, oyunlar arası taşınan durumu (Yedek Kahin devri) tutar.
+Lobi: kullanıcı adı + profil fotoğrafı, oda kodu, ayarlar (gündüz süresi, gece tur süresi, açık/kapalı oylama, rol seti). Oda, oyunlar arası taşınan durumu (Yedek Polis devri) tutar.
 
 ### 3.2 Oyun seviyesi
 
@@ -132,12 +132,12 @@ Her bakış adımı sabit süredir (öneri 10 sn) ve **erken bitmez** (§6.2).
 |---|---|---|
 | 1 | Vampirler | Hedef seçer; her vampir diğerlerinin seçimini canlı görür |
 | 2 | Duktur | Korunacak kişiyi seçer |
-| 3 | Kahin | Kişi seçer → sonuç anında yalnızca Kahin'in ekranında |
+| 3 | Polis | Kişi seçer → sonuç anında yalnızca Polis'in ekranında |
 | 4 | Sarhoş | Sarhoş edilecek kişiyi seçer |
 | 5 | Bekçi | Kişi seçer → o kişiye bu gece gelenlerden rastgele birinin adı görünür |
 
 - Bekçi **en son** olmak zorunda: sonucu diğer tüm ziyaretlere bağlı.
-- Yalnızca rol setinde olan rollerin turu yapılır. **Rolün sahibi ölmüş olsa bile tur oynanır**, yoksa masadakiler Kahin'in/Duktur'un öldüğünü anlar (çünkü ölünce "KÖYLÜ" diye açıklandılar).
+- Yalnızca rol setinde olan rollerin turu yapılır. **Rolün sahibi ölmüş olsa bile tur oynanır**, yoksa masadakiler Polis'in/Duktur'un öldüğünü anlar (çünkü ölünce "KÖYLÜ" diye açıklandılar).
 - Seçimler kaydedilir ama **ölümler gece sonunda uygulanır**: o gece ölen Duktur'un koruması da geçerlidir.
 
 **Vampir oylaması:** Vampirler 30 sn içinde oylarını değiştirebilir ve birbirlerinin seçimini canlı görür (onaylandı). Tur sonunda en çok oyu alan hedef seçilir; eşitlikte eşit oy alanlar arasından tohumlu RNG ile biri seçilir; hiç oy yoksa saldırı yok. Bekçi için saldırıyı yapan, o hedefe oy veren vampirlerden rastgele biri sayılır.
@@ -148,7 +148,7 @@ Her bakış adımı sabit süredir (öneri 10 sn) ve **erken bitmez** (§6.2).
 1. Sarhoş → hedef ertesi gündüz oy veremez.
 2. Duktur → koruma kümesi.
 3. Vampir kurbanı → korunuyorsa ölmez, `doktorKurtardı = true`.
-4. Bekçi ziyaretçisi zaten turunda hesaplandı (ziyaret = Duktur, Kahin, Sarhoş, saldıran vampir; etkili olup olmaması fark etmez).
+4. Bekçi ziyaretçisi zaten turunda hesaplandı (ziyaret = Duktur, Polis, Sarhoş, saldıran vampir; etkili olup olmaması fark etmez).
 
 Sabah ekranı / anons:
 - "Herkes gözlerini açsın."

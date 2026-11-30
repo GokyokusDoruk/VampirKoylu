@@ -6,7 +6,7 @@ export interface RoleMeta {
   team: Team;
   /** Ölünce ekranda yazan kategori (S1). */
   reveal: RevealCategory;
-  /** Kahin'in gördüğü. */
+  /** Polis'in gördüğü. */
   seer: SeerResult;
   /** Gece turu varsa hangisi. */
   nightTurn: NightTurnKind | null;
@@ -16,8 +16,8 @@ export const ROLES: Record<RoleId, RoleMeta> = {
   VAMPIR:       { label: "Vampir",       team: "VAMPIR", reveal: "VAMPIR",       seer: "VAMPIR", nightTurn: "VAMPIR" },
   KOYLU:        { label: "Köylü",        team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: null },
   DUKTUR:       { label: "Duktur",       team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: "DUKTUR" },
-  KAHIN:        { label: "Kahin",        team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: "KAHIN" },
-  YEDEK_KAHIN:  { label: "Yedek Kahin",  team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: null },
+  POLIS:        { label: "Polis",        team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: "POLIS" },
+  YEDEK_POLIS:  { label: "Yedek Polis",  team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: null },
   KUCUK_ENISTE: { label: "Küçük Enişte", team: "KOYLU",  reveal: "KUCUK_ENISTE", seer: "KOYLU",  nightTurn: null },
   BEKCI:        { label: "Bekçi",        team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: "BEKCI" },
   SARHOS:       { label: "Sarhoş",       team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: "SARHOS" },
@@ -33,7 +33,7 @@ export const REVEAL_LABELS: Record<RevealCategory, string> = {
 };
 
 /** Gece turlarının sabit sırası (docs/01 §3.6). */
-export const NIGHT_TURN_ORDER: readonly NightTurnKind[] = ["VAMPIR", "DUKTUR", "KAHIN", "SARHOS", "BEKCI"];
+export const NIGHT_TURN_ORDER: readonly NightTurnKind[] = ["VAMPIR", "DUKTUR", "POLIS", "SARHOS", "BEKCI"];
 
 /** Sevgililerin tek başına kazandığı canlı sayısı eşiği (başlangıç sayısına göre). */
 export function loversThreshold(startingCount: number): number {
