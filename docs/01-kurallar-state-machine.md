@@ -1,0 +1,264 @@
+# Task 1 — Kurallar, State Machine ve Edge-Case Analizi
+
+> Durum: **ONAYLANDI (v3).** Tüm kararlar §9'da.
+> Bu belge kod içermez; motorun uyacağı sözleşmedir.
+
+---
+
+## 0. Temel ilkeler
+
+1. **Sunucu otoritesi.** Kurallar, sayaçlar ve rastgelelik sunucuda çalışır. Telefonlar yalnızca niyet gönderir (`oyVer`, `hedefSeç`, `avcıAteş`…).
+2. **Oyuncuya özel görünüm.** Sunucu hiçbir telefona tam oyun durumunu göndermez; herkes yalnızca görmeye hakkı olanı alır.
+3. **Saf, deterministik motor.** `(durum, olay) → yeni durum`. Rastgelelik oyun başı üretilen tohumdan (seed) gelir; her oyun tekrar oynatılabilir ve test edilebilir.
+4. **Zincirler atomik.** Bir ölüm zinciri bitmeden kazanma kontrolü yapılmaz, başka aksiyon kabul edilmez.
+5. **Anlatıcı (narrator) = oyunu kuranın telefonu.** Tüm sesli anonslar yalnızca bu telefondan çalar. Sıra, süre ve anons tetiklemesi sunucudan gelir; anlatıcı telefonu yalnızca "şu anonsu çal" komutunu uygular.
+6. **Kanıt yok.** Gece sonuçları yalnızca o tur boyunca, yalnızca aksiyonu yapanın ekranında görünür. Gündüz hiçbir telefonda gizli bilgi kalmaz; herkesin ekranı köylü ekranıyla aynıdır.
+
+---
+
+## 1. Rol dağılımı (düzeltilmiş)
+
+Sevgililer **ayrı rol slotudur** (2 oyuncuya "Sevgili" kartı verilir). Orijinal tabloda 9–11 kişi satırlarının toplamı tutmadığı için düzeltildi; 12 ve sonrası aynen korundu.
+
+| Kişi | V | Duktur | Kahin | Yedek K. | Enişte | Bekçi | Sarhoş | Avcı | Sevgili | Köylü |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 4 | 1 | 1 | 1 | | | | | | | 1 |
+| 5 | 1 | 1 | 1 | | 1 | | | | | 1 |
+| 6 | 1 | 1 | 1 | | 1 | 1 | | | | 1 |
+| 7 | 2 | 1 | 1 | | 1 | 1 | 1 | | | |
+| 8 | 2 | 1 | 1 | | 1 | 1 | 1 | 1 | | |
+| 9 | 2 | 1 | 1 | | 1 | 1 | 1 | 1 | | 1 |
+| 10 | 2 | 1 | 1 | | 1 | 1 | 1 | 1 | 2 | |
+| 11 | 2 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 2 | |
+| 12 | 3 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 2 | |
+| 13–16 | 3 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 2 | N−12 |
+| 17–20 | 4 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 2 | N−13 |
+
+Host rol setini değiştirebilir; doğrulama: en az 1 vampir, vampirler oyuncuların yarısından az, Sevgili 0 ya da 2.
+
+---
+
+## 2. Roller
+
+| Rol | Takım | Ölünce ekranda | Gece turu | Kısıtlar |
+|---|---|---|---|---|
+| Vampir | Vampir | VAMPİR | Evet — ortak oylama | Vampir arkadaşını seçemez. |
+| Köylü | Köylü | KÖYLÜ | — | |
+| Duktur | Köylü | KÖYLÜ *(S1)* | Evet | Kendini koruyamaz; önceki gece koruduğunu koruyamaz; yalnızca vampire karşı korur. |
+| Kahin | Köylü | KÖYLÜ *(S1)* | Evet | Sonuç: yalnızca "Vampir" / "Köylü". |
+| Yedek Kahin | Köylü | KÖYLÜ | — | Kahin bu oyunda öldüyse, aynı odadaki sonraki oyunda Kahin kartı bu oyuncuya verilir. |
+| Küçük Enişte | Köylü | KÜÇÜK ENİŞTE | — | Ölünce intikam hedefi seçer (§5). |
+| Bekçi | Köylü | KÖYLÜ *(S1)* | Evet | Kendini seçemez. Hedefe gelenlerden rastgele birinin **adını** görür. |
+| Sarhoş | Köylü | KÖYLÜ *(S1)* | Evet | Önceki gece seçtiğini seçemez; kendini seçemez. Hedef ertesi gündüz oy veremez. |
+| Avcı | Köylü | KÖYLÜ *(S1)* | — | Gündüz, tek mermi (§3.8). |
+| Sevgili ×2 | Köylü | SEVGİLİ | — | Oyun başında birbirini görür. Biri ölüp açıklanınca diğeri de ölür. Eşikte tek başına kazanır. |
+
+"Önceki gece" kısıtı yalnızca bir önceki gecenin hedefine uygulanır; o gece aksiyon yapılmadıysa sıfırlanır.
+
+**Sevgili eşikleri** (başlangıç sayısına göre sabit):
+
+| Başlangıç | 4–7 | 8–12 | 13–16 | 17–20 |
+|---|---|---|---|---|
+| Hayatta kalan ≤ | 3 | 4 | 5 | 6 |
+
+---
+
+## 3. State Machine
+
+### 3.1 Oda seviyesi
+```
+LOBBY ──(host: Başlat)──▶ IN_GAME ──(oyun bitti)──▶ POST_GAME ──(host: Tekrar Oyna)──▶ LOBBY
+```
+Lobi: kullanıcı adı + profil fotoğrafı, oda kodu, ayarlar (gündüz süresi, gece tur süresi, açık/kapalı oylama, rol seti). Oda, oyunlar arası taşınan durumu (Yedek Kahin devri) tutar.
+
+### 3.2 Oyun seviyesi
+
+```
+SETUP_NIGHT ──▶ DAY ──▶ VOTE_REVEAL ──▶ DEATH_CHAIN* ──▶ WIN_CHECK ──▶ NIGHT ──▶ DAWN ──▶ DEATH_CHAIN* ──▶ WIN_CHECK ──▶ DAY …
+                 │ ▲
+       avcıAteş  ▼ │ kalan süreyle devam
+               HUNTER_AIM ──▶ DEATH_CHAIN* ──▶ WIN_CHECK
+```
+Her WIN_CHECK kazanan bulursa → GAME_OVER (tüm roller açılır).
+
+`DEATH_CHAIN*` yeniden kullanılan alt-makinedir (§5): linç, gece ve Avcı aynı çözümleyiciyi çağırır.
+
+### 3.3 SETUP_NIGHT (tanışma gecesi)
+
+| Adım | Anons (anlatıcı telefonu) | Telefonlar |
+|---|---|---|
+| 1 | "Herkes rolüne baksın" | Herkes kendi kartını basılı tutarak görür → "Gördüm" |
+| 2 | "Herkes gözlerini kapatsın" | Tüm ekranlar karanlık "gözler kapalı" ekranı |
+| 3 | "Vampirler gözlerini açsın, telefonlarına baksın" | Vampirlerde: diğer vampirlerin fotoğraf + adı |
+| 4 | "Vampirler gözlerini kapatsın" | |
+| 5 | "Sevgililer gözlerini açsın…" *(yalnızca sette Sevgili varsa)* | Sevgililerde: partnerin fotoğraf + adı |
+| 6 | "Sevgililer gözlerini kapatsın" | |
+| 7 | "Herkes gözlerini açsın, tartışma başlıyor" | → DAY 1 |
+
+Her bakış adımı sabit süredir (öneri 10 sn) ve **erken bitmez** (§6.2).
+
+### 3.4 DAY (gündüz)
+
+- Sayaç **2 dakika** (host değiştirebilir). Anons: "Tartışma başlasın".
+- Sayaç boyunca her canlı ve sarhoş olmayan oyuncu **bir kez** oy verir; **oy geri alınamaz**.
+- Açık oylama: kim kime oy verdiği canlı görünür. Kapalı oylama: yalnızca "X kişi oy verdi" görünür, kimin kime verdiği hiç gösterilmez.
+- Sarhoş oyuncunun ekranında "Bu gün oy veremezsin" yazar.
+- Avcı herhangi bir anda ateş edebilir (§3.8).
+- **Son 10 saniye kuralı (S4, onaylandı):**
+  - Oy verebilecek herkes oyunu verdiyse ve sayaçta 10 sn'den fazla varsa, sayaç **10 sn'ye iner**.
+  - Sayaç 10 sn'ye geldiğinde hâlâ oy vermemiş olanların ekranında **"SON 10 SANİYE"** uyarısı çıkar.
+  - Sayaç bitince oy vermeyenler **çekimser** sayılır.
+  - Son 10 sn içinde Avcı atışıyla oy hakkı iade edilirse, sayaç **yeniden gündüz süresine (2 dk)** döner.
+
+### 3.5 VOTE_REVEAL
+
+1. Sayaç biter → oylar sayılır.
+2. En çok oyu alan **tek kişi** varsa: tüm ekranlarda fotoğrafı + adı → ardından rolü (KÜÇÜK ENİŞTE / SEVGİLİ / KÖYLÜ / VAMPİR) → DEATH_CHAIN.
+3. Eşitlik veya hiç oy yok: "Kimse ölmedi".
+4. WIN_CHECK → "Geceye geçiliyor" → NIGHT.
+
+### 3.6 NIGHT — sıralı turlar
+
+"Herkes gözlerini kapatsın" → roller aşağıdaki sırayla çağrılır. Her tur: **anons → seçim süresi → "gözlerini kapat" anonsu → sonraki tur**.
+
+**Tur süresi (onaylandı):**
+- Süre **anons bittikten sonra** başlar. Sunucu her anonsun süresini ses dosyası listesinden (manifest) bilir; sayacı anlatıcı telefonun çalmasına bağlamaz (telefon gecikse bile herkes aynı sayacı görür).
+- Canlı sahip: en fazla **30 sn**. Erken seçerse tur **20. saniyede** biter; 20 sn'den sonra seçerse seçtiği an biter. Seçim yapmazsa 30 sn sonunda "aksiyon yok".
+- Ölü sahip: tur yine anons edilir; süresi **20–30 sn arasında tohumlu rastgele** belirlenir *(S12)*. Sabit 20 sn olsaydı, 20 sn'yi aşan her tur "sahibi canlı" demek olurdu.
+- Sesli uyarı, titreşim, bildirim yok. Sırası gelen oyuncunun ekranına yalnızca seçenekler gelir.
+
+| Sıra | Tur | Telefonda |
+|---|---|---|
+| 1 | Vampirler | Hedef seçer; her vampir diğerlerinin seçimini canlı görür |
+| 2 | Duktur | Korunacak kişiyi seçer |
+| 3 | Kahin | Kişi seçer → sonuç anında yalnızca Kahin'in ekranında |
+| 4 | Sarhoş | Sarhoş edilecek kişiyi seçer |
+| 5 | Bekçi | Kişi seçer → o kişiye bu gece gelenlerden rastgele birinin adı görünür |
+
+- Bekçi **en son** olmak zorunda: sonucu diğer tüm ziyaretlere bağlı.
+- Yalnızca rol setinde olan rollerin turu yapılır. **Rolün sahibi ölmüş olsa bile tur oynanır**, yoksa masadakiler Kahin'in/Duktur'un öldüğünü anlar (çünkü ölünce "KÖYLÜ" diye açıklandılar).
+- Seçimler kaydedilir ama **ölümler gece sonunda uygulanır**: o gece ölen Duktur'un koruması da geçerlidir.
+
+**Vampir oylaması:** Vampirler 30 sn içinde oylarını değiştirebilir ve birbirlerinin seçimini canlı görür (onaylandı). Tur sonunda en çok oyu alan hedef seçilir; eşitlikte eşit oy alanlar arasından tohumlu RNG ile biri seçilir; hiç oy yoksa saldırı yok. Bekçi için saldırıyı yapan, o hedefe oy veren vampirlerden rastgele biri sayılır.
+
+### 3.7 DAWN (gece çözümü + sabah)
+
+Çözümleme sırası (deterministik):
+1. Sarhoş → hedef ertesi gündüz oy veremez.
+2. Duktur → koruma kümesi.
+3. Vampir kurbanı → korunuyorsa ölmez, `doktorKurtardı = true`.
+4. Bekçi ziyaretçisi zaten turunda hesaplandı (ziyaret = Duktur, Kahin, Sarhoş, saldıran vampir; etkili olup olmaması fark etmez).
+
+Sabah ekranı / anons:
+- "Herkes gözlerini açsın."
+- Ölüm varsa: fotoğraf + ad → rol → DEATH_CHAIN.
+- Doktor kurtardıysa: tüm ekranlarda **"DOKTOR KURTARDI"** — isimsiz (onaylandı), arkada ses efekti/anons.
+- Kimse saldırıya uğramadıysa: "Bu gece kimse ölmedi".
+- WIN_CHECK → DAY.
+
+### 3.8 Avcı (gündüz)
+
+0. "Ateş Et" tuşu gündüz boyunca her an kullanılabilir — Avcı oy vermiş olsa bile. *(S13: gece de mi?)*
+1. Avcı "Ateş Et"e basar → sayaç durur (`kalanMs` saklanır), oy verme kilitlenir, tüm ekranlarda "AVCI NİŞAN ALIYOR".
+2. Avcı 15 sn içinde hedef seçer (süre dolarsa vazgeçmiş sayılır, mermi korunur).
+3. Hedef vampir → yalnızca hedef ölür. Hedef vampir değil → hedef, sonra Avcı ölür.
+4. Ölenler açıklanır → DEATH_CHAIN → WIN_CHECK → oyun sürüyorsa DAY `kalanMs` ile devam eder.
+5. **Ölen birine oy verenlerin oy hakkı iade edilir** (onaylandı; "oy geri alınamaz" kuralının tek istisnası). Ölenlerin verdiği oylar silinir.
+
+---
+
+## 5. Ölüm zinciri çözümleyicisi
+
+Her ölüm **açıklandıktan sonra** zincir işler (Sevgili "açıklandığı zaman diğeri de ölür").
+
+```
+kuyruk = [{oyuncu, neden}]           (FIFO)
+intikamBekleyen = []
+
+döngü:
+  1. kuyruk boşalana kadar:
+       ölüm = kuyruktan al; oyuncu zaten ölüyse atla
+       öldür → tüm ekranlarda fotoğraf + ad → rol
+       Sevgiliyse ve partner canlıysa → "X üzüntüden öldü" olarak kuyruğa ekle
+       Küçük Enişte ise → intikamBekleyen'e ekle
+  2. intikamBekleyen boşsa → BİTTİ
+  3. Anons: "Küçük Enişte sinirlendi!" → Enişte 20 sn içinde canlı birini seçer
+       seçti → hedef kuyruğa ("intikam"); süre doldu → S5
+  4. adım 1'e dön
+çıkış → WIN_CHECK
+```
+
+Otomatik ölümler (Sevgili) intikamdan **önce** işlenir: Enişte zaten ölecek birini seçip hakkını boşa harcamasın. Her tur bir canlıyı öldürdüğü için döngü en fazla N turda biter.
+
+| # | Senaryo | Sonuç |
+|---|---|---|
+| Z1 | Vampirler Sevgili A'yı öldürür | Sabah A açıklanır → B ölür, açıklanır |
+| Z2 | Enişte linç edilir | Açıklanır → intikam → hedef ölür → WIN_CHECK |
+| Z3 | Enişte intikamla Sevgili A'yı seçer | A ölür → B ölür |
+| Z4 | Duktur, Enişte'nin hedefini o gece korumuştu | Koruma yalnızca vampire karşı; hedef ölür |
+| Z5 | Avcı Enişte'yi vurur | Enişte + Avcı ölür → Enişte intikam seçer |
+| Z6 | Avcı Sevgili A'yı vurur | A, Avcı, B ölür |
+| Z7 | Gece Enişte ölür, intikam son vampiri vurur | Zincir bitince kontrol → Köylüler kazanır (ara adımdaki vampir eşitliği sayılmaz) |
+| Z8 | Duktur o gece öldürüldü ama başkasını korumuştu | Koruma geçerli (ölümler gece sonunda) |
+| Z9 | Zincir sonunda herkes ölü | Berabere |
+
+---
+
+## 6. Masa ve anlatıcı kaynaklı edge-case'ler
+
+### 6.1 Anlatıcı telefonu
+- **Ekran kapanırsa ses ve sayaç durur.** iOS/Android tarayıcıları arka plandaki sekmeyi dondurur. Anlatıcı telefonda **Screen Wake Lock** açılır (iOS 16.4+ Safari destekler); desteklemeyen cihazda "ekranı açık tut" uyarısı.
+- **Ses otomatik çalmaz.** Tarayıcılar kullanıcı dokunuşu olmadan ses çalmaya izin vermez → host "Oyunu Başlat"a bastığında ses kilidi açılır.
+- **Anlatıcı düşerse:** oyun sunucuda devam eder, sayaçlar işler. Host dönünce kaldığı yerden anonsa devam eder; host 2 dk dönmezse anlatıcılık başka bir telefona devredilebilir.
+- **Host da oyuncu.** Anlatıcı telefonu aynı zamanda host'un kendi oyun ekranıdır; anlatıcı katmanı yalnızca herkese açık bilgiyi gösterir.
+- Anonslar: hazır kaydedilmiş Türkçe ses dosyaları (tutarlı, kısa, ~2 MB bütçeye sığar) veya cihazın Türkçe TTS'i. Karar Task 2/7'de.
+
+### 6.2 Zamanlama sızıntısı
+Gözler kapalıyken masa yalnızca anonsların aralığını duyar. Canlı oyuncunun turu 20–30 sn arasında biter (§3.6); ölü rolün turu da aynı aralıkta rastgele süre alır, böylece süreden ölü/canlı ayrımı yapılamaz. Tanışma adımları sabit sürelidir.
+
+### 6.3 Telefon sinyalleri
+Titreşim, bildirim sesi ve dokunma sesi yok. Gece tüm ekranlar aynı karanlık ekranı gösterir; sırası gelen oyuncunun ekranı yalnızca kısık ışıkla aktifleşir.
+
+### 6.4 Ölü oyuncular
+Oy veremez, aksiyon alamaz, talimatları dinlemez (gözleri açık kalabilir). Telefonu izleyici moduna geçer. Gözleri açık olduğu için masada her şeyi zaten görür → ölülerin telefonunda tüm rolleri göstermek ek bir sızıntı yaratmaz *(S6)*.
+
+---
+
+## 7. Kazanma koşulları
+
+Yalnızca zincir tamamen çözüldükten sonra kontrol edilir. Öncelik:
+1. Herkes ölü → **Berabere**
+2. İki Sevgili de canlı **ve** canlı sayısı ≤ eşik → **Sevgililer** (tek başına)
+3. Canlı vampir yok → **Köylüler** (Sevgililer dahil)
+4. Canlı vampir ≥ canlı vampir-olmayan → **Vampirler**
+
+---
+
+## 8. Yeniden bağlanma
+
+- **Kimlik:** Sunucu ilk girişte tahmin edilemez bir `sessionToken` verir, cihazda saklanır; geri dönüşte otomatik bağlanır.
+- **Yedek:** Token yoksa kullanıcı adı + oda kodu, **yalnızca o oyuncu şu an bağlı değilse** kabul edilir. Odada aynı ad iki kez alınamaz.
+- **Geri yüklenen:** faz, kalan süre, rol kartı, canlı/ölü, vampir arkadaşları / Sevgili partneri, kendi oyu, sarhoşluk. Gece sonuçları "kanıt yok" ilkesi gereği **yalnızca o tur devam ediyorsa** geri gelir.
+- **Zaman:** Sunucu mutlak `phaseEndsAt` gönderir; arka planda kalıp dönen telefon doğru süreyi gösterir.
+- Bağlı olmayan oyuncu beklenmez; sırası geçerse "aksiyon yok".
+- **Kopma süresi (S9, onaylandı):** Kopan oyuncuya **2 dk** dönüş süresi tanınır, oyun bu sırada durmaz. Oyundan çıkarılan oyuncu ölmüş sayılır: rolü açıklanır, Sevgili zinciri işler, Enişte intikamı yoktur.
+- **Risk:** Telefon ekranı kilitlenince tarayıcı bağlantıyı birkaç saniyede keser; gece gözler kapalıyken telefonunu masaya bırakan oyuncu uzun süre kopuk kalabilir. Önlemler:
+  - Oyun süresince **tüm telefonlarda** ekran açık tutulur (Screen Wake Lock); gece ekranı neredeyse siyah olduğu için pil etkisi düşüktür.
+  - Telefon uyanınca otomatik yeniden bağlanır.
+  - 2 dk dolunca oyuncu otomatik öldürülmez; host'un ekranına "Oyundan çıkar" düğmesi gelir (S9b, onaylandı).
+
+---
+
+## 9. Kararlar
+
+**Onaylananlar:** S9 (2 dk dönüş süresi, oyun durmaz; sonra host "Oyundan çıkar" düğmesini görür) · S4 (son 10 sn kuralı, §3.4) · S5 (Enişte seçmezse kimse ölmez) · S6 (ölüler tüm rolleri görür) · S7 (vampir ≥ vampir-olmayan) · S8 (sarhoş Avcı ateş edebilir) · S10 (KÜÇÜK ENİŞTE) · S11 (anons bitince 30 sn, erken seçimde 20. sn) · S12 (ölü rol turu 20–30 sn rastgele) · S13 (Avcı yalnızca gündüz) · S1 (ölünce yalnızca 4 kategori: KÜÇÜK ENİŞTE / SEVGİLİ / KÖYLÜ / VAMPİR) · S2 (DOKTOR KURTARDI isimsiz, arkada ses) · S3 (vampirler 30 sn içinde oy değiştirebilir) · gece turu 30 sn, en az 20 sn · bildirim/titreşim yok · Avcı vurunca oy hakkı iade.
+
+Açık soru kalmadı — Task 1 tamamlandı.
+
+---
+
+## 10. Task 2 için ön not
+
+- `packages/engine` — saf TypeScript, tohumlu RNG; §5 ve §7 tabloları birebir birim testi olur.
+- `apps/server` — oda başına tek otoriter süreç + WebSocket. Adaylar: Node + Socket.IO veya Cloudflare Durable Objects.
+- `apps/web` — Vite + React + TypeScript PWA; profil fotoğrafı telefonda ~128 px'e küçültülür (~10 KB), yalnızca oda yaşadığı sürece tutulur. iOS/Android için aynı kod Capacitor ile paketlenir.
