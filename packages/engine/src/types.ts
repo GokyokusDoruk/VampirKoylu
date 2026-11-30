@@ -56,6 +56,8 @@ export interface GameConfig extends Omit<RoomSettings, "customRoles"> {
   voteRevealMs: Millis;
   dayIntroMs: Millis; //            10 000 — DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"
   lynchSuspenseMs: Millis; //       8 000 — ölmeden önce gerilim şarkısı
+  roleLookMaxMs: Millis; //         30 000 — "Rolüne bak" üst sınırı
+  dawnMessageMs: Millis; //          5 000 — sabah mesajı
   /** Anons süreleri; gece turu sayacı anons bittikten sonra başlar (S11). */
   clipDurationsMs: Record<string, Millis>;
 }
@@ -170,7 +172,8 @@ export type Phase =
       /** ACT aşamasında: seçim yapılırsa turun en erken bitebileceği an (S11). */
       minEndsAt: Millis | null;
     }
-  | { kind: "DAWN"; round: number; endsAt: Millis; doctorSaved: boolean }
+  /** deaths: sabah açıklanacak ölümler (DEATH_CHAIN'e devredilir). */
+  | { kind: "DAWN"; round: number; endsAt: Millis; doctorSaved: boolean; deaths: PendingDeath[] }
   | { kind: "DEATH_CHAIN"; endsAt: Millis | null; chain: DeathChainState }
   | { kind: "GAME_OVER"; result: GameResult };
 
@@ -203,6 +206,10 @@ export interface GameState {
   /** Oyunda bulunan rollerin gece turları, sabit sırada (ölü sahipli olsa bile oynanır). */
   nightTurns: NightTurnKind[];
   phase: Phase;
+  /** Fazın başladığı an (müzik `since` için). */
+  phaseStartedAt: Millis;
+  /** Bu gecenin başladığı an (gece ambiyansı tüm turlar boyunca kesintisiz). */
+  nightStartedAt: Millis | null;
   round: number;
   day: DayState | null;
   night: NightRecord | null;

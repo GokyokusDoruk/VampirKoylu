@@ -208,3 +208,80 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
   margin: 0;
   z-index: 10;
 }
+
+/* Oyun */
+.game { transition: background .6s; }
+.game.night { background: #050307; }
+.center-col { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; flex: 1; }
+.title { font-family: Georgia, "Times New Roman", serif; font-size: 30px; margin: 0; color: var(--moon); }
+.big-title { font-size: clamp(36px, 11vw, 52px); text-shadow: 0 0 24px rgba(233, 220, 196, .35); }
+.lead { font-size: 20px; margin: 0; }
+.small { font-size: 12px; }
+.banner.dead { background: #2a2a2a; color: #ddd; }
+.banner.narrator { background: rgba(111, 191, 115, .12); color: var(--ok); border: 1px solid rgba(111, 191, 115, .4); }
+.btn-like { width: 100%; cursor: pointer; font: inherit; }
+.phase-head { display: flex; align-items: center; justify-content: space-between; }
+.phase-head .label { letter-spacing: .25em; font-size: 13px; color: var(--muted); }
+.countdown { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--moon); }
+.countdown.big { font-size: 34px; }
+.countdown.urgent { color: var(--blood2); }
+
+.eyes-closed { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; color: #4b4250; }
+.eyes-closed p { font-size: 22px; letter-spacing: .08em; margin: 0; }
+.moon { width: 90px; height: 90px; border-radius: 50%; box-shadow: inset -22px 4px 0 0 #2c2530; opacity: .8; }
+
+.role-card {
+  width: min(78vw, 300px);
+  aspect-ratio: 3 / 4;
+  border-radius: 22px;
+  border: 2px solid var(--line);
+  background: repeating-linear-gradient(45deg, #1d1424 0 14px, #22172b 14px 28px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 22px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+.role-card.open { background: linear-gradient(180deg, #2a1d33, #160f1b); border-color: var(--moon); }
+.role-card.open.vamp { border-color: var(--blood2); background: linear-gradient(180deg, #3a0d16, #160b10); }
+.role-hidden { color: var(--muted); font-size: 18px; }
+.role-name { font-family: Georgia, serif; font-size: 34px; color: var(--moon); }
+.role-card.vamp .role-name { color: var(--blood2); }
+.role-desc { font-size: 15px; line-height: 1.45; color: var(--text); }
+
+.people-row { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }
+.people-row li { display: flex; flex-direction: column; align-items: center; gap: 8px; font-weight: 600; }
+
+.pick-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.pick {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 6px;
+  border-radius: 16px;
+  border: 2px solid var(--line);
+  background: #120c16;
+  cursor: pointer;
+}
+.pick.on { border-color: var(--blood2); background: #2a0e17; }
+.pick:disabled:not(.on) { opacity: .4; }
+.pick span { font-weight: 600; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ally { color: var(--blood2); font-size: 11px; }
+.result { text-align: center; font-size: 20px; padding: 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.result.bad b { color: var(--blood2); }
+.result.good b { color: var(--ok); }
+.big-banner { font-size: 30px; font-weight: 800; letter-spacing: .06em; padding: 14px 22px; border-radius: 14px; background: var(--card); border: 2px solid var(--moon); }
+.big-banner.good { border-color: var(--ok); color: var(--ok); }
+.big-banner.bad { border-color: var(--blood2); color: var(--blood2); }
+.tagx { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.tagx.bad { color: var(--blood2); border-color: var(--blood); }
+.dead-row .pname { text-decoration: line-through; color: var(--muted); }
+.small-btn { min-height: 34px; padding: 6px 10px; font-size: 12px; }

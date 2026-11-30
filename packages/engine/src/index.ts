@@ -5,3 +5,5 @@ export * from "./narration.ts";
 export * from "./protocol.ts";
 export * from "./rng.ts";
 export * from "./assignRoles.ts";
+export * from "./game.ts";
+export * from "./view.ts";

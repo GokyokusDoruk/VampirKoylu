@@ -1,16 +1,22 @@
 // Her oda kodu için bir Durable Object: bağlantılar, kalıcılık, yayın. Kurallar room.ts / @vk/engine'de.
 import { DurableObject } from "cloudflare:workers";
-import type { ClientMessage, ErrorCode, ErrorResponse, JoinResponse, PlayerId, ServerMessage } from "@vk/engine";
+import { nextDeadline, randomSeed, type ClientMessage, type Effect, type ErrorCode, type ErrorResponse, type GameEvent, type JoinResponse, type PlayerId, type ServerMessage } from "@vk/engine";
 import {
   createRoom,
+  applyGameEvent,
   findByTokenHash,
+  kickFromGame,
   joinRoom,
   kickFromLobby,
   leaveRoom,
   markConnected,
   markDisconnected,
+  playAgain,
+  startGame,
   roomView,
   updateSettings,
+  type GameStep,
+  type Result,
   type RoomRecord,
 } from "./room.ts";
 import { hashToken, newPlayerId, newToken } from "./token.ts";
@@ -104,6 +110,9 @@ export class RoomDO extends DurableObject<Env> {
       case "UPDATE_SETTINGS":
         return this.apply(ws, updateSettings(room, playerId, msg.settings));
       case "KICK": {
+        if (room.status === "IN_GAME") {
+          return this.applyStep(ws, kickFromGame(room, playerId, msg.playerId, Date.now(), (id) => this.isConnected(id)));
+        }
         const res = kickFromLobby(room, playerId, msg.playerId);
         if (res.ok) this.closeSocketsOf(msg.playerId, CLOSE_KICKED, "Odadan çıkarıldın");
         return this.apply(ws, res);
@@ -121,10 +130,13 @@ export class RoomDO extends DurableObject<Env> {
         return this.broadcastViews();
       }
       case "START_GAME":
+        return this.applyStep(ws, startGame(room, playerId, Date.now(), randomSeed(), crypto.randomUUID()));
       case "PLAY_AGAIN":
-      case "GAME":
-        // Task 4: motorun createGame / reduce fonksiyonlarına bağlanacak.
-        return this.sendError(ws, "GECERSIZ_HAMLE", "Oyun motoru henüz bağlı değil");
+        return this.apply(ws, playAgain(room, playerId));
+      case "GAME": {
+        const event = { ...msg.action, by: playerId, now: Date.now() } as GameEvent;
+        return this.applyStep(ws, applyGameEvent(room, event));
+      }
     }
   }
 
@@ -137,12 +149,26 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
-    if (this.ctx.getWebSockets().length > 0) {
-      await this.ctx.storage.setAlarm(Date.now() + IDLE_TTL_MS);
+    const room = this.room;
+    if (!room) return;
+    const now = Date.now();
+    const deadline = room.game && room.status === "IN_GAME" ? nextDeadline(room.game) : null;
+    const anyone = this.sockets().length > 0;
+    if (!anyone && now - (room.lastActivityAt ?? room.createdAt) >= IDLE_TTL_MS) {
+      this.room = null;
+      await this.ctx.storage.deleteAll();
       return;
     }
-    this.room = null;
-    await this.ctx.storage.deleteAll();
+    if (deadline !== null && deadline <= now) {
+      const res = applyGameEvent(room, { type: "TICK", now });
+      if (res.ok) {
+        await this.save(res.value.room);
+        this.runEffects(res.value.effects);
+        this.broadcastViews();
+        return;
+      }
+    }
+    await this.scheduleAlarm();
   }
 
   // ── Yardımcılar ───────────────────────────────────────────────────────
@@ -166,6 +192,26 @@ export class RoomDO extends DurableObject<Env> {
     this.broadcastViews();
   }
 
+  private async applyStep(ws: WebSocket, res: Result<GameStep>): Promise<void> {
+    if (!res.ok) return this.sendError(ws, res.error, res.message);
+    await this.save(res.value.room);
+    this.runEffects(res.value.effects);
+    this.broadcastViews();
+  }
+
+  /** Motorun yan etkileri: anonslar yalnızca anlatıcı telefona gider. */
+  private runEffects(effects: Effect[]): void {
+    const room = this.room;
+    if (!room) return;
+    const now = Date.now();
+    for (const e of effects) {
+      if (e.type !== "NARRATE") continue;
+      for (const s of this.sockets()) {
+        if (s.playerId === room.narratorId) this.send(s.ws, { t: "NARRATE", clip: e.clip, serverNow: now });
+      }
+    }
+  }
+
   private async apply(ws: WebSocket, res: { ok: true; value: RoomRecord } | { ok: false; error: ErrorCode; message: string }) {
     if (!res.ok) return this.sendError(ws, res.error, res.message);
     await this.save(res.value);
@@ -173,9 +219,18 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   private async save(room: RoomRecord): Promise<void> {
-    this.room = room;
-    await this.ctx.storage.put("room", room);
-    await this.ctx.storage.setAlarm(Date.now() + IDLE_TTL_MS);
+    this.room = this.sockets().length > 0 ? { ...room, lastActivityAt: Date.now() } : room;
+    await this.ctx.storage.put("room", this.room);
+    await this.scheduleAlarm();
+  }
+
+  /** Alarm: oyunun bir sonraki son tarihi ya da boşta kalma temizliği, hangisi önceyse. */
+  private async scheduleAlarm(): Promise<void> {
+    const room = this.room;
+    if (!room) return;
+    const idleAt = (room.lastActivityAt ?? room.createdAt) + IDLE_TTL_MS; // eski kayıtlarda alan yok
+    const deadline = room.game && room.status === "IN_GAME" ? nextDeadline(room.game) : null;
+    await this.ctx.storage.setAlarm(Math.max(Date.now() + 10, deadline === null ? idleAt : Math.min(deadline, idleAt)));
   }
 
   private sockets(): { ws: WebSocket; playerId: PlayerId }[] {

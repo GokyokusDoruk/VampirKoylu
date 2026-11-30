@@ -1,7 +1,20 @@
 // Oda (lobi) mantığı — saf fonksiyonlar. Durable Object yalnızca bunları çağırır ve sonucu kaydeder.
 import {
+  GameError,
   MAX_PLAYERS,
+  MIN_PLAYERS,
+  assignRoles,
+  createGame,
+  defaultRoleCounts,
+  makeConfig,
+  musicFor,
+  publicStatus,
+  reduce,
+  validateRoleCounts,
+  viewFor,
+  type Effect,
   type ErrorCode,
+  type GameEvent,
   type GameState,
   type Millis,
   type PlayerId,
@@ -44,6 +57,8 @@ export interface RoomRecord {
   /** Önceki oyunda Polis öldüyse sonraki oyunda Polis olacak Yedek Polis. */
   forcedPolis: PlayerId | null;
   game: GameState | null;
+  /** Son bağlantı / mesaj anı; kimse yokken oda bu kadar sonra silinir. */
+  lastActivityAt: Millis;
 }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: ErrorCode; message: string };
@@ -90,6 +105,7 @@ export function createRoom(
     settings: { ...DEFAULT_SETTINGS },
     forcedPolis: null,
     game: null,
+    lastActivityAt: now,
   });
 }
 
@@ -181,23 +197,83 @@ function removeMember(room: RoomRecord, playerId: PlayerId): RoomRecord {
   };
 }
 
-/** Oyuncuya özel görünüm (oyun görünümü Task 4'te motorun viewFor'u ile dolacak). */
+/** Oyuncuya özel görünüm: oda + (varsa) oyun + anlatıcıya müzik. */
 export function roomView(room: RoomRecord, playerId: PlayerId, isConnected: (id: PlayerId) => boolean): PlayerView {
+  const game = room.game;
+  const status = game ? publicStatus(game) : null;
+  const isNarrator = playerId === room.narratorId;
   return {
     code: room.code,
     status: room.status,
-    me: { id: playerId, isHost: playerId === room.hostId, isNarrator: playerId === room.narratorId },
+    me: { id: playerId, isHost: playerId === room.hostId, isNarrator },
     players: room.members.map((m) => ({
       id: m.id,
       name: m.name,
       connected: isConnected(m.id),
       disconnectedSince: isConnected(m.id) ? null : m.disconnectedSince,
       isHost: m.id === room.hostId,
-      alive: null,
-      revealed: null,
+      alive: status?.[m.id]?.alive ?? null,
+      revealed: status?.[m.id]?.revealed ?? null,
     })),
     settings: room.settings,
-    game: null,
-    music: null,
+    game: game ? viewFor(game, playerId) : null,
+    music: game && isNarrator ? musicFor(game) : null,
   };
+}
+
+// ── Oyun ────────────────────────────────────────────────────────────────
+
+export interface GameStep {
+  room: RoomRecord;
+  effects: Effect[];
+}
+
+export function startGame(room: RoomRecord, by: PlayerId, now: Millis, seed: number, gameId: string): Result<GameStep> {
+  if (by !== room.hostId) return fail("YETKI_YOK", "Oyunu yalnızca oda kurucusu başlatabilir");
+  if (room.status === "IN_GAME") return fail("OYUN_BASLADI", "Oyun zaten sürüyor");
+  const ids = room.members.map((m) => m.id);
+  if (ids.length < MIN_PLAYERS) return fail("GECERSIZ_HAMLE", `En az ${MIN_PLAYERS} oyuncu gerekli`);
+  const counts = room.settings.customRoles ?? defaultRoleCounts(ids.length);
+  const errors = validateRoleCounts(counts, ids.length);
+  if (errors.length > 0) return fail("GECERSIZ_HAMLE", `Rol seti geçersiz: ${errors.join(", ")}`);
+
+  const assignment = assignRoles(ids, counts, seed, room.forcedPolis);
+  const { state, effects } = createGame({ id: gameId, playerIds: ids, assignment, config: makeConfig(room.settings), now });
+  return ok({ room: { ...room, status: "IN_GAME", game: state, forcedPolis: null, lastActivityAt: now }, effects });
+}
+
+/** Motor olayını uygular; oyun biterse oda POST_GAME olur ve Yedek Polis devri hazırlanır. */
+export function applyGameEvent(room: RoomRecord, event: GameEvent): Result<GameStep> {
+  if (!room.game || room.status !== "IN_GAME") return fail("GECERSIZ_HAMLE", "Şu an oyun yok");
+  let next;
+  try {
+    next = reduce(room.game, event);
+  } catch (e) {
+    if (e instanceof GameError) return fail("GECERSIZ_HAMLE", e.message);
+    throw e;
+  }
+  let updated: RoomRecord = { ...room, game: next.state };
+  for (const eff of next.effects) {
+    if (eff.type !== "GAME_ENDED") continue;
+    const backup = Object.values(next.state.players).find((p) => p.role === "YEDEK_POLIS");
+    updated = { ...updated, status: "POST_GAME", forcedPolis: eff.result.seerDied && backup ? backup.id : null };
+  }
+  return ok({ room: updated, effects: next.effects });
+}
+
+export function playAgain(room: RoomRecord, by: PlayerId): Result<RoomRecord> {
+  if (by !== room.hostId) return fail("YETKI_YOK", "Yeni oyunu yalnızca oda kurucusu açabilir");
+  if (room.status !== "POST_GAME") return fail("GECERSIZ_HAMLE", "Oyun henüz bitmedi");
+  return ok({ ...room, status: "LOBBY", game: null });
+}
+
+/** Oyun sırasında host, 2 dakikadır bağlı olmayan oyuncuyu çıkarabilir (S9). */
+export function kickFromGame(room: RoomRecord, by: PlayerId, target: PlayerId, now: Millis, isConnected: (id: PlayerId) => boolean): Result<GameStep> {
+  if (by !== room.hostId) return fail("YETKI_YOK", "Oyuncuyu yalnızca oda kurucusu çıkarabilir");
+  const member = room.members.find((m) => m.id === target);
+  if (!member) return fail("GECERSIZ_HAMLE", "Oyuncu bulunamadı");
+  if (isConnected(target) || member.disconnectedSince === null || now - member.disconnectedSince < RECONNECT_GRACE_MS) {
+    return fail("GECERSIZ_HAMLE", "Oyuncu ancak 2 dakikadır bağlı değilse oyundan çıkarılabilir");
+  }
+  return applyGameEvent(room, { type: "REMOVE_PLAYER", playerId: target, now });
 }

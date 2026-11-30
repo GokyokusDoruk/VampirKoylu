@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { HomeScreen } from "./screens/HomeScreen.tsx";
+import { GameScreen } from "./screens/GameScreen.tsx";
 import { LobbyScreen } from "./screens/LobbyScreen.tsx";
 import { ProfileScreen } from "./screens/ProfileScreen.tsx";
 import { loadProfile, loadSession, saveProfile, saveSession, type Profile, type Session } from "./storage.ts";
@@ -51,5 +52,6 @@ export function App() {
 
 function Room({ session, onEnd }: { session: Session; onEnd: (reason: string | null) => void }) {
   const room = useRoom(session, onEnd);
+  if (room.view?.game && room.view.status !== "LOBBY") return <GameScreen room={room} view={room.view} />;
   return <LobbyScreen room={room} onLeave={() => onEnd(null)} />;
 }

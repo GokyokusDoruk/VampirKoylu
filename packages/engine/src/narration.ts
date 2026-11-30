@@ -54,3 +54,63 @@ export interface MusicState {
   /** Bu parçanın başladığı an — yeniden bağlanan anlatıcı aynı parçayı yeniden başlatmaz. */
   since: number;
 }
+
+// ── Anons metinleri (ses dosyaları gelene kadar anlatıcı telefon bunları Türkçe TTS ile okur) ──
+
+const TURN_LABEL: Record<NightTurnKind, string> = {
+  VAMPIR: "Vampirler",
+  DUKTUR: "Duktur",
+  POLIS: "Polis",
+  SARHOS: "Sarhoş",
+  BEKCI: "Bekçi",
+};
+
+const TURN_ACTION: Record<NightTurnKind, string> = {
+  VAMPIR: "gözlerini açsın ve bu gecenin kurbanını seçsin.",
+  DUKTUR: "gözlerini açsın ve bu gece kimi koruyacağını seçsin.",
+  POLIS: "gözlerini açsın ve kimi sorgulayacağını seçsin.",
+  SARHOS: "gözlerini açsın ve kimi sarhoş edeceğini seçsin.",
+  BEKCI: "gözlerini açsın ve kimi izleyeceğini seçsin.",
+};
+
+export const NARRATION_TEXT: Record<ClipId, string> = {
+  SETUP_LOOK_ROLE: "Herkes telefonundan rolüne baksın.",
+  SETUP_EYES_CLOSE: "Herkes gözlerini kapatsın.",
+  VAMPIRES_WAKE: "Vampirler gözlerini açsın ve telefonlarına baksın.",
+  VAMPIRES_SLEEP: "Vampirler gözlerini kapatsın.",
+  LOVERS_WAKE: "Sevgililer gözlerini açsın ve telefonlarına baksın.",
+  LOVERS_SLEEP: "Sevgililer gözlerini kapatsın.",
+  SETUP_WAKE_DISCUSS: "Herkes gözlerini açsın.",
+  DAY_START: "Gündüz başladı. Tartışma başlasın.",
+  DAY_LAST_CALL: "Son on saniye.",
+  VOTE_ELIMINATED: "Köy kararını verdi.",
+  VOTE_NO_DEATH: "Oylar eşit. Bugün kimse ölmedi.",
+  HUNTER_AIMING: "Avcı nişan alıyor!",
+  HUNTER_SHOT: "Avcı ateş etti!",
+  DEATH_REVEAL: "Bir köylü hayatını kaybetti.",
+  LOVER_HEARTBREAK: "Sevgilisi bu acıya dayanamadı.",
+  ENISTE_ANGRY: "Küçük Enişte sinirlendi!",
+  NIGHT_FALLS: "Geceye geçiliyor. Herkes gözlerini kapatsın.",
+  TURN_WAKE_VAMPIR: `${TURN_LABEL.VAMPIR} ${TURN_ACTION.VAMPIR}`,
+  TURN_WAKE_DUKTUR: `${TURN_LABEL.DUKTUR} ${TURN_ACTION.DUKTUR}`,
+  TURN_WAKE_POLIS: `${TURN_LABEL.POLIS} ${TURN_ACTION.POLIS}`,
+  TURN_WAKE_SARHOS: `${TURN_LABEL.SARHOS} ${TURN_ACTION.SARHOS}`,
+  TURN_WAKE_BEKCI: `${TURN_LABEL.BEKCI} ${TURN_ACTION.BEKCI}`,
+  TURN_SLEEP_VAMPIR: "Vampirler gözlerini kapatsın.",
+  TURN_SLEEP_DUKTUR: "Duktur gözlerini kapatsın.",
+  TURN_SLEEP_POLIS: "Polis gözlerini kapatsın.",
+  TURN_SLEEP_SARHOS: "Sarhoş gözlerini kapatsın.",
+  TURN_SLEEP_BEKCI: "Bekçi gözlerini kapatsın.",
+  DAWN_WAKE: "Sabah oldu. Herkes gözlerini açsın.",
+  DOCTOR_SAVED: "Duktur bu gece birini kurtardı!",
+  NOBODY_DIED: "Bu gece kimse ölmedi.",
+  WIN_KOYLU: "Oyun bitti. Köylüler kazandı!",
+  WIN_VAMPIR: "Oyun bitti. Vampirler kazandı!",
+  WIN_SEVGILILER: "Oyun bitti. Sevgililer kazandı!",
+  WIN_BERABERE: "Oyun bitti. Kimse hayatta kalmadı.",
+};
+
+/** Ses dosyası yokken TTS süresi tahmini (Türkçe ~13 karakter/sn + nefes payı). */
+export const DEFAULT_CLIP_MS = Object.fromEntries(
+  Object.entries(NARRATION_TEXT).map(([id, text]) => [id, Math.max(2500, Math.round(text.length * 80) + 900)]),
+) as Record<ClipId, number>;

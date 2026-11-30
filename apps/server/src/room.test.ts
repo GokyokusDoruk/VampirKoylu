@@ -112,3 +112,54 @@ describe("görünüm", () => {
     expect(text).not.toContain("avatar");
   });
 });
+
+import { applyGameEvent, kickFromGame, playAgain, startGame } from "./room.ts";
+
+describe("oyun başlatma", () => {
+  const four = () => add(add(add(lobby(), "p1", "Ece"), "p2", "Can"), "p3", "Ali");
+
+  it("yalnızca host ve en az 4 oyuncuyla başlar; roller herkese dağıtılır", () => {
+    expect(startGame(add(lobby(), "p1", "Ece"), "host", 0, 1, "g").ok).toBe(false);
+    expect(startGame(four(), "p1", 0, 1, "g").ok).toBe(false);
+    const res = startGame(four(), "host", 0, 1, "g");
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.value.room.status).toBe("IN_GAME");
+    expect(Object.keys(res.value.room.game!.players)).toHaveLength(4);
+    expect(res.value.effects).toContainEqual({ type: "NARRATE", clip: "SETUP_LOOK_ROLE" });
+  });
+
+  it("görünüm oyuncuya yalnızca kendi rolünü verir", () => {
+    const res = startGame(four(), "host", 0, 1, "g");
+    if (!res.ok) throw new Error();
+    const v = roomView(res.value.room, "p1", always);
+    expect(v.game?.me.role).toBe(res.value.room.game!.players.p1!.role);
+    expect(v.game?.allRoles).toBeNull();
+    // Görünümde motorun iç durumu (diğer oyuncuların rolleri, rastgelelik) yoktur.
+    expect(v.game).not.toHaveProperty("players");
+    expect(JSON.stringify(v)).not.toContain("rng");
+    expect(roomView(res.value.room, "host", always).music).toBeNull(); // kurulumda müzik yok
+  });
+
+  it("geçersiz hamle hata döndürür, oyun bozulmaz", () => {
+    const res = startGame(four(), "host", 0, 1, "g");
+    if (!res.ok) throw new Error();
+    const bad = applyGameEvent(res.value.room, { type: "NIGHT_PICK", by: "p1", target: "p2", now: 1 });
+    expect(bad.ok).toBe(false);
+  });
+
+  it("oyun içinde bağlı oyuncu çıkarılamaz; 2 dk kopuk oyuncu çıkarılabilir", () => {
+    const res = startGame(four(), "host", 0, 1, "g");
+    if (!res.ok) throw new Error();
+    const room = markDisconnected(res.value.room, "p2", 1000);
+    expect(kickFromGame(room, "host", "p2", 60_000, never).ok).toBe(false);
+    const k = kickFromGame(room, "host", "p2", 1000 + 120_000, never);
+    expect(k.ok && k.value.room.game!.players.p2!.alive).toBe(false);
+  });
+
+  it("oyun bitmeden yeni oyun açılamaz", () => {
+    const res = startGame(four(), "host", 0, 1, "g");
+    if (!res.ok) throw new Error();
+    expect(playAgain(res.value.room, "host").ok).toBe(false);
+  });
+});

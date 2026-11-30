@@ -1,6 +1,7 @@
 // Odaya WebSocket bağlantısı: kopunca kendiliğinden yeniden bağlanır, her bağlanmada tam görünüm alır.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClientMessage, PlayerView, ServerMessage } from "@vk/engine";
+import { narrate } from "./narrator.ts";
 import type { Session } from "./storage.ts";
 
 const CLOSE_KICKED = 4000;
@@ -54,7 +55,8 @@ export function useRoom(session: Session, onEnded: (reason: string) => void) {
             case "ERROR":
               return { ...s, error: msg.message };
             case "NARRATE":
-              return s; // Task 4+
+              narrate(msg.clip);
+              return s;
           }
         });
       };

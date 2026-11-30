@@ -10,6 +10,7 @@ import {
   type RoomSettings,
 } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
+import { unlockNarration } from "../narrator.ts";
 import type { RoomState } from "../useRoom.ts";
 
 /** Kopan oyuncu bu süreden sonra host'a "geç kaldı" olarak gösterilir (docs/01 §8, S9). */
@@ -79,7 +80,7 @@ export function LobbyScreen({ room, onLeave }: Props) {
   return (
     <main className="screen lobby">
       {conn !== "open" && <div className="banner warn">Bağlantı koptu, yeniden bağlanılıyor…</div>}
-      <div className="banner test">TEST SÜRÜMÜ — şimdilik yalnızca lobi çalışıyor</div>
+      <div className="banner test">TEST SÜRÜMÜ — gece akışı çalışıyor; gündüz oylaması yakında</div>
 
       <header className="room-code">
         <span className="label">ODA KODU</span>
@@ -130,8 +131,15 @@ export function LobbyScreen({ room, onLeave }: Props) {
 
       <footer className="actions">
         {isHost ? (
-          <button className="btn primary big" disabled>
-            {count < MIN_PLAYERS ? `En az ${MIN_PLAYERS} oyuncu gerekli` : "Oyunu Başlat (yakında)"}
+          <button
+            className="btn primary big"
+            disabled={count < MIN_PLAYERS}
+            onClick={() => {
+              unlockNarration(); // anlatıcı sesi bu dokunuşla açılır
+              send({ t: "START_GAME" });
+            }}
+          >
+            {count < MIN_PLAYERS ? `En az ${MIN_PLAYERS} oyuncu gerekli` : "Oyunu Başlat"}
           </button>
         ) : (
           <p className="muted center-text">Oda kurucusunun oyunu başlatması bekleniyor…</p>
