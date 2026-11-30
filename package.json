@@ -8,6 +8,6 @@
     "build": "pnpm --filter @vk/web build",
     "dev:server": "pnpm --filter @vk/server dev",
     "dev:web": "pnpm --filter @vk/web dev",
-    "deploy": "pnpm build && pnpm --filter @vk/server deploy"
+    "deploy": "pnpm build && pnpm --filter @vk/server run deploy"
   }
 }
