@@ -15,9 +15,9 @@ const BUNDLED: Partial<Record<MusicCue, string>> = {
   DRUNK_TURN: "drunk_turn.mp3",
   WATCHMAN_THEME: "watchman.mp3",
   DRUNK_DAY: "drunk_day.mp3",
-  // Yalnızca yerel APK'de bulunur (private-audio); sitede bu dosyalar yoktur.
-  DOCTOR_THEME: "doctor.mp3",
   LOVERS_DEATH: "lovers.mp3",
+  // Yalnızca yerel APK'de bulunur (private-audio); sitede bu dosya yoktur.
+  DOCTOR_THEME: "doctor.mp3",
 };
 
 /** Hazır seslerden yalnızca bir bölümü çalınacak olanlar (saniye). */
