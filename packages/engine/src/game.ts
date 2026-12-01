@@ -39,6 +39,7 @@ export const GAME_TIMINGS = {
   drunkDayMs: 22_700,
   drunkTurnMs: 9_400,
   watchmanMs: 16_000,
+  loversSongMs: 34_000,
   lynchSuspenseMs: 8_000,
   /** "Rolüne bak" adımının üst sınırı (herkes "Gördüm" derse erken biter). */
   roleLookMaxMs: 90_000,
@@ -754,9 +755,14 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       // Rol açıklanınca ses efekti (anlatıcı telefonda; zincir boyunca sürer, sonraki rol sesi onu değiştirir).
       if (frame.kind === "ROLE") {
         const fromDawn = chain.returnTo.kind === "AFTER_DAWN";
-        if (frame.category === "VAMPIR") chain.sound = { cue: "VAMPIRE_DEATH", since: now, plays: 1, maxMs: 15_000 };
+        if (frame.category === "SEVGILI") chain.sound = { cue: "LOVERS_DEATH", since: now, plays: 1, maxMs: null };
+        else if (frame.category === "VAMPIR") chain.sound = { cue: "VAMPIRE_DEATH", since: now, plays: 1, maxMs: 15_000 };
         // Gece öldürülen köylü için sabahki "gece ölünce" sesi zaten çalıyor.
         else if (frame.category === "KOYLU" && !fromDawn) chain.sound = { cue: "VILLAGER_DEATH", since: now, plays: 2, maxMs: null };
+      }
+      // Sevgili şarkısı yarıda kesilmesin: zincirin son ekranı şarkı bitene kadar kalır.
+      if (frame.kind === "VAMPIRES_LEFT" && chain.sound?.cue === "LOVERS_DEATH") {
+        p.endsAt = Math.max(p.endsAt!, chain.sound.since + state.config.loversSongMs);
       }
       return;
     }

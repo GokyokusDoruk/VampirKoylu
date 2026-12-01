@@ -159,3 +159,5 @@ Sevgililer için ayrı tanışma adımı yoktur; partner, rol kartı açıkken (
 
 Gündüz oylamasında herkes **"Gündüz kimse ölmesin"** oyu verebilir; diğer oylar gibi onaylanır ve geri alınabilir. Tek başına en çok oyu alırsa kimse ölmez; bir oyuncuyla eşitse de kimse ölmez.
 
+**Sevgili şarkısı:** `apps/web/private-audio/lovers.mp3` (kaynak kaydın 5:15–5:49 arası, 34 sn). "SEVGİLİYDİ" yazısıyla başlar; "yaşayan vampir sayısı" ekranı şarkı bitene kadar kalır. Yalnızca yerel APK'dedir.
+

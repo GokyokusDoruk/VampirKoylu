@@ -1,7 +1,7 @@
 // docs/01 §5.2 zincir senaryoları (Z1–Z9) ve §7 kazanma önceliği.
 import { describe, expect, it } from "vitest";
 import { checkWin, createGame, makeConfig, nextDeadline, reduce } from "./game.ts";
-import { viewFor } from "./view.ts";
+import { musicFor, viewFor } from "./view.ts";
 import type { GameState, PlayerId, RoleId, RoomSettings } from "./types.ts";
 
 const SETTINGS: RoomSettings = { dayDurationMs: 120_000, nightTurnMaxMs: 30_000, nightTurnMinMs: 20_000, votingMode: "CLOSED", customRoles: null };
@@ -289,5 +289,23 @@ describe("tanışma gecesi bakış adımı", () => {
     expect(() => ev(s, { type: "ACK_ROLE", by: "a", now: late })).toThrow();
     s = ev(s, { type: "ACK_ROLE", by: "w", now: late });
     expect(s.phase).toMatchObject({ kind: "SETUP", step: "VAMPIRES_SLEEP" });
+  });
+});
+
+describe("Sevgili şarkısı", () => {
+  it("SEVGİLİYDİ yazısıyla başlar, partner ölürken sürer ve bitmeden sonraki aşamaya geçilmez", () => {
+    let s = nightKill(newGame(CAST), "l1");
+    s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "ROLE");
+    const start = t(s);
+    expect(musicFor(s)!.fx).toMatchObject({ cue: "LOVERS_DEATH", plays: 1, since: start });
+    s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "VAMPIRES_LEFT");
+    expect(musicFor(s)!.fx).toMatchObject({ cue: "LOVERS_DEATH", since: start });
+    expect(nextDeadline(s)).toBe(start + 34_000);
+  });
+
+  it("Sevgili yoksa son ekran uzamaz", () => {
+    let s = nightKill(newGame(CAST), "k1");
+    s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "VAMPIRES_LEFT");
+    expect(nextDeadline(s)! - t(s)).toBe(3_000);
   });
 });

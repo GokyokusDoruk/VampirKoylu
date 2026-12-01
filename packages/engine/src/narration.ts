@@ -33,7 +33,8 @@ export type MusicCue =
   | "APPLAUSE" //         Duktur hayat kurtardı (sabah, yüksek ses)
   | "DRUNK_TURN" //       Sarhoş'un gece turu (1 kez)
   | "WATCHMAN_THEME" //   Bekçi'nin gece turu (1 kez)
-  | "DRUNK_DAY"; //       gündüz sarhoş duyurulurken
+  | "DRUNK_DAY" //        gündüz sarhoş duyurulurken
+  | "LOVERS_DEATH"; //    "SEVGİLİYDİ" yazısıyla (34 sn)
 
 export const MUSIC_CUES: readonly MusicCue[] = [
   "NIGHT_AMBIENCE",
@@ -49,6 +50,7 @@ export const MUSIC_CUES: readonly MusicCue[] = [
   "DRUNK_TURN",
   "WATCHMAN_THEME",
   "DRUNK_DAY",
+  "LOVERS_DEATH",
 ];
 
 /**

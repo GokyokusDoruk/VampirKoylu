@@ -57,6 +57,7 @@ export interface GameConfig extends Omit<RoomSettings, "customRoles"> {
   drunkDayMs: Millis;
   drunkTurnMs: Millis;
   watchmanMs: Millis;
+  loversSongMs: Millis;
   voteRevealMs: Millis;
   dayIntroMs: Millis; //             3 000 — DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"
   lynchSuspenseMs: Millis; //       8 000 — ölmeden önce gerilim şarkısı
@@ -182,7 +183,7 @@ export interface DeathChainState {
   /** Sıradaki ölümün "Öldürülen oyuncu" sahnesi atlanır (linçte gerilim adımı onu zaten gösterdi). */
   skipNextVictim: boolean;
   /** Zincirde çalan ölüm sesi (Köylü / Küçük Enişte). */
-  sound?: { cue: "NIGHT_KILL" | "VILLAGER_DEATH" | "VAMPIRE_DEATH" | "ENISTE_DEATH"; since: Millis; plays: number; maxMs: Millis | null };
+  sound?: { cue: "NIGHT_KILL" | "VILLAGER_DEATH" | "VAMPIRE_DEATH" | "ENISTE_DEATH" | "LOVERS_DEATH"; since: Millis; plays: number; maxMs: Millis | null };
   /** İntikam hakkı bekleyen Küçük Enişteler (ölüm sırasıyla). */
   pendingRevenge: PlayerId[];
   /** Şu an hedef seçen Küçük Enişte. */
