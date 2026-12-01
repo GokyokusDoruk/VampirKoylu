@@ -1,5 +1,5 @@
 // Oyuncuya özel görünüm ve anlatıcı müziği. Başkasının rolü yalnızca kurallar izin verdiğinde görünür.
-import { nightOptions } from "./game.ts";
+import { eligibleVoters, nightOptions } from "./game.ts";
 import type { MusicState } from "./narration.ts";
 import type { GameView, PhaseView } from "./protocol.ts";
 import { ROLES } from "./roles.ts";
@@ -54,25 +54,31 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
     }
     case "DAY": {
       const day = state.day;
-      const eligible = state.order.filter((id) => state.players[id]!.alive && id !== day?.drunk);
+      const eligible = eligibleVoters(state);
+      const open = p.stage === "OPEN";
       return {
         kind: "DAY",
         stage: p.stage,
         endsAt: p.endsAt,
         lastCall: day?.lastCall ?? false,
-        canVote: false, // Task 5
+        canVote: open && eligible.includes(playerId) && day?.votes[playerId] === undefined,
         myVote: day?.votes[playerId] ?? null,
         drunk: day?.drunk === playerId,
-        votedCount: day ? Object.keys(day.votes).length : 0,
+        votedCount: day ? eligible.filter((id) => day.votes[id] !== undefined).length : 0,
         eligibleCount: eligible.length,
-        votes: null,
-        canFire: false, // Task 5
+        // Açık oylamada kim kime oy verdi herkes görür; kapalıda hiç gösterilmez.
+        votes: state.config.votingMode === "OPEN" && day ? { ...day.votes } : null,
+        canFire: open && me.alive && me.role === "AVCI" && !state.hunterBulletUsed,
       };
     }
     case "HUNTER_AIM":
-      return { kind: "HUNTER_AIM", endsAt: p.endsAt, hunterId: "", amHunter: false };
-    case "VOTE_REVEAL":
-      return { kind: "VOTE_REVEAL", stage: p.stage, endsAt: p.endsAt, result: p.result };
+      return { kind: "HUNTER_AIM", endsAt: p.endsAt, hunterId: p.hunterId, amHunter: p.hunterId === playerId };
+    case "VOTE_REVEAL": {
+      // Kapalı oylamada sayılar da gizli kalır; yalnızca sonuç görünür.
+      const r = p.result;
+      const result = state.config.votingMode === "OPEN" || r.kind === "NO_VOTES" ? r : { ...r, counts: {} };
+      return { kind: "VOTE_REVEAL", stage: p.stage, endsAt: p.endsAt, result };
+    }
     case "NIGHT": {
       const night = state.night;
       const myTurnActive = p.stage === "ACT" && me.alive && ROLES[me.role].nightTurn === p.turn && night !== null;

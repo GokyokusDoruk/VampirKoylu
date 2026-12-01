@@ -19,6 +19,7 @@ import type {
   PlayerId,
   RoomSettings,
   SetupStep,
+  VoteResult,
   Winner,
 } from "./types.ts";
 
@@ -127,10 +128,16 @@ export function reduce(prev: GameState, event: GameEvent): Transition {
       removePlayer(state, event.playerId, now, effects);
       break;
     case "DAY_VOTE":
+      dayVote(state, event.by, event.target, now, effects);
+      break;
     case "HUNTER_FIRE":
+      hunterFire(state, event.by, now, effects);
+      break;
     case "HUNTER_TARGET":
+      hunterTarget(state, event.by, event.target, now, effects);
+      break;
     case "REVENGE_PICK":
-      throw new GameError("Bu hamle henüz desteklenmiyor"); // Task 5–6
+      throw new GameError("Bu hamle henüz desteklenmiyor"); // Task 6
   }
 
   // Süresi dolmuş adımları sırayla ilerlet (sunucu alarmı geç kalmış olabilir).
@@ -145,6 +152,10 @@ export function reduce(prev: GameState, event: GameEvent): Transition {
 export function nextDeadline(state: GameState): Millis | null {
   const p = state.phase;
   if (p.kind === "GAME_OVER") return null;
+  // Gündüz: sayaç 10 sn'ye inince "SON 10 SANİYE" uyarısı için ara durak (S4).
+  if (p.kind === "DAY" && p.stage === "OPEN" && state.day && !state.day.lastCall) {
+    return p.endsAt - state.config.lastCallMs;
+  }
   return p.endsAt;
 }
 
@@ -159,8 +170,12 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
         narrate(effects, "DAY_START");
         return;
       }
-      // Task 5: oylama sayımı ve VOTE_REVEAL buraya gelecek.
-      return startNight(state, now, effects);
+      if (!state.day!.lastCall) {
+        state.day!.lastCall = true;
+        narrate(effects, "DAY_LAST_CALL");
+        return;
+      }
+      return tallyVotes(state, now, effects);
     case "NIGHT":
       return advanceNight(state, now, effects);
     case "DAWN":
@@ -169,8 +184,13 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
     case "DEATH_CHAIN":
       return advanceDeathChain(state, now, effects);
     case "HUNTER_AIM":
+      // Avcı süre içinde hedef seçmedi: vazgeçmiş sayılır, mermi korunur.
+      return resumeDay(state, p.resumeRemainingMs, now, effects);
     case "VOTE_REVEAL":
-      throw new GameError("Bu faz henüz desteklenmiyor");
+      if (p.stage === "SUSPENSE" && p.result.kind === "ELIMINATED") {
+        return startDeathChain(state, [{ playerId: p.result.target, cause: "LINC" }], { kind: "AFTER_LYNCH" }, now, effects);
+      }
+      return startNight(state, now, effects);
     case "GAME_OVER":
       return;
   }
@@ -226,6 +246,110 @@ function startDay(state: GameState, round: number, now: Millis, effects: Effect[
   state.day = { round, votes: {}, drunk, lastCall: false };
   setPhase(state, { kind: "DAY", round, stage: "INTRO", endsAt: now + state.config.dayIntroMs }, now);
   void effects; // DAY_INTRO müziği musicFor ile çalar; "Tartışma başlasın" OPEN'da.
+}
+
+/** Bugün oy kullanabilecekler: canlı ve sarhoş olmayan. */
+export function eligibleVoters(state: GameState): PlayerId[] {
+  const day = state.day;
+  return state.order.filter((id) => state.players[id]!.alive && id !== day?.drunk);
+}
+
+function dayVote(state: GameState, by: PlayerId, target: PlayerId, now: Millis, effects: Effect[]): void {
+  const p = state.phase;
+  const day = state.day;
+  if (p.kind !== "DAY" || p.stage !== "OPEN" || !day) throw new GameError("Şu an oylama yok");
+  const me = requirePlayer(state, by);
+  if (!me.alive) throw new GameError("Ölüler oy veremez");
+  if (day.drunk === by) throw new GameError("Sarhoşsun, bugün oy kullanamazsın");
+  if (day.votes[by] !== undefined) throw new GameError("Oyunu zaten verdin; oy geri alınamaz");
+  if (target === by || !state.players[target]?.alive) throw new GameError("Bu oyuncuya oy verilemez");
+  day.votes[by] = target;
+  checkAllVoted(state, now, effects);
+}
+
+/** Herkes oy verdiyse sayaç son 10 saniyeye iner (S4). */
+function checkAllVoted(state: GameState, now: Millis, effects: Effect[]): void {
+  const p = state.phase;
+  const day = state.day;
+  if (p.kind !== "DAY" || p.stage !== "OPEN" || !day) return;
+  const voters = eligibleVoters(state);
+  if (voters.length === 0 || !voters.every((v) => day.votes[v] !== undefined)) return;
+  p.endsAt = Math.min(p.endsAt, now + state.config.lastCallMs);
+  if (!day.lastCall) {
+    day.lastCall = true;
+    narrate(effects, "DAY_LAST_CALL");
+  }
+}
+
+function tallyVotes(state: GameState, now: Millis, effects: Effect[]): void {
+  const day = state.day!;
+  const counts: Record<PlayerId, number> = {};
+  for (const [voter, target] of Object.entries(day.votes)) {
+    if (state.players[voter]?.alive && state.players[target]?.alive) counts[target] = (counts[target] ?? 0) + 1;
+  }
+  const best = Math.max(0, ...Object.values(counts));
+  const top = state.order.filter((id) => best > 0 && counts[id] === best);
+  const result: VoteResult =
+    best === 0 ? { kind: "NO_VOTES" } : top.length === 1 ? { kind: "ELIMINATED", target: top[0]!, counts } : { kind: "TIE", counts };
+
+  if (result.kind === "ELIMINATED") {
+    narrate(effects, "VOTE_ELIMINATED");
+    setPhase(state, { kind: "VOTE_REVEAL", round: state.round, stage: "SUSPENSE", endsAt: now + state.config.lynchSuspenseMs, result }, now);
+    return;
+  }
+  narrate(effects, "VOTE_NO_DEATH");
+  setPhase(state, { kind: "VOTE_REVEAL", round: state.round, stage: "RESULT", endsAt: now + state.config.voteRevealMs, result }, now);
+}
+
+// ── Avcı ─────────────────────────────────────────────────────────────────
+
+function hunterFire(state: GameState, by: PlayerId, now: Millis, effects: Effect[]): void {
+  const p = state.phase;
+  if (p.kind !== "DAY" || p.stage !== "OPEN") throw new GameError("Avcı yalnızca gündüz ateş edebilir");
+  const me = requirePlayer(state, by);
+  if (!me.alive || me.role !== "AVCI") throw new GameError("Silahın yok");
+  if (state.hunterBulletUsed) throw new GameError("Mermin kalmadı");
+  narrate(effects, "HUNTER_AIMING");
+  setPhase(
+    state,
+    { kind: "HUNTER_AIM", round: state.round, hunterId: by, endsAt: now + state.config.hunterAimMs, resumeRemainingMs: Math.max(0, p.endsAt - now) },
+    now,
+  );
+}
+
+function hunterTarget(state: GameState, by: PlayerId, target: PlayerId, now: Millis, effects: Effect[]): void {
+  const p = state.phase;
+  if (p.kind !== "HUNTER_AIM" || p.hunterId !== by) throw new GameError("Şu an nişan almıyorsun");
+  if (target === by || !state.players[target]?.alive) throw new GameError("Bu oyuncu vurulamaz");
+  state.hunterBulletUsed = true;
+  narrate(effects, "HUNTER_SHOT");
+  const deaths: PendingDeath[] = [{ playerId: target, cause: "AVCI_ATISI" }];
+  if (ROLES[state.players[target]!.role].team !== "VAMPIR") deaths.push({ playerId: by, cause: "AVCI_BEDELI" });
+  startDeathChain(state, deaths, { kind: "DAY_RESUME", remainingMs: p.resumeRemainingMs, lastCall: state.day?.lastCall ?? false }, now, effects);
+}
+
+/**
+ * Avcı atışından (veya vazgeçmesinden) sonra gündüz kaldığı yerden sürer.
+ * Ölenlerin oyları silinir; ölen birine oy verenlerin hakkı iade edilir.
+ * İade son 10 saniyede olduysa sayaç yeniden gündüz süresine döner (onaylı kural).
+ */
+function resumeDay(state: GameState, remainingMs: Millis, now: Millis, effects: Effect[]): void {
+  const day = state.day!;
+  let refunded = false;
+  for (const [voter, target] of Object.entries(day.votes)) {
+    if (!state.players[voter]!.alive) delete day.votes[voter];
+    else if (!state.players[target]!.alive) {
+      delete day.votes[voter];
+      refunded = true;
+    }
+  }
+  let remaining = remainingMs;
+  if (refunded && day.lastCall) {
+    remaining = state.config.dayDurationMs;
+    day.lastCall = false;
+  }
+  setPhase(state, { kind: "DAY", round: day.round, stage: "OPEN", endsAt: now + remaining }, now);
+  checkAllVoted(state, now, effects);
 }
 
 // ── Gece ─────────────────────────────────────────────────────────────────
@@ -466,6 +590,7 @@ function afterChain(state: GameState, returnTo: ChainReturn, now: Millis, effect
     case "AFTER_LYNCH":
       return startNight(state, now, effects);
     case "DAY_RESUME":
+      return resumeDay(state, returnTo.remainingMs, now, effects);
     case "AFTER_REMOVAL":
       throw new GameError("Bu dönüş henüz desteklenmiyor"); // Task 5–6
   }

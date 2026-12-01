@@ -84,7 +84,7 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   DAY_START: "Gündüz başladı. Tartışma başlasın.",
   DAY_LAST_CALL: "Son on saniye.",
   VOTE_ELIMINATED: "Köy kararını verdi.",
-  VOTE_NO_DEATH: "Oylar eşit. Bugün kimse ölmedi.",
+  VOTE_NO_DEATH: "Bugün kimse ölmedi.",
   HUNTER_AIMING: "Avcı nişan alıyor!",
   HUNTER_SHOT: "Avcı ateş etti!",
   DEATH_REVEAL: "Bir köylü hayatını kaybetti.",

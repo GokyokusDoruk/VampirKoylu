@@ -285,3 +285,17 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .tagx.bad { color: var(--blood2); border-color: var(--blood); }
 .dead-row .pname { text-decoration: line-through; color: var(--muted); }
 .small-btn { min-height: 34px; padding: 6px 10px; font-size: 12px; }
+
+/* Gündüz oylaması ve Avcı */
+.banner.last-call { background: var(--blood); color: #fff; font-weight: 800; letter-spacing: .06em; animation: pulse 1s ease-in-out infinite; }
+.vote-list li { padding: 0; }
+.row-btn { flex: 1; display: flex; align-items: center; gap: 12px; padding: 8px 10px; background: none; border: 0; text-align: left; cursor: pointer; min-width: 0; }
+.row-btn:disabled { cursor: default; }
+.vote-list li.selected { border-color: var(--moon); background: #2a1d33; }
+.vote-list li.voted { border-color: var(--blood2); }
+.voters { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+.sticky-bottom { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); box-shadow: 0 8px 30px rgba(0, 0, 0, .6); }
+.btn.fire { background: #2b1a0c; border-color: #8a5a1c; color: #f0b25a; }
+.btn.fire.armed { background: #8a1c1c; border-color: #ff5a5a; color: #fff; animation: pulse .8s ease-in-out infinite; }
+.tally { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.tally li { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }

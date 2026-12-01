@@ -1,0 +1,178 @@
+import { describe, expect, it } from "vitest";
+import { createGame, makeConfig, nextDeadline, reduce } from "./game.ts";
+import { musicFor, viewFor } from "./view.ts";
+import type { GameState, PlayerId, RoleId, RoomSettings } from "./types.ts";
+
+const base: RoomSettings = { dayDurationMs: 120_000, nightTurnMaxMs: 30_000, nightTurnMinMs: 20_000, votingMode: "CLOSED", customRoles: null };
+
+function newGame(roles: Record<PlayerId, RoleId>, settings: Partial<RoomSettings> = {}) {
+  const ids = Object.keys(roles);
+  const lovers = ids.filter((id) => roles[id] === "SEVGILI");
+  return createGame({
+    id: "g",
+    playerIds: ids,
+    assignment: { roles, lovers: lovers.length === 2 ? [lovers[0]!, lovers[1]!] : null, rng: 1 },
+    config: makeConfig({ ...base, ...settings }),
+    now: 0,
+  }).state;
+}
+
+function until(state: GameState, pred: (s: GameState) => boolean, max = 200): GameState {
+  let s = state;
+  for (let i = 0; i < max && !pred(s); i++) {
+    const d = nextDeadline(s);
+    if (d === null) break;
+    s = reduce(s, { type: "TICK", now: d }).state;
+  }
+  if (!pred(s)) throw new Error(`Koşul sağlanmadı; faz: ${JSON.stringify(s.phase)}`);
+  return s;
+}
+
+const dayOpen = (round = 1) => (s: GameState) => s.phase.kind === "DAY" && s.phase.round === round && s.phase.stage === "OPEN";
+const t = (s: GameState) => s.phaseStartedAt;
+const vote = (s: GameState, by: string, target: string, now = t(s)) => reduce(s, { type: "DAY_VOTE", by, target, now }).state;
+
+// 8 kişi: vampir azınlıkta kalsın diye kalabalık.
+const ROLES8: Record<PlayerId, RoleId> = { v: "VAMPIR", w: "VAMPIR", a: "AVCI", d: "DUKTUR", p: "POLIS", k1: "KOYLU", k2: "KOYLU", k3: "KOYLU" };
+
+describe("gündüz oylaması", () => {
+  it("en çok oyu alan tek kişi gerilim adımından sonra ölür ve rolü açıklanır", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    s = vote(s, "a", "v");
+    s = vote(s, "d", "v");
+    s = vote(s, "k1", "k2");
+    s = until(s, (x) => x.phase.kind === "VOTE_REVEAL");
+    expect(s.phase).toMatchObject({ stage: "SUSPENSE", result: { kind: "ELIMINATED", target: "v" } });
+    expect(musicFor(s)).toMatchObject({ cue: "DOCTOR_THEME", loop: false, maxMs: 8_000 });
+    expect(s.players.v!.alive).toBe(true); // gerilim sürerken henüz ölmedi
+    s = until(s, (x) => x.phase.kind === "DEATH_CHAIN");
+    expect(viewFor(s, "k1")!.phase).toMatchObject({ revealing: { playerId: "v", category: "VAMPIR" } });
+    s = until(s, (x) => x.phase.kind === "NIGHT");
+    expect(s.players.v!.death?.cause).toBe("LINC");
+  });
+
+  it("eşitlikte kimse ölmez ve geceye geçilir", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    s = vote(s, "a", "v");
+    s = vote(s, "d", "k1");
+    s = until(s, (x) => x.phase.kind === "VOTE_REVEAL");
+    expect(s.phase).toMatchObject({ stage: "RESULT", result: { kind: "TIE" } });
+    s = until(s, (x) => x.phase.kind === "NIGHT");
+    expect(Object.values(s.players).every((p) => p.alive)).toBe(true);
+  });
+
+  it("oy geri alınamaz, kendine oy verilemez, ölüler oy veremez", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    expect(() => vote(s, "a", "a")).toThrow();
+    s = vote(s, "a", "v");
+    expect(() => vote(s, "a", "w")).toThrow("geri alınamaz");
+    s = reduce(s, { type: "REMOVE_PLAYER", playerId: "k3", now: t(s) }).state;
+    expect(() => vote(s, "k3", "v")).toThrow("Ölüler");
+  });
+
+  it("herkes oy verince sayaç 10 saniyeye iner", () => {
+    let s = until(newGame({ v: "VAMPIR", d: "DUKTUR", p: "POLIS", k: "KOYLU" }), dayOpen());
+    const now = t(s) + 5_000;
+    s = vote(s, "v", "k", now);
+    s = vote(s, "d", "k", now);
+    s = vote(s, "p", "k", now);
+    expect(viewFor(s, "p")!.phase).toMatchObject({ lastCall: false });
+    s = vote(s, "k", "v", now);
+    expect(s.phase).toMatchObject({ kind: "DAY", endsAt: now + 10_000 });
+    expect(viewFor(s, "p")!.phase).toMatchObject({ lastCall: true, votedCount: 4, eligibleCount: 4 });
+  });
+
+  it("oy vermeyen varken son 10 saniyede uyarı çıkar; süre bitince oy vermeyen çekimser sayılır", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    const end = (s.phase as { endsAt: number }).endsAt;
+    s = vote(s, "a", "v");
+    expect(nextDeadline(s)).toBe(end - 10_000);
+    s = reduce(s, { type: "TICK", now: end - 10_000 }).state;
+    expect(viewFor(s, "k1")!.phase).toMatchObject({ kind: "DAY", lastCall: true, canVote: true });
+    s = until(s, (x) => x.phase.kind === "VOTE_REVEAL");
+    expect(s.phase).toMatchObject({ result: { kind: "ELIMINATED", target: "v" } });
+  });
+
+  it("sarhoş oyuncu oy veremez ve oy verebilecekler sayılmaz", () => {
+    let s = until(newGame({ ...ROLES8, k3: "SARHOS" }), (x) => x.phase.kind === "NIGHT" && x.phase.turn === "SARHOS" && x.phase.stage === "ACT");
+    s = reduce(s, { type: "NIGHT_PICK", by: "k3", target: "k1", now: t(s) }).state;
+    s = until(s, dayOpen(2));
+    expect(viewFor(s, "k1")!.phase).toMatchObject({ drunk: true, canVote: false, eligibleCount: 7 });
+    expect(() => vote(s, "k1", "v")).toThrow("Sarhoş");
+  });
+
+  it("açık oylamada oylar görünür, kapalıda görünmez (sonuç sayıları dahil)", () => {
+    let open = until(newGame(ROLES8, { votingMode: "OPEN" }), dayOpen());
+    open = vote(open, "a", "v");
+    expect(viewFor(open, "k1")!.phase).toMatchObject({ votes: { a: "v" } });
+    let closed = until(newGame(ROLES8), dayOpen());
+    closed = vote(closed, "a", "v");
+    expect(viewFor(closed, "k1")!.phase).toMatchObject({ votes: null, votedCount: 1 });
+    closed = vote(closed, "d", "k1");
+    closed = until(closed, (x) => x.phase.kind === "VOTE_REVEAL");
+    expect(viewFor(closed, "k1")!.phase).toMatchObject({ result: { kind: "TIE", counts: {} } });
+  });
+});
+
+describe("Avcı", () => {
+  const aim = (s: GameState) => reduce(s, { type: "HUNTER_FIRE", by: "a", now: t(s) + 30_000 }).state;
+  const shoot = (s: GameState, target: string) => reduce(s, { type: "HUNTER_TARGET", by: "a", target, now: t(s) + 2_000 }).state;
+
+  it("ateş edince sayaç durur; vampiri vurursa yalnızca vampir ölür ve gündüz kalan süreyle sürer", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    const remainingBefore = (s.phase as { endsAt: number }).endsAt - (t(s) + 30_000);
+    s = aim(s);
+    expect(viewFor(s, "k1")!.phase).toMatchObject({ kind: "HUNTER_AIM", hunterId: "a", amHunter: false });
+    expect(musicFor(s)).toBeNull(); // gündüz müziği durur
+    s = shoot(s, "v");
+    s = until(s, dayOpen());
+    expect(s.players.v!.alive).toBe(false);
+    expect(s.players.a!.alive).toBe(true);
+    expect((s.phase as { endsAt: number }).endsAt - t(s)).toBe(remainingBefore);
+    expect(viewFor(s, "a")!.phase).toMatchObject({ canFire: false }); // tek mermi
+  });
+
+  it("vampir olmayanı vurursa hedef ve Avcı ölür", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    s = shoot(aim(s), "k1");
+    s = until(s, dayOpen());
+    expect(s.players.k1!.death?.cause).toBe("AVCI_ATISI");
+    expect(s.players.a!.death?.cause).toBe("AVCI_BEDELI");
+  });
+
+  it("vurulan kişiye oy verenlerin hakkı iade edilir; son 10 saniyedeyse sayaç 2 dakikaya döner", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    const end = (s.phase as { endsAt: number }).endsAt;
+    s = vote(s, "k1", "v");
+    s = vote(s, "k2", "d");
+    s = reduce(s, { type: "TICK", now: end - 10_000 }).state; // son 10 saniye
+    s = reduce(s, { type: "HUNTER_FIRE", by: "a", now: end - 5_000 }).state;
+    s = reduce(s, { type: "HUNTER_TARGET", by: "a", target: "v", now: end - 4_000 }).state;
+    s = until(s, dayOpen());
+    expect(viewFor(s, "k1")!.phase).toMatchObject({ canVote: true, myVote: null, lastCall: false });
+    expect(viewFor(s, "k2")!.phase).toMatchObject({ canVote: false, myVote: "d" });
+    expect((s.phase as { endsAt: number }).endsAt - t(s)).toBe(120_000);
+  });
+
+  it("süre içinde hedef seçmezse mermi korunur", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    s = aim(s);
+    s = until(s, dayOpen());
+    expect(s.hunterBulletUsed).toBe(false);
+    expect(viewFor(s, "a")!.phase).toMatchObject({ canFire: true });
+  });
+
+  it("Avcı olmayan ateş edemez; gece ateş edilemez", () => {
+    const s = until(newGame(ROLES8), dayOpen());
+    expect(() => reduce(s, { type: "HUNTER_FIRE", by: "k1", now: t(s) })).toThrow();
+    const n = until(s, (x) => x.phase.kind === "NIGHT");
+    expect(() => reduce(n, { type: "HUNTER_FIRE", by: "a", now: t(n) })).toThrow("gündüz");
+  });
+
+  it("son vampiri vurunca oyun hemen biter", () => {
+    let s = until(newGame({ v: "VAMPIR", a: "AVCI", d: "DUKTUR", p: "POLIS", k: "KOYLU" }), dayOpen());
+    s = shoot(aim(s), "v");
+    s = until(s, (x) => x.phase.kind === "GAME_OVER");
+    expect(s.phase).toMatchObject({ result: { winner: "KOYLU" } });
+  });
+});

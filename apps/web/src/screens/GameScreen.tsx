@@ -115,9 +115,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
             <span className="label">GÜNDÜZ {game.round}</span>
             <Countdown ms={left} big />
           </header>
-          {phase.drunk && <div className="banner warn">Sarhoşsun! Bugün oy kullanamazsın.</div>}
-          <p className="muted center-text">Tartışın. Oylama bir sonraki sürümde gelecek.</p>
-          <PlayerGrid view={view} now={now} avatarOf={avatarOf} onKick={onKick} />
+          <DayVoting phase={phase} view={view} now={now} act={act} avatarOf={avatarOf} onKick={onKick} />
           {!game.me.alive || game.allRoles ? null : <HoldHint />}
         </>
       );
@@ -233,8 +231,38 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
     }
 
     case "HUNTER_AIM":
-    case "VOTE_REVEAL":
-      return <Center><p className="muted">Bu bölüm bir sonraki sürümde.</p></Center>;
+      return <HunterAim phase={phase} view={view} left={left} act={act} name={name} avatarOf={avatarOf} />;
+
+    case "VOTE_REVEAL": {
+      const r = phase.result;
+      if (r.kind === "ELIMINATED" && phase.stage === "SUSPENSE") {
+        return (
+          <Center>
+            <p className="lead">Köy kararını verdi…</p>
+            <Avatar name={name(r.target)} src={avatarOf(r.target)} size={150} />
+            <h1 className="title big-title">{name(r.target)}</h1>
+            {Object.keys(r.counts).length > 0 && <p className="muted">{r.counts[r.target]} oy</p>}
+          </Center>
+        );
+      }
+      return (
+        <Center>
+          <h1 className="title">{r.kind === "TIE" ? "Oylar eşit" : r.kind === "NO_VOTES" ? "Kimse oy vermedi" : "Karar verildi"}</h1>
+          <p className="lead">Bugün kimse ölmedi.</p>
+          {r.kind === "TIE" && Object.keys(r.counts).length > 0 && (
+            <ul className="tally">
+              {Object.entries(r.counts)
+                .sort((a, b) => b[1] - a[1])
+                .map(([id, n]) => (
+                  <li key={id}>
+                    {name(id)} <b>{n}</b>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </Center>
+      );
+    }
   }
 }
 
@@ -295,29 +323,6 @@ function HoldHint() {
   return <p className="muted center-text small">Rolün gündüz gizli kalır; kimse telefonunu kanıt olarak gösteremez.</p>;
 }
 
-function PlayerGrid({ view, now, avatarOf, onKick }: { view: PlayerView; now: number; avatarOf: (id: PlayerId) => string | null | undefined; onKick: (id: PlayerId) => void }) {
-  return (
-    <ul className="players">
-      {view.players.map((p) => {
-        const off = p.disconnectedSince ? now - p.disconnectedSince : 0;
-        return (
-          <li key={p.id} className={p.alive === false ? "dead-row" : ""}>
-            <Avatar name={p.name} src={avatarOf(p.id)} size={44} dim={p.alive === false || !p.connected} />
-            <span className="pname">{p.name}</span>
-            {p.revealed && <span className={`tagx ${p.revealed === "VAMPIR" ? "bad" : ""}`}>{REVEAL_LABELS[p.revealed]}</span>}
-            {!p.connected && p.alive !== false && <span className={`status${off >= GRACE_MS ? " late" : ""}`}>koptu</span>}
-            {view.me.isHost && !p.connected && p.alive !== false && off >= GRACE_MS && (
-              <button className="btn small-btn" onClick={() => onKick(p.id)}>
-                Oyundan çıkar
-              </button>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 function Countdown({ ms, big = false }: { ms: number | null; big?: boolean }) {
   if (ms === null) return null;
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -365,4 +370,119 @@ function useWakeLock() {
       void lock?.release();
     };
   }, []);
+}
+
+type DayPhase = Extract<PhaseView, { kind: "DAY" }>;
+
+function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhase; view: PlayerView; now: number; act: (a: GameAction) => void; avatarOf: (id: PlayerId) => string | null | undefined; onKick: (id: PlayerId) => void }) {
+  const [selected, setSelected] = useState<PlayerId | null>(null);
+  const [confirmFire, setConfirmFire] = useState(false);
+  const me = view.me.id;
+  const name = (id: PlayerId) => view.players.find((p) => p.id === id)?.name ?? "?";
+  const votes = phase.votes;
+  const votersFor = (id: PlayerId) => (votes ? Object.entries(votes).filter(([, t]) => t === id).map(([v]) => name(v)) : []);
+
+  return (
+    <>
+      {phase.drunk && <div className="banner warn">Sarhoşsun! Bugün oy kullanamazsın.</div>}
+      {phase.lastCall && phase.canVote && <div className="banner last-call">SON 10 SANİYE — oyunu ver!</div>}
+
+      {phase.canFire && (
+        <button
+          className={`btn fire${confirmFire ? " armed" : ""}`}
+          onClick={() => {
+            if (!confirmFire) return setConfirmFire(true);
+            setConfirmFire(false);
+            act({ type: "HUNTER_FIRE" });
+          }}
+          onBlur={() => setConfirmFire(false)}
+        >
+          {confirmFire ? "Emin misin? Dokun ve ATEŞ ET" : "🔫 Ateş et (tek mermi)"}
+        </button>
+      )}
+
+      <p className="muted center-text">
+        {phase.myVote
+          ? `Oyun: ${name(phase.myVote)} · geri alınamaz`
+          : phase.canVote
+            ? "Oyunu ver. Verdiğin oy geri alınamaz."
+            : "Tartışın."}{" "}
+        <b>({phase.votedCount}/{phase.eligibleCount} oy)</b>
+      </p>
+
+      <ul className="players vote-list">
+        {view.players.map((p) => {
+          const dead = p.alive === false;
+          const off = p.disconnectedSince ? now - p.disconnectedSince : 0;
+          const canPick = phase.canVote && !dead && p.id !== me;
+          const voters = votersFor(p.id);
+          return (
+            <li key={p.id} className={`${dead ? "dead-row" : ""}${selected === p.id ? " selected" : ""}${phase.myVote === p.id ? " voted" : ""}`}>
+              <button className="row-btn" disabled={!canPick} onClick={() => setSelected(p.id)}>
+                <Avatar name={p.name} src={avatarOf(p.id)} size={44} dim={dead || !p.connected} />
+                <span className="pname">
+                  {p.name}
+                  {voters.length > 0 && <small className="voters">← {voters.join(", ")}</small>}
+                </span>
+                {p.revealed && <span className={`tagx ${p.revealed === "VAMPIR" ? "bad" : ""}`}>{REVEAL_LABELS[p.revealed]}</span>}
+                {!p.connected && !dead && <span className={`status${off >= GRACE_MS ? " late" : ""}`}>koptu</span>}
+              </button>
+              {view.me.isHost && !p.connected && !dead && off >= GRACE_MS && (
+                <button className="btn small-btn" onClick={() => onKick(p.id)}>
+                  Oyundan çıkar
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      {phase.canVote && (
+        <button
+          className="btn primary big sticky-bottom"
+          disabled={!selected}
+          onClick={() => {
+            if (selected) act({ type: "DAY_VOTE", target: selected });
+            setSelected(null);
+          }}
+        >
+          {selected ? `${name(selected)} için oy ver` : "Bir oyuncu seç"}
+        </button>
+      )}
+    </>
+  );
+}
+
+function HunterAim({ phase, view, left, act, name, avatarOf }: { phase: Extract<PhaseView, { kind: "HUNTER_AIM" }>; view: PlayerView; left: number | null; act: (a: GameAction) => void; name: (id: PlayerId) => string; avatarOf: (id: PlayerId) => string | null | undefined }) {
+  if (!phase.amHunter) {
+    return (
+      <Center>
+        <div className="big-banner bad">AVCI NİŞAN ALIYOR</div>
+        <Avatar name={name(phase.hunterId)} src={avatarOf(phase.hunterId)} size={110} />
+        <h1 className="title">{name(phase.hunterId)}</h1>
+        <p className="muted">Tartışma durdu.</p>
+        <Countdown ms={left} big />
+      </Center>
+    );
+  }
+  const targets = view.players.filter((p) => p.alive !== false && p.id !== view.me.id);
+  return (
+    <>
+      <header className="phase-head">
+        <span className="label">NİŞAN AL</span>
+        <Countdown ms={left} big />
+      </header>
+      <p className="muted center-text">Vampiri vurursan yaşarsın; köylüyü vurursan ikiniz de ölürsünüz. Süre biterse mermin sende kalır.</p>
+      <ul className="pick-grid">
+        {targets.map((p) => (
+          <li key={p.id}>
+            <button className="pick" onClick={() => act({ type: "HUNTER_TARGET", target: p.id })}>
+              <Avatar name={p.name} src={avatarOf(p.id)} size={60} />
+              <span>{p.name}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 }

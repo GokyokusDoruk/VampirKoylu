@@ -160,7 +160,8 @@ export type Phase =
   | { kind: "SETUP"; step: SetupStep; endsAt: Millis }
   /** INTRO: DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"; OPEN: sayaç ve oylama. */
   | { kind: "DAY"; round: number; stage: "INTRO" | "OPEN"; endsAt: Millis }
-  | { kind: "HUNTER_AIM"; round: number; endsAt: Millis; resumeRemainingMs: Millis }
+  /** Avcı nişan alırken gündüz sayacı durur; kalan süre saklanır. */
+  | { kind: "HUNTER_AIM"; round: number; hunterId: PlayerId; endsAt: Millis; resumeRemainingMs: Millis }
   /** SUSPENSE: ölecek kişi görünür, gerilim şarkısı çalar; RESULT: sonuç ekranı. */
   | { kind: "VOTE_REVEAL"; round: number; stage: "SUSPENSE" | "RESULT"; endsAt: Millis; result: VoteResult }
   | {
