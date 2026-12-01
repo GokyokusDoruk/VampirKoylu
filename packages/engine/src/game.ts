@@ -27,6 +27,7 @@ import { SKIP_VOTE } from "./types.ts";
 
 export const GAME_TIMINGS = {
   lastCallMs: 10_000,
+  roleLastCallMs: 5_000,
   revengeMs: 30_000,
   hunterAimMs: 45_000,
   setupLookMs: 30_000,
@@ -37,10 +38,8 @@ export const GAME_TIMINGS = {
   deadTurnMaxMs: 20_000,
   // Ses dosyalarının süreleri: bu sesler bitmeden ilgili adım kapanmaz.
   drunkDayMs: 11_300,
-  drunkTurnMs: 9_400,
-  watchmanMs: 16_000,
   loversSongMs: 20_000,
-  lynchSuspenseMs: 8_000,
+  lynchSuspenseMs: 4_000,
   /** "Rolüne bak" adımının üst sınırı (herkes "Gördüm" derse erken biter). */
   roleLookMaxMs: 90_000,
   /** Sabah "DOKTOR KURTARDI" yazısı (alkış sesi iki kez sığsın diye biraz uzun). */
@@ -493,29 +492,26 @@ function enterTurn(
       narrate(effects, `TURN_WAKE_${turn}`);
       wait = announceTimeoutMs(state, `TURN_WAKE_${turn}`);
     }
-    setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + leadMs + wait, minEndsAt: null }, now);
+    setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + leadMs + wait }, now);
     return;
   }
   if (stage === "CLOSE") {
     narrate(effects, `TURN_SLEEP_${turn}`);
-    setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + announceTimeoutMs(state, `TURN_SLEEP_${turn}`), minEndsAt: null }, now);
+    setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + announceTimeoutMs(state, `TURN_SLEEP_${turn}`) }, now);
     return;
   }
   const max = state.config.nightTurnMaxMs;
-  const turnSong = turn === "SARHOS" ? state.config.drunkTurnMs : turn === "BEKCI" ? state.config.watchmanMs : 0;
   if (turnActors(state, turn).length === 0) {
-    // Sahibi ölü (S12): oynuyormuş gibi 5–20 sn "düşünür", ardından canlı oyuncudaki gibi
-    // son 10 sn sayılır ve tur şarkısı yarıda kalmaz. Böylece süreden ölüm anlaşılmaz.
-    const { deadTurnMinMs: min, deadTurnMaxMs: deadMax, lastCallMs } = state.config;
+    // Sahibi ölü (S12): oynuyormuş gibi 5–20 sn "düşünür", ardından canlı oyuncudaki gibi son sayım.
+    const { deadTurnMinMs: min, deadTurnMaxMs: deadMax, roleLastCallMs, lastCallMs } = state.config;
     const rng = createRng(state.rng);
     const thinking = min + rng.int(deadMax - min + 1);
     state.rng = rng.state;
-    const duration = Math.min(max, Math.max(thinking + lastCallMs, turnSong));
-    setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + duration, minEndsAt: null }, now);
+    const duration = Math.min(max, thinking + (turn === "VAMPIR" ? lastCallMs : roleLastCallMs));
+    setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + duration }, now);
     return;
   }
-  // minEndsAt: turun şarkısı (Sarhoş, Bekçi) yarıda kesilmesin.
-  setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + max, minEndsAt: turnSong ? now + turnSong : null }, now);
+  setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + max }, now);
 }
 
 function advanceNight(state: GameState, now: Millis, effects: Effect[]): void {
@@ -605,19 +601,19 @@ function nightConfirm(state: GameState, by: PlayerId, now: Millis): void {
 
   if (p.turn === "VAMPIR") {
     // Son 10 saniye ancak tüm canlı vampirler onaylayınca başlar.
-    if (turnActors(state, "VAMPIR").every((v) => night.confirmed!.includes(v))) startLastCall(state, p, now);
+    if (turnActors(state, "VAMPIR").every((v) => night.confirmed!.includes(v))) startLastCall(p, now, state.config.lastCallMs);
     return;
   }
   if (p.turn === "DUKTUR") night.protect = target;
   if (p.turn === "POLIS") night.seer = { target, result: ROLES[state.players[target]!.role].seer };
   if (p.turn === "SARHOS") night.drunk = target;
   if (p.turn === "BEKCI") night.watch = { target, seen: pickVisitor(state, night, target, by) };
-  startLastCall(state, p, now);
+  startLastCall(p, now, state.config.roleLastCallMs);
 }
 
-/** Hamle tamamlandı: sayaç son 10 saniyeye iner (turun şarkısı yarıda kalmayacak şekilde). */
-function startLastCall(state: GameState, p: Extract<Phase, { kind: "NIGHT" }>, now: Millis): void {
-  p.endsAt = Math.min(p.endsAt, Math.max(now + state.config.lastCallMs, p.minEndsAt ?? 0));
+/** Hamle tamamlandı: sayaç son saniyelere iner (süre zaten daha azsa uzamaz). */
+function startLastCall(p: Extract<Phase, { kind: "NIGHT" }>, now: Millis, countMs: Millis): void {
+  p.endsAt = Math.min(p.endsAt, now + countMs);
 }
 
 function finalizeVampires(state: GameState): void {
@@ -765,7 +761,7 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       }
       if (frame.kind === "ENISTE_TAKES") chain.sound = { cue: "ENISTE_DEATH", since: now, plays: 2, maxMs: null };
       // Rol açıklanınca ses efekti (anlatıcı telefonda; zincir boyunca sürer, sonraki rol sesi onu değiştirir).
-      // Gece öldürülen köylü için sabahki "gece ölünce" sesi sürer; gündüz ölen köylünün ayrı sesi yoktur.
+      // Gece öldürülen köylü için sabahki "gece ölünce" sesi sürer.
       if (frame.kind === "ROLE") {
         if (chain.surprised?.includes(frame.playerId)) chain.sound = { cue: "SURPRISE", since: now, plays: 1, maxMs: null };
         else if (frame.category === "SEVGILI") chain.sound = { cue: "LOVERS_DEATH", since: now, plays: 1, maxMs: null };
@@ -788,7 +784,9 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       const category = ROLES[victim.role].reveal;
       // Avcı ya da Küçük Enişte vampir olmayan birini götürdü: rolü açıklanırken şaşırma şarkısı.
       // Sevgili'de onun kendi şarkısı çalar.
-      if ((death.cause === "AVCI_ATISI" || death.cause === "INTIKAM") && category !== "VAMPIR" && category !== "SEVGILI") {
+      // Linçte de köylü çıkarsa köy şaşırır.
+      const wrongShot = (death.cause === "AVCI_ATISI" || death.cause === "INTIKAM") && category !== "VAMPIR" && category !== "SEVGILI";
+      if (wrongShot || (death.cause === "LINC" && category === "KOYLU")) {
         chain.surprised = [...(chain.surprised ?? []), victim.id];
       }
 

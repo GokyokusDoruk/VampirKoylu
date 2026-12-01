@@ -168,7 +168,8 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
             <span className="label">GECE · {ROLES_TURN[phase.turn]}</span>
             <Countdown ms={left} big />
           </header>
-          {left !== null && left <= 10_000 && <div className="banner last-call">SON 10 SANİYE</div>}
+          {left !== null && mt.confirmed && phase.turn !== "VAMPIR" && <div className="banner last-call">SON 5 SANİYE</div>}
+          {left !== null && left <= 10_000 && !(mt.confirmed && phase.turn !== "VAMPIR") && <div className="banner last-call">SON 10 SANİYE</div>}
           <h1 className="title">{TURN_PROMPT[phase.turn]}</h1>
           <ul className="pick-grid">
             {mt.options.map((id) => {
@@ -185,11 +186,12 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
                   >
                     <Avatar name={name(id)} src={avatarOf(id)} size={60} />
                     <span>{name(id)}</span>
-                    {allies.length > 0 && (
-                      <small className="ally">
-                        {allies.map((n) => (alliesDone.includes(n) ? `${n} ✓` : n)).join(", ")}
+                    {allies.map((n) => (
+                      <small key={n} className="ally">
+                        {alliesDone.includes(n) ? `${n} ✓` : n}
                       </small>
-                    )}
+                    ))}
+                    {phase.turn === "VAMPIR" && mt.myPick === id && <small className="ally mine">{mt.confirmed ? "Sen ✓" : "Sen"}</small>}
                   </button>
                 </li>
               );
@@ -523,7 +525,7 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
       )}
 
       <ul className="players vote-list">
-        {view.players.filter((p) => p.id !== me).map((p) => {
+        {view.players.map((p) => {
           const dead = p.alive === false;
           const off = p.disconnectedSince ? now - p.disconnectedSince : 0;
           const canPick = phase.canVote && !dead && p.id !== me;
@@ -534,6 +536,7 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
                 <Avatar name={p.name} src={avatarOf(p.id)} size={44} dim={dead || !p.connected} />
                 <span className="pname">
                   {p.name}
+                  {p.id === me && <span className="muted"> (sen)</span>}
                   {voters.length > 0 && <small className="voters">← {voters.join(", ")}</small>}
                 </span>
                 {!dead && <VoteCount n={phase.tally[p.id] ?? 0} voters={phase.eligibleCount} />}

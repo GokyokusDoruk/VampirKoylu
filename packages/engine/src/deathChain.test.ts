@@ -345,10 +345,11 @@ describe("şaşırma şarkısı", () => {
     expect(musicFor(take("l1"))!.fx!.cue).toBe("LOVERS_DEATH");
   });
 
-  it("gündüz linç edilen köylü için ses yok", () => {
-    let s = lynch(newGame(CAST), "k1");
-    s = until(s, roleFrame("k1"));
-    expect(musicFor(s)).toBeNull();
+  it("linçte köylü çıkarsa şaşırma çalar; vampir ve Sevgili'de kendi sesleri", () => {
+    const hang = (target: string) => until(lynch(newGame(CAST), target), roleFrame(target));
+    expect(musicFor(hang("k1"))!.fx).toMatchObject({ cue: "SURPRISE", plays: 1 });
+    expect(musicFor(hang("v"))!.fx!.cue).toBe("VAMPIRE_DEATH");
+    expect(musicFor(hang("l1"))!.fx!.cue).toBe("LOVERS_DEATH");
   });
 
   it("son ekranda ses o ekranla birlikte kısılarak biter", () => {

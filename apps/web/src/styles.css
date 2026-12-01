@@ -341,3 +341,7 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .fire-confirm { border: 2px solid #ff5a5a; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; text-align: center; background: #2a0e0e; }
 .fire-confirm p { margin: 0; }
 .fire-confirm div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* Vampir oylarında adlar */
+.pick .ally { display: block; line-height: 1.25; font-weight: 700; }
+.pick .ally.mine { color: var(--moon); }

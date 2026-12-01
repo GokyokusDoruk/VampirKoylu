@@ -55,8 +55,8 @@ export interface GameConfig extends Omit<RoomSettings, "customRoles"> {
   deadTurnMinMs: Millis;
   deadTurnMaxMs: Millis;
   drunkDayMs: Millis;
-  drunkTurnMs: Millis;
-  watchmanMs: Millis;
+  /** Duktur / Polis / Sarhoş / Bekçi onayından sonraki sayım. */
+  roleLastCallMs: Millis;
   loversSongMs: Millis;
   voteRevealMs: Millis;
   dayIntroMs: Millis; //             3 000 — DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"
@@ -208,8 +208,6 @@ export type Phase =
       turn: NightTurnKind;
       stage: NightStage;
       endsAt: Millis;
-      /** ACT aşamasında: seçim yapılırsa turun en erken bitebileceği an (S11). */
-      minEndsAt: Millis | null;
     }
   /** deaths: sabah açıklanacak ölümler (DEATH_CHAIN'e devredilir). */
   /** WAKE: "gece bitti" anonsu; RESULT: sabah yazısı ve sesi. */

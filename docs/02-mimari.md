@@ -171,3 +171,9 @@ Gündüz oylamasında herkes **"Gündüz kimse ölmesin"** oyu verebilir; diğer
 - Avcı: "Ateş et" → "Emin misin" (İptal / Ateş et). Nişanda "İptal — kimseyi vurma"; süre biterse ya da iptalde mermi kalır.
 - Sahibi ölü rolün turu: 5–20 sn rastgele "düşünme" + son 10 sn (tur şarkısından kısa olmaz).
 
+## 13. Süre ve ses düzeltmeleri (§12'nin üzerine)
+
+- Duktur, Polis, Sarhoş ve Bekçi onaylayınca 5 sn sayılır (vampirler ve gündüz 10 sn). Tur şarkısı için ek bekleme yoktur; şarkı tur sonuyla kısılarak biter. Ölü rol: 5–20 sn düşünme + 5 sn.
+- Polis şarkısı bir kez çalar. Linç öncesi "Köy kararını verdi" ekranı 4 sn. Linçte "KÖYLÜYDÜ" çıkarsa şaşırma şarkısı.
+- Gündüz listesinde oyuncu kendini de görür (seçemez); aldığı oy ve oy verenler diğerleri gibi görünür.
+
