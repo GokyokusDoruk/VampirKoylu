@@ -44,11 +44,13 @@ Neden yerel eklenti: **Android WebView'da Web Speech API yoktur**, yani tarayıc
 
 ### Android
 
-Bu bilgisayarda Android Studio ve SDK kurulu. Hata ayıklama APK'si:
+Bu bilgisayarda Android Studio ve SDK kurulu. Android Studio'nun içindeki JDK 25, Capacitor 8'in Gradle 8.14'ü ile çalışmaz; bu yüzden ayrıca **Temurin JDK 21** kuruldu (`%USERPROFILE%\.jdks\jdk-21.0.13.1+2`). Hata ayıklama APK'si:
 
 ```powershell
-cd apps/web/android; $env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"; .\gradlew.bat assembleDebug
+cd apps/web; pnpm cap:sync; cd android; $env:JAVA_HOME="$env:USERPROFILE\.jdks\jdk-21.0.13.1+2"; .\gradlew.bat assembleDebug
 ```
+
+Android Studio'dan derlerken: *Settings → Build Tools → Gradle → Gradle JDK* = bu JDK 21.
 
 Çıktı: `apps/web/android/app/build/outputs/apk/debug/app-debug.apk` → telefona kopyalayıp kurulabilir (Ayarlar → bilinmeyen kaynaklara izin).
 
