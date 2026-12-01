@@ -1,5 +1,5 @@
 // İstemci ↔ sunucu mesajları ve oyuncuya özel görünüm (docs/02 §4).
-import type { ClipId, MusicState } from "./narration.ts";
+import type { ClipId, MusicPlan } from "./narration.ts";
 import type {
   GameResult, Millis, NightTurnKind, PlayerId, RevealCategory, RoleId,
   RevealFrame, RoomSettings, SeerResult, SetupStep, VoteResult,
@@ -108,7 +108,7 @@ export interface PlayerView {
   settings: RoomSettings;
   game: GameView | null;
   /** Yalnızca anlatıcı telefonda dolu: şu an çalması gereken müzik (yeniden bağlanınca da doğru parça). */
-  music: MusicState | null;
+  music: MusicPlan | null;
 }
 
 export interface GameView {

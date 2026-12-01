@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
 import { KeepAwake } from "@capacitor-community/keep-awake";
-import { REVEAL_LABELS, ROLES, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
+import { MUSIC_CUES, REVEAL_LABELS, ROLES, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
 import { music } from "../music.ts";
 import { say, isNarrationUnlocked, onNarrationUnlock, ttsSupported, unlockNarration } from "../narrator.ts";
@@ -569,11 +569,15 @@ function HunterAim({ phase, view, left, act, name, avatarOf }: { phase: Extract<
 /** Anlatıcı telefonda, sunucunun istediği müziği çalar (yeniden bağlanınca aynı parçaya döner). */
 function useNarratorMusic(view: PlayerView, clockOffset: number) {
   const m = view.me.isNarrator ? view.music : null;
-  const key = m ? `${m.cue}|${m.since}` : "";
+  const narrator = view.me.isNarrator;
   useEffect(() => {
-    void music.apply(m, Date.now() + clockOffset);
+    if (narrator) music.preload(MUSIC_CUES);
+  }, [narrator]);
+  const key2 = m ? `${m.bed?.cue}|${m.bed?.since}|${m.fx?.cue}|${m.fx?.since}` : "";
+  useEffect(() => {
+    music.apply(m, Date.now() + clockOffset);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca parça değişince
-  }, [key]);
+  }, [key2]);
   useEffect(() => () => music.stop(), []);
 }
 

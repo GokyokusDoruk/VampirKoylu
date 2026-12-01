@@ -1,0 +1,40 @@
+// Uygulamayla gelen sesler (apps/web/public/audio; repoya girmez) ve yuva başına çalma aralığı.
+// Kurucu Sesler ekranından kendi dosyasını seçerse o, dahili sesin yerine geçer.
+import type { MusicCue } from "@vk/engine";
+import type { StoredTrack } from "./audioStore.ts";
+
+const BUNDLED: Partial<Record<MusicCue, string>> = {
+  NIGHT_AMBIENCE: "night_ambience.mp3",
+  DAY_INTRO: "day_intro.mp3",
+  POLICE_THEME: "police_theme.mp3",
+  NIGHT_KILL: "night_kill.mp3",
+  VILLAGER_DEATH: "villager_death.mp3",
+  VAMPIRE_DEATH: "vampire_death.mp3",
+  ENISTE_DEATH: "eniste_death.mp3",
+  APPLAUSE: "applause.mp3",
+};
+
+export const bundledUrl = (cue: MusicCue): string | null => (BUNDLED[cue] ? `/audio/${BUNDLED[cue]}` : null);
+export const hasBundled = (cue: MusicCue) => BUNDLED[cue] !== undefined;
+
+/** Kendi seçilen dosyalar için varsayılan aralık (Duktur: 0:56 – 1:12 döngüsü). */
+const DEFAULT_RANGE: Partial<Record<MusicCue, { start: number; end: number }>> = {
+  DOCTOR_THEME: { start: 56, end: 72 },
+};
+
+export const defaultStartSec = (cue: MusicCue) => DEFAULT_RANGE[cue]?.start ?? 0;
+export const defaultEndSec = (cue: MusicCue): number | null => DEFAULT_RANGE[cue]?.end ?? null;
+
+/**
+ * Çalınacak aralık (saniye). Dahili sesler hazır kesilmiş olduğu için baştan sona çalar.
+ * Seçilen dosya aralıktan kısaysa (ör. yalnızca döngü bölümü kesilmiş) dosyanın tamamı kullanılır.
+ */
+export function trackSettings(cue: MusicCue, track: StoredTrack | undefined, duration: number): { startSec: number; endSec: number } {
+  if (!track) return { startSec: 0, endSec: duration };
+  let start = track.startSec ?? defaultStartSec(cue);
+  let end = track.endSec ?? defaultEndSec(cue) ?? duration;
+  if (start >= duration - 0.5) start = 0;
+  end = Math.min(end, duration);
+  if (end <= start + 0.5) end = duration;
+  return { startSec: start, endSec: end };
+}

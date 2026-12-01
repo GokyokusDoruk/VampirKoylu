@@ -1,6 +1,6 @@
 // Oyuncuya özel görünüm ve anlatıcı müziği. Başkasının rolü yalnızca kurallar izin verdiğinde görünür.
 import { eligibleVoters, nightOptions, revengeOptions } from "./game.ts";
-import type { MusicState } from "./narration.ts";
+import type { MusicPlan, MusicState } from "./narration.ts";
 import type { GameView, PhaseView } from "./protocol.ts";
 import { ROLES } from "./roles.ts";
 import type { GameState, PlayerId, RevealCategory, RoleId } from "./types.ts";
@@ -139,26 +139,45 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
   }
 }
 
-/** Anlatıcı telefonda şu an çalması gereken müzik (docs/02 §8). */
-export function musicFor(state: GameState): MusicState | null {
+/** Anlatıcı telefonda şu an çalması gerekenler (docs/02 §8): arka fon + öne çıkan ses. */
+export function musicFor(state: GameState): MusicPlan | null {
   const p = state.phase;
   const c = state.config;
+  const loop = (cue: MusicState["cue"], volume: number, since: number): MusicState => ({ cue, loop: true, volume, maxMs: null, since });
+  const once = (cue: MusicState["cue"], since: number, plays = 1, volume = 1, maxMs: number | null = null): MusicState => ({
+    cue,
+    loop: false,
+    volume,
+    maxMs,
+    plays,
+    since,
+  });
   switch (p.kind) {
-    case "DAY":
-      return p.stage === "INTRO"
-        ? { cue: "DAY_INTRO", loop: false, volume: 1, maxMs: c.dayIntroMs, since: state.phaseStartedAt }
-        : { cue: "DAY_LOOP", loop: true, volume: 0.5, maxMs: null, since: state.phaseStartedAt };
-    case "NIGHT":
-      if (p.stage === "ACT" && p.turn === "DUKTUR") return { cue: "DOCTOR_THEME", loop: true, volume: 1, maxMs: null, since: state.phaseStartedAt };
-      if (p.stage === "ACT" && p.turn === "POLIS") return { cue: "POLICE_THEME", loop: true, volume: 1, maxMs: null, since: state.phaseStartedAt };
-      return { cue: "NIGHT_AMBIENCE", loop: true, volume: 0.5, maxMs: null, since: state.nightStartedAt ?? state.phaseStartedAt };
+    case "DAY": {
+      // "GÜNDÜZ BAŞLADI" ile giriş sesi bir kez tekrarlı çalar; sayaç başlayınca gündüz müziği altta girer.
+      const start = state.day?.startedAt ?? state.phaseStartedAt;
+      return {
+        bed: p.stage === "OPEN" ? loop("DAY_LOOP", 0.5, state.phaseStartedAt) : null,
+        fx: once("DAY_INTRO", start, 2),
+      };
+    }
+    case "NIGHT": {
+      const nightBed = loop("NIGHT_AMBIENCE", 0.5, state.nightStartedAt ?? state.phaseStartedAt);
+      if (p.stage === "ACT" && p.turn === "DUKTUR") return { bed: loop("DOCTOR_THEME", 1, state.phaseStartedAt), fx: null };
+      if (p.stage === "ACT" && p.turn === "POLIS") return { bed: nightBed, fx: loop("POLICE_THEME", 1, state.phaseStartedAt) };
+      return { bed: nightBed, fx: null };
+    }
     case "VOTE_REVEAL":
-      return p.stage === "SUSPENSE"
-        ? { cue: "DOCTOR_THEME", loop: false, volume: 1, maxMs: c.lynchSuspenseMs, since: state.phaseStartedAt }
-        : null;
+      return { bed: null, fx: p.stage === "SUSPENSE" ? once("DOCTOR_THEME", state.phaseStartedAt, 1, 1, c.lynchSuspenseMs) : null };
+    case "DAWN": {
+      // Duktur hayat kurtardıysa yüksek sesle alkış; vampirler öldürdüyse "gece ölünce" sesi.
+      if (p.doctorSaved) return { bed: null, fx: once("APPLAUSE", state.phaseStartedAt, 2, 1.6) };
+      if (p.deaths.length > 0) return { bed: null, fx: once("NIGHT_KILL", state.phaseStartedAt, 2) };
+      return null;
+    }
     case "DEATH_CHAIN": {
       const snd = p.chain.sound;
-      return snd ? { cue: snd.cue, loop: false, volume: 1, maxMs: null, plays: 2, since: snd.since } : null;
+      return snd ? { bed: null, fx: once(snd.cue, snd.since, snd.plays ?? 2, 1, snd.maxMs ?? null) } : null;
     }
     default:
       return null;

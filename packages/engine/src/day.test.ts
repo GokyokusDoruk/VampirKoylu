@@ -43,7 +43,7 @@ describe("gündüz oylaması", () => {
     s = vote(s, "k1", "k2");
     s = until(s, (x) => x.phase.kind === "VOTE_REVEAL");
     expect(s.phase).toMatchObject({ stage: "SUSPENSE", result: { kind: "ELIMINATED", target: "v" } });
-    expect(musicFor(s)).toMatchObject({ cue: "DOCTOR_THEME", loop: false, maxMs: 8_000 });
+    expect(musicFor(s)).toMatchObject({ bed: null, fx: { cue: "DOCTOR_THEME", loop: false, maxMs: 8_000 } });
     expect(s.players.v!.alive).toBe(true); // gerilim sürerken henüz ölmedi
     s = until(s, (x) => x.phase.kind === "DEATH_CHAIN");
     // Linçte "Öldürülen oyuncu" gerilim adımında gösterildi; zincir "…" ile başlar.
@@ -136,7 +136,7 @@ describe("Avcı", () => {
     const remainingBefore = (s.phase as { endsAt: number }).endsAt - (t(s) + 30_000);
     s = aim(s);
     expect(viewFor(s, "k1")!.phase).toMatchObject({ kind: "HUNTER_AIM", hunterId: "a", amHunter: false });
-    expect(musicFor(s)).toBeNull(); // gündüz müziği durur
+    expect(musicFor(s)).toBeNull(); // gündüz müziği durur (Avcı nişan alırken)
     s = shoot(s, "v");
     s = until(s, dayOpen());
     expect(s.players.v!.alive).toBe(false);

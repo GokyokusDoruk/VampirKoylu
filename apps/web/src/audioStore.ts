@@ -8,11 +8,9 @@ export interface StoredTrack {
   blob: Blob;
   /** Parçanın kaçıncı saniyesinden başlasın (döngü / tekrar da buradan başlar). */
   startSec?: number;
+  /** Döngünün / parçanın biteceği saniye (boşsa dosyanın sonu). */
+  endSec?: number;
 }
-
-/** Yuva başına önerilen başlangıç saniyesi (ör. köylü ölüm sesi 3. saniyeden). */
-export const DEFAULT_START_SEC: Partial<Record<MusicCue, number>> = { VILLAGER_DEATH: 3, ENISTE_DEATH: 5 };
-export const startSecOf = (t: StoredTrack) => t.startSec ?? DEFAULT_START_SEC[t.cue] ?? 0;
 
 const DB = "vk-audio";
 const STORE = "tracks";

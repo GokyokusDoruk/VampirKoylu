@@ -1,26 +1,46 @@
-// Anlatıcı telefonun müzik çaları (docs/02 §8).
-// iOS Safari'de <audio>.volume salt okunur olduğu için her şey Web Audio GainNode ile çalar:
-//   kaynak → parça kazancı (%50 / %100) → ducking (anons sırasında kısma) → kullanıcı seviyesi → hoparlör
-import type { MusicCue, MusicState } from "@vk/engine";
-import { getTrack, loadMusicVolume, startSecOf } from "./audioStore.ts";
+// Anlatıcı telefonun ses çaları (docs/02 §8). İki kanal:
+//   bed (arka fon) → parça kazancı → bedDuck (anons veya fx sırasında kısılır) ┐
+//   fx  (efekt)    → parça kazancı → fxDuck  (anons sırasında kısılır)         ┴→ kullanıcı seviyesi → hoparlör
+// iOS Safari'de <audio>.volume salt okunur olduğu için her şey Web Audio ile çalar.
+import type { MusicCue, MusicPlan, MusicState } from "@vk/engine";
+import { getTrack, loadMusicVolume } from "./audioStore.ts";
+import { bundledUrl, trackSettings } from "./sounds.ts";
 
 const FADE_S = 0.6;
-const DUCK_LEVEL = 0.3;
+/** Anons okunurken arka fon / efekt seviyesi. */
+const SPEECH_BED = 0.25;
+const SPEECH_FX = 0.4;
+/** Efekt çalarken arka fon seviyesi. */
+const UNDER_FX = 0.3;
+
+type Channel = "bed" | "fx";
+
+interface Loaded {
+  buf: AudioBuffer;
+  startSec: number;
+  endSec: number;
+}
 
 interface Playing {
   key: string;
   source: AudioBufferSourceNode;
   gain: GainNode;
+  /** Kendiliğinden bitti (arka fonu artık kısmaz). */
+  ended: boolean;
 }
+
+const keyOf = (s: MusicState) => `${s.cue}|${s.since}`;
 
 class MusicPlayer {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private duck: GainNode | null = null;
-  private buffers = new Map<MusicCue, { buf: AudioBuffer; startSec: number } | null>();
-  private playing: Playing | null = null;
-  private wanted: { state: MusicState | null; serverNow: number } = { state: null, serverNow: 0 };
-  private applying = Promise.resolve();
+  private ducks: Partial<Record<Channel, GainNode>> = {};
+  private buffers = new Map<MusicCue, Promise<Loaded | null>>();
+  private playing: Record<Channel, Playing | null> = { bed: null, fx: null };
+  private wanted: Record<Channel, MusicState | null> = { bed: null, fx: null };
+  private clockOffset = 0;
+  private queues: Record<Channel, Promise<void>> = { bed: Promise.resolve(), fx: Promise.resolve() };
+  private speaking = false;
 
   /** Dokunuşla çağrılmalı (tarayıcı ses kilidi). */
   unlock(): void {
@@ -32,38 +52,54 @@ class MusicPlayer {
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
   }
 
-  /** Anons okunurken müziği kıs. */
+  /** Anons okunurken sesleri kıs. */
   setDucked(on: boolean): void {
-    if (!this.duck || !this.ctx) return;
-    this.duck.gain.setTargetAtTime(on ? DUCK_LEVEL : 1, this.ctx.currentTime, 0.15);
+    this.speaking = on;
+    this.updateDucking();
   }
 
-  /** Dosya değişince önbelleği boşalt. */
+  /** Dosya veya ayar değişince önbelleği boşalt. */
   invalidate(cue: MusicCue): void {
     this.buffers.delete(cue);
-    if (this.playing?.key.startsWith(`${cue}|`)) this.stop();
+    for (const ch of ["bed", "fx"] as const) {
+      if (this.playing[ch]?.key.startsWith(`${cue}|`)) this.stopChannel(ch);
+    }
   }
 
-  /** Sunucunun istediği müzik durumunu uygula; aynı parça zaten çalıyorsa dokunma. */
-  apply(state: MusicState | null, serverNow: number): Promise<void> {
-    this.wanted = { state, serverNow };
-    this.applying = this.applying.then(() => this.sync()).catch(() => undefined);
-    return this.applying;
+  /** Oyunda lazım olacak sesleri önceden indirip çöz (ilk çalışta gecikme olmasın). */
+  preload(cues: readonly MusicCue[]): void {
+    for (const cue of cues) void this.load(cue);
+  }
+
+  /** Sunucunun istediği ses planını uygula; zaten çalan parçaya dokunma. */
+  apply(plan: MusicPlan | null, serverNow: number): void {
+    this.clockOffset = serverNow - Date.now();
+    for (const ch of ["bed", "fx"] as const) {
+      this.wanted[ch] = plan?.[ch] ?? null;
+      this.queues[ch] = this.queues[ch].then(() => this.sync(ch)).catch(() => undefined);
+    }
   }
 
   /** Sesler ekranında kısa dinleme. */
-  async preview(cue: MusicCue, seconds = 6): Promise<void> {
-    await this.apply({ cue, loop: false, volume: 1, maxMs: seconds * 1000, since: Date.now() }, Date.now());
+  preview(cue: MusicCue, seconds = 8): void {
+    this.apply({ bed: null, fx: { cue, loop: false, volume: 1, maxMs: seconds * 1000, since: Date.now() } }, Date.now());
   }
 
-  /** Şu an çalan parça (cue|since) — tanılama için. */
-  currentKey(): string | null {
-    return this.playing?.key ?? null;
+  /** Şu an çalanlar (bed, fx) — tanılama için. */
+  currentKeys(): { bed: string | null; fx: string | null } {
+    return { bed: this.playing.bed?.key ?? null, fx: this.playing.fx?.key ?? null };
   }
 
   stop(): void {
-    const p = this.playing;
-    this.playing = null;
+    this.wanted = { bed: null, fx: null };
+    this.stopChannel("bed");
+    this.stopChannel("fx");
+  }
+
+  private stopChannel(ch: Channel): void {
+    const p = this.playing[ch];
+    this.playing[ch] = null;
+    this.updateDucking();
     if (!p || !this.ctx) return;
     const t = this.ctx.currentTime;
     p.gain.gain.cancelScheduledValues(t);
@@ -76,78 +112,136 @@ class MusicPlayer {
     }
   }
 
+  private updateDucking(): void {
+    if (!this.ctx) return;
+    const bed = this.speaking ? SPEECH_BED : this.playing.fx && !this.playing.fx.ended ? UNDER_FX : 1;
+    const fx = this.speaking ? SPEECH_FX : 1;
+    this.ducks.bed?.gain.setTargetAtTime(bed, this.ctx.currentTime, 0.15);
+    this.ducks.fx?.gain.setTargetAtTime(fx, this.ctx.currentTime, 0.15);
+  }
+
   private context(): AudioContext {
     if (!this.ctx) {
       this.ctx = new AudioContext();
       this.master = this.ctx.createGain();
       this.master.gain.value = loadMusicVolume();
-      this.duck = this.ctx.createGain();
-      this.duck.connect(this.master).connect(this.ctx.destination);
+      // Yükseltilen sesler (alkış) patlamasın diye yumuşak sınırlayıcı.
+      const limiter = this.ctx.createDynamicsCompressor();
+      limiter.threshold.value = -3;
+      limiter.knee.value = 3;
+      limiter.ratio.value = 12;
+      this.master.connect(limiter).connect(this.ctx.destination);
+      for (const ch of ["bed", "fx"] as const) {
+        const g = this.ctx.createGain();
+        g.connect(this.master);
+        this.ducks[ch] = g;
+      }
     }
     return this.ctx;
   }
 
-  private async buffer(cue: MusicCue): Promise<{ buf: AudioBuffer; startSec: number } | null> {
-    if (this.buffers.has(cue)) return this.buffers.get(cue)!;
-    const track = await getTrack(cue).catch(() => undefined);
-    let entry: { buf: AudioBuffer; startSec: number } | null = null;
-    if (track) {
-      try {
-        const buf = await this.context().decodeAudioData(await track.blob.arrayBuffer());
-        entry = { buf, startSec: Math.min(Math.max(0, startSecOf(track)), Math.max(0, buf.duration - 0.5)) };
-      } catch {
-        entry = null; // çözülemeyen dosya: sessiz geç
-      }
+  private load(cue: MusicCue): Promise<Loaded | null> {
+    let entry = this.buffers.get(cue);
+    if (!entry) {
+      entry = this.decode(cue);
+      this.buffers.set(cue, entry);
+      // Başarısız yüklemeyi hatırlama; sonraki sefer yeniden denensin.
+      void entry.then((v) => {
+        if (!v) this.buffers.delete(cue);
+      });
     }
-    this.buffers.set(cue, entry);
     return entry;
   }
 
-  private async sync(): Promise<void> {
-    const { state, serverNow } = this.wanted;
-    const key = state ? `${state.cue}|${state.since}` : null;
-    if (key === (this.playing?.key ?? null)) return;
-    this.stop();
-    if (!state) return;
+  /** Önce kurucunun bu telefonda seçtiği dosya, yoksa uygulamayla gelen ses. */
+  private async decode(cue: MusicCue): Promise<Loaded | null> {
+    try {
+      const track = await getTrack(cue).catch(() => undefined);
+      let data: ArrayBuffer;
+      if (track) data = await track.blob.arrayBuffer();
+      else {
+        const url = bundledUrl(cue);
+        if (!url) return null;
+        const res = await fetch(url);
+        // Dosya yoksa site ana sayfayı döndürür; onu ses sanma.
+        if (!res.ok || res.headers.get("content-type")?.includes("text/html")) return null;
+        data = await res.arrayBuffer();
+      }
+      const buf = await this.context().decodeAudioData(data);
+      const { startSec, endSec } = trackSettings(cue, track, buf.duration);
+      return { buf, startSec, endSec };
+    } catch {
+      return null; // indirilemeyen / çözülemeyen ses: sessiz geç
+    }
+  }
 
-    const entry = await this.buffer(state.cue);
-    // Beklerken başka bir duruma geçildiyse vazgeç.
-    if (!entry || this.wanted.state !== state) return;
-    const { buf, startSec } = entry;
+  private async sync(ch: Channel): Promise<void> {
+    const state = this.wanted[ch];
+    const key = state ? keyOf(state) : null;
+    if (key === (this.playing[ch]?.key ?? null)) return;
+    if (!state) return this.stopChannel(ch);
+
+    const loaded = await this.load(state.cue);
+    // Beklerken başka bir parçaya geçildiyse vazgeç.
+    const latest = this.wanted[ch];
+    if (!latest || keyOf(latest) !== key) return;
+    if (!loaded) {
+      // Arka fonun sesi yoksa (ör. Duktur dosyası seçilmemiş) çalan fon sürsün:
+      // yalnızca o turda sessizlik olması masaya turu belli eder.
+      if (ch !== "bed") this.stopChannel(ch);
+      return;
+    }
+    this.stopChannel(ch);
+
+    const { buf, startSec, endSec } = loaded;
     const ctx = this.context();
-    const elapsed = Math.max(0, (serverNow - state.since) / 1000);
-    const segment = Math.max(0.1, buf.duration - startSec); // başlangıç saniyesinden sona kadar
+    const elapsed = Math.max(0, (Date.now() + this.clockOffset - state.since) / 1000);
+    const segment = Math.max(0.1, endSec - startSec);
     const plays = Math.max(1, state.plays ?? 1);
     const limit = state.loop ? Infinity : Math.min(segment * plays, (state.maxMs ?? Infinity) / 1000);
     if (!state.loop && elapsed >= limit - 0.2) return; // tek seferlik parçanın süresi geçmiş
 
     const source = ctx.createBufferSource();
     source.buffer = buf;
-    // Döngü ve tekrarlar seçilen başlangıç saniyesinden döner.
+    // Döngü ve tekrarlar seçilen başlangıç–bitiş aralığında döner.
     source.loop = state.loop || plays > 1;
     source.loopStart = startSec;
-    source.loopEnd = buf.duration;
+    source.loopEnd = endSec;
     const gain = ctx.createGain();
     const t = ctx.currentTime;
+    // Efektler hemen girer; arka fon yumuşak açılır.
+    const fadeIn = ch === "bed" ? FADE_S : 0.05;
     gain.gain.setValueAtTime(0, t);
-    gain.gain.linearRampToValueAtTime(state.volume, t + FADE_S);
-    source.connect(gain).connect(this.duck!);
+    gain.gain.linearRampToValueAtTime(state.volume, t + fadeIn);
+    source.connect(gain).connect(this.ducks[ch]!);
+
     const offset = startSec + (elapsed % segment);
-    source.start(t, offset);
+    if (source.loop) source.start(t, offset);
+    else source.start(t, offset, Math.max(0.1, limit - elapsed));
+
     if (!state.loop) {
       const remaining = limit - elapsed;
-      // Süre sınırında kısılarak sus (ör. gündüz girişi en fazla 10 sn).
-      gain.gain.setValueAtTime(state.volume, t + Math.max(FADE_S, remaining - 1));
+      // Süre sınırında kısa bir kısılmayla sus.
+      const fadeOut = Math.min(1, remaining / 4);
+      gain.gain.setValueAtTime(state.volume, t + Math.max(fadeIn, remaining - fadeOut));
       gain.gain.linearRampToValueAtTime(0, t + remaining);
       source.stop(t + remaining + 0.05);
     }
-    this.playing = { key: key!, source, gain };
+
+    const playing: Playing = { key: key!, source, gain, ended: false };
+    this.playing[ch] = playing;
+    source.onended = () => {
+      // Bitince arka fon eski seviyesine dönsün; anahtar kalır ki parça yeniden başlamasın.
+      playing.ended = true;
+      this.updateDucking();
+    };
+    this.updateDucking();
   }
 }
 
 export const music = new MusicPlayer();
 
-// Yerel denemede çalan parçayı tarayıcı konsolundan görmek için (yayında yok).
+// Yerel denemede çalan parçaları tarayıcı konsolundan görmek için (yayında yok).
 if (typeof location !== "undefined" && location.hostname === "localhost") {
-  (globalThis as { __vkMusic?: () => string | null }).__vkMusic = () => music.currentKey();
+  (globalThis as { __vkMusic?: () => unknown }).__vkMusic = () => music.currentKeys();
 }

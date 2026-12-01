@@ -46,8 +46,11 @@ export type MusicCue =
   | "DAY_LOOP"
   | "DOCTOR_THEME"
   | "POLICE_THEME"
-  | "VILLAGER_DEATH"
-  | "ENISTE_DEATH";
+  | "VILLAGER_DEATH" //   köylü gündüz (linç / Avcı / intikam) öldü
+  | "ENISTE_DEATH"
+  | "NIGHT_KILL" //       vampirler gece birini öldürmeyi başardı (sabah)
+  | "VAMPIRE_DEATH" //    vampir öldü ("VAMPİRDİ" yazısıyla, 15 sn)
+  | "APPLAUSE"; //        Duktur hayat kurtardı (sabah, yüksek ses)
 
 export const MUSIC_CUES: readonly MusicCue[] = [
   "NIGHT_AMBIENCE",
@@ -55,14 +58,27 @@ export const MUSIC_CUES: readonly MusicCue[] = [
   "DAY_LOOP",
   "DOCTOR_THEME",
   "POLICE_THEME",
+  "NIGHT_KILL",
   "VILLAGER_DEATH",
+  "VAMPIRE_DEATH",
   "ENISTE_DEATH",
+  "APPLAUSE",
 ];
+
+/**
+ * Anlatıcı telefonun ses planı: iki kanal.
+ * - bed: arka fon (gece ambiyansı, gündüz müziği, Duktur turu); anons sırasında kısılır.
+ * - fx: öne çıkan ses (Polis teması, gündüz girişi, ölüm / alkış sesleri); çalarken arka fon kısılır.
+ */
+export interface MusicPlan {
+  bed: MusicState | null;
+  fx: MusicState | null;
+}
 
 export interface MusicState {
   cue: MusicCue;
   loop: boolean;
-  /** 0–1 kazanç (Web Audio GainNode). */
+  /** Kazanç (Web Audio GainNode); 1 = dosyanın kendi seviyesi, üstü yükseltir. */
   volume: number;
   /** Tek seferlik parçalar için üst süre; sonunda kısılarak susar. */
   maxMs: number | null;

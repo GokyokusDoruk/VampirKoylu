@@ -97,6 +97,8 @@ export interface DayState {
   /** Bu gündüz oy kullanamayan (sarhoş) oyuncu. */
   drunk: PlayerId | null;
   lastCall: boolean;
+  /** "GÜNDÜZ BAŞLADI" anı (gündüz giriş sesi buradan çalar, sayaç başlasa da sürer). */
+  startedAt?: Millis;
 }
 
 export type VoteResult =
@@ -173,7 +175,7 @@ export interface DeathChainState {
   /** Sıradaki ölümün "Öldürülen oyuncu" sahnesi atlanır (linçte gerilim adımı onu zaten gösterdi). */
   skipNextVictim: boolean;
   /** Zincirde çalan ölüm sesi (Köylü / Küçük Enişte). */
-  sound?: { cue: "VILLAGER_DEATH" | "ENISTE_DEATH"; since: Millis };
+  sound?: { cue: "NIGHT_KILL" | "VILLAGER_DEATH" | "VAMPIRE_DEATH" | "ENISTE_DEATH"; since: Millis; plays: number; maxMs: Millis | null };
   /** İntikam hakkı bekleyen Küçük Enişteler (ölüm sırasıyla). */
   pendingRevenge: PlayerId[];
   /** Şu an hedef seçen Küçük Enişte. */

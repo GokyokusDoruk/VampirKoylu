@@ -3,3 +3,5 @@ dist/
 .wrangler/
 *.log
 dist-app/
+# Ses dosyaları: telif sahiplerine ait olabilir; repoya girmez, yayın yerelden yapılır
+apps/web/public/audio/

@@ -273,7 +273,7 @@ function startDay(state: GameState, round: number, now: Millis, effects: Effect[
   state.round = round;
   state.nightStartedAt = null;
   const drunk = round > 1 && state.lastDrunk && state.players[state.lastDrunk]?.alive ? state.lastDrunk : null;
-  state.day = { round, votes: {}, drunk, lastCall: false };
+  state.day = { round, votes: {}, drunk, lastCall: false, startedAt: now };
   setPhase(state, { kind: "DAY", round, stage: "INTRO", endsAt: now + state.config.dayIntroMs }, now);
   void effects; // DAY_INTRO müziği musicFor ile çalar; "Tartışma başlasın" OPEN'da.
 }
@@ -665,11 +665,18 @@ function startDeathChain(
         pendingRevenge: [],
         activeRevenge: null,
         returnTo,
+        // Vampirler gece birini öldürdüyse sabahki ses zincir boyunca sürer.
+        ...(returnTo.kind === "AFTER_DAWN" ? { sound: { cue: "NIGHT_KILL" as const, since: dawnSince(state, now), plays: 2, maxMs: null } } : {}),
       },
     },
     now,
   );
   advanceDeathChain(state, now, effects);
+}
+
+/** Sabah ekranı açıldığı an (ölüm sesi oradan başlar). */
+function dawnSince(state: GameState, now: Millis): Millis {
+  return state.phase.kind === "DAWN" ? state.phaseStartedAt : now;
 }
 
 function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): void {
@@ -695,9 +702,13 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       } else {
         p.endsAt = now + (FRAME_MS[frame.kind] ?? 3_000);
       }
-      // Köylü / Küçük Enişte ölünce ses efekti (anlatıcı telefonda, zincir boyunca sürer).
-      if (frame.kind === "ROLE" && !chain.sound && (frame.category === "KOYLU" || frame.category === "KUCUK_ENISTE")) {
-        chain.sound = { cue: frame.category === "KOYLU" ? "VILLAGER_DEATH" : "ENISTE_DEATH", since: now };
+      // Rol açıklanınca ses efekti (anlatıcı telefonda; zincir boyunca sürer, sonraki rol sesi onu değiştirir).
+      if (frame.kind === "ROLE") {
+        const fromDawn = chain.returnTo.kind === "AFTER_DAWN";
+        if (frame.category === "VAMPIR") chain.sound = { cue: "VAMPIRE_DEATH", since: now, plays: 1, maxMs: 15_000 };
+        else if (frame.category === "KUCUK_ENISTE") chain.sound = { cue: "ENISTE_DEATH", since: now, plays: 2, maxMs: null };
+        // Gece öldürülen köylü için sabahki "gece ölünce" sesi zaten çalıyor.
+        else if (frame.category === "KOYLU" && !fromDawn) chain.sound = { cue: "VILLAGER_DEATH", since: now, plays: 2, maxMs: null };
       }
       return;
     }

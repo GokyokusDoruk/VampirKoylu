@@ -226,20 +226,58 @@ describe("sabah çözümü", () => {
 });
 
 describe("müzik", () => {
-  it("Duktur ve Polis turlarında kendi temaları, diğer turlarda gece ambiyansı çalar", () => {
+  it("gece ambiyansı altta; Duktur turunda yerine tema, Polis turunda üstüne tema gelir", () => {
     let s = toFirstNight(newGame(BASIC));
-    expect(musicFor(s)).toMatchObject({ cue: "NIGHT_AMBIENCE", volume: 0.5 });
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "NIGHT_AMBIENCE", volume: 0.5, loop: true }, fx: null });
     const nightStart = s.nightStartedAt;
     s = until(s, inTurn("DUKTUR"));
-    expect(musicFor(s)).toMatchObject({ cue: "DOCTOR_THEME", loop: true });
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "DOCTOR_THEME", loop: true }, fx: null });
+    s = until(s, inTurn("DUKTUR", "CLOSE"));
+    expect(musicFor(s)!.bed!.cue).toBe("NIGHT_AMBIENCE"); // tur bitince şarkı biter
     s = until(s, inTurn("POLIS"));
-    expect(musicFor(s)).toMatchObject({ cue: "POLICE_THEME" });
-    s = until(s, inTurn("SARHOS"));
-    expect(musicFor(s)).toMatchObject({ cue: "NIGHT_AMBIENCE", since: nightStart });
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "NIGHT_AMBIENCE", since: nightStart }, fx: { cue: "POLICE_THEME", loop: true } });
+  });
+
+  it("gündüz giriş sesi 2 kez (1 tekrar) çalar; sayaç başlayınca gündüz müziği altta girer ve giriş sürer", () => {
+    let s = toFirstNight(newGame(BASIC));
+    s = send(s, { type: "NIGHT_PICK", by: "v", target: "k", now: now(s) }).state;
     s = until(s, isDay(2));
-    expect(musicFor(s)).toMatchObject({ cue: "DAY_INTRO", loop: false, maxMs: 3_000 });
+    const intro = musicFor(s)!;
+    expect(intro).toMatchObject({ bed: null, fx: { cue: "DAY_INTRO", plays: 2, loop: false } });
     s = until(s, isDay(2, "OPEN"));
-    expect(musicFor(s)).toMatchObject({ cue: "DAY_LOOP", volume: 0.5 });
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "DAY_LOOP", volume: 0.5 }, fx: { cue: "DAY_INTRO", since: intro.fx!.since } });
+  });
+
+  it("sabah: gece ölüm → 'gece ölünce' sesi zincir boyunca; Duktur kurtardıysa yüksek alkış", () => {
+    let s = toFirstNight(newGame(BASIC));
+    s = send(s, { type: "NIGHT_PICK", by: "v", target: "k", now: now(s) }).state;
+    s = until(s, (x) => x.phase.kind === "DAWN");
+    const dawn = musicFor(s)!.fx!;
+    expect(dawn).toMatchObject({ cue: "NIGHT_KILL", plays: 2 });
+    s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "ROLE");
+    expect(musicFor(s)!.fx).toMatchObject({ cue: "NIGHT_KILL", since: dawn.since }); // köylü: aynı ses kesilmez
+
+    let d = toFirstNight(newGame(BASIC));
+    d = send(d, { type: "NIGHT_PICK", by: "v", target: "k", now: now(d) }).state;
+    d = until(d, inTurn("DUKTUR"));
+    d = reduce(reduce(d, { type: "NIGHT_PICK", by: "d", target: "k", now: now(d) }).state, { type: "NIGHT_CONFIRM", by: "d", now: now(d) }).state;
+    d = until(d, (x) => x.phase.kind === "DAWN");
+    expect(musicFor(d)!.fx).toMatchObject({ cue: "APPLAUSE", plays: 2 });
+    expect(musicFor(d)!.fx!.volume).toBeGreaterThan(1);
+  });
+
+  it("vampir ölünce 'VAMPİRDİ' ile 15 sn'lik ses; Enişte sesi 1 tekrar", () => {
+    let s = until(newGame({ v: "VAMPIR", w: "VAMPIR", a: "AVCI", d: "DUKTUR", p: "POLIS", k: "KOYLU", m: "KOYLU", n: "KOYLU" }), isDay(1, "OPEN"));
+    s = reduce(s, { type: "HUNTER_FIRE", by: "a", now: now(s) }).state;
+    s = reduce(s, { type: "HUNTER_TARGET", by: "a", target: "w", now: now(s) }).state;
+    s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "ROLE");
+    expect(musicFor(s)!.fx).toMatchObject({ cue: "VAMPIRE_DEATH", maxMs: 15_000, plays: 1 });
+
+    let e = until(newGame({ v: "VAMPIR", a: "AVCI", e: "KUCUK_ENISTE", d: "DUKTUR", k: "KOYLU", m: "KOYLU" }), isDay(1, "OPEN"));
+    e = reduce(e, { type: "HUNTER_FIRE", by: "a", now: now(e) }).state;
+    e = reduce(e, { type: "HUNTER_TARGET", by: "a", target: "e", now: now(e) }).state;
+    e = until(e, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "ROLE");
+    expect(musicFor(e)!.fx).toMatchObject({ cue: "ENISTE_DEATH", plays: 2 });
   });
 });
 

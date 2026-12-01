@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { MUSIC_CUES, type MusicCue } from "@vk/engine";
-import { deleteTrack, getTrack, listTracks, loadMusicVolume, saveMusicVolume, saveTrack, startSecOf, type StoredTrack } from "../audioStore.ts";
+import { deleteTrack, getTrack, listTracks, loadMusicVolume, saveMusicVolume, saveTrack, type StoredTrack } from "../audioStore.ts";
+import { defaultEndSec, defaultStartSec, hasBundled } from "../sounds.ts";
 import { music } from "../music.ts";
 
 const SLOTS: Record<MusicCue, { title: string; when: string }> = {
-  NIGHT_AMBIENCE: { title: "Gece ambiyansı", when: "Gece boyunca döngüde, %50 ses" },
-  DOCTOR_THEME: { title: "Duktur teması", when: "Duktur'un sırasında döngüde; ayrıca linçten önce gerilim" },
-  POLICE_THEME: { title: "Polis teması", when: "Polis'in sırasında döngüde" },
-  DAY_INTRO: { title: "Gündüz girişi", when: "Gündüz başlarken bir kez, en fazla 10 sn" },
+  NIGHT_AMBIENCE: { title: "Gece arka fonu", when: "Gece boyunca döngüde; anonsta kısılır" },
+  DOCTOR_THEME: { title: "Duktur teması", when: "Duktur turunda 0:56–1:12 döngüde; linçten önce gerilim" },
+  POLICE_THEME: { title: "Polis teması", when: "Polis hamle yaparken; arka fon kısılır" },
+  DAY_INTRO: { title: "Gündüz başlangıcı", when: "GÜNDÜZ BAŞLADI ile, 1 tekrar" },
   DAY_LOOP: { title: "Gündüz müziği", when: "Gündüz sayacı boyunca döngüde, %50 ses" },
-  VILLAGER_DEATH: { title: "Köylü öldü sesi", when: "Ölen köylü açıklanınca; başlangıç saniyesinden sona kadar 2 kez" },
-  ENISTE_DEATH: { title: "Küçük Enişte öldü sesi", when: "Küçük Enişte açıklanınca; başlangıç saniyesinden sona kadar 2 kez" },
+  NIGHT_KILL: { title: "Köylü gece ölünce", when: "Vampirler gece öldürdüyse sabah, 1 tekrar" },
+  VILLAGER_DEATH: { title: "Köylü gündüz ölünce", when: "KÖYLÜYDÜ yazısıyla, 1 tekrar" },
+  VAMPIRE_DEATH: { title: "Vampir ölünce", when: "VAMPİRDİ yazısıyla, 15 sn" },
+  ENISTE_DEATH: { title: "Küçük Enişte ölünce", when: "KÜÇÜK ENİŞTEYDİ yazısıyla, 1 tekrar" },
+  APPLAUSE: { title: "Alkış (Duktur kurtardı)", when: "Sabah, yüksek ses, 1 tekrar" },
 };
 
 /** En fazla 15 MB'lık dosya kabul edilir (telefon deposu). */
@@ -36,6 +40,17 @@ export function SoundsScreen({ onClose }: { onClose: () => void }) {
     return () => music.stop();
   }, []);
 
+  const setRange = async (cue: MusicCue, patch: { startSec?: number; endSec?: number | null }) => {
+    const t = await getTrack(cue);
+    if (!t) return;
+    const next: StoredTrack = { ...t, ...(patch.startSec !== undefined ? { startSec: patch.startSec } : {}) };
+    if (patch.endSec === null) delete next.endSec;
+    else if (patch.endSec !== undefined) next.endSec = patch.endSec;
+    await saveTrack(next);
+    music.invalidate(cue);
+    await refresh();
+  };
+
   const pick = async (cue: MusicCue, file: File | undefined) => {
     if (!file) return;
     if (file.size > MAX_BYTES) return setError("Dosya çok büyük (en fazla 15 MB).");
@@ -54,8 +69,8 @@ export function SoundsScreen({ onClose }: { onClose: () => void }) {
         </button>
       </header>
       <p className="muted">
-        Müzikler yalnızca anlatıcı telefonda (bu telefonda) çalar. Seçtiğin dosyalar sadece bu telefonda saklanır, hiçbir yere yüklenmez ve
-        sonraki oyunlarda da hazır olur. Boş bırakılan yuva sessiz geçer.
+        Sesler yalnızca anlatıcı telefonda (bu telefonda) çalar. Hazır sesler oyunla birlikte gelir; istersen yerine kendi dosyanı seçebilirsin.
+        Seçtiğin dosyalar sadece bu telefonda saklanır, hiçbir yere yüklenmez.
       </p>
 
       <label className="setting">
@@ -82,42 +97,29 @@ export function SoundsScreen({ onClose }: { onClose: () => void }) {
               <b>{SLOTS[cue].title}</b>
               <span className="muted">{SLOTS[cue].when}</span>
             </div>
-            <div className="slot-file">{names[cue] ?? <span className="muted">Dosya seçilmedi</span>}</div>
+            <div className="slot-file">{names[cue] ?? <span className="muted">{hasBundled(cue) ? "Hazır ses" : "Dosya seçilmedi"}</span>}</div>
             {tracks[cue] && (
-              <label className="slot-start">
-                <span className="muted">Başlangıç saniyesi</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step={0.5}
-                  value={startSecOf(tracks[cue]!)}
-                  onChange={async (e) => {
-                    const v = Math.max(0, Number(e.target.value) || 0);
-                    const t = await getTrack(cue);
-                    if (!t) return;
-                    await saveTrack({ ...t, startSec: v });
-                    music.invalidate(cue);
-                    await refresh();
-                  }}
-                />
-              </label>
+              <div className="slot-range">
+                <SecondsInput label="Başlangıç sn" value={tracks[cue]!.startSec ?? defaultStartSec(cue)} onSave={(v) => setRange(cue, { startSec: v ?? 0 })} />
+                <SecondsInput label="Bitiş sn" value={tracks[cue]!.endSec ?? defaultEndSec(cue)} onSave={(v) => setRange(cue, { endSec: v })} />
+              </div>
             )}
             <div className="slot-actions">
               <button className="btn small-btn" onClick={() => inputs.current[cue]?.click()}>
                 {names[cue] ? "Değiştir" : "Dosya seç"}
               </button>
+              {(names[cue] || hasBundled(cue)) && (
+                <button
+                  className="btn small-btn"
+                  onClick={() => {
+                    music.unlock();
+                    music.preview(cue);
+                  }}
+                >
+                  ▶ Dinle
+                </button>
+              )}
               {names[cue] && (
-                <>
-                  <button
-                    className="btn small-btn"
-                    onClick={() => {
-                      music.unlock();
-                      void music.preview(cue);
-                    }}
-                  >
-                    ▶ Dinle
-                  </button>
                   <button
                     className="btn small-btn ghost"
                     onClick={async () => {
@@ -128,7 +130,6 @@ export function SoundsScreen({ onClose }: { onClose: () => void }) {
                   >
                     Kaldır
                   </button>
-                </>
               )}
             </div>
             <input
@@ -148,5 +149,27 @@ export function SoundsScreen({ onClose }: { onClose: () => void }) {
       </ul>
       {error && <p className="error">{error}</p>}
     </main>
+  );
+}
+
+function SecondsInput({ label, value, onSave }: { label: string; value: number | null; onSave: (v: number | null) => void }) {
+  return (
+    <label className="slot-start">
+      <span className="muted">{label}</span>
+      <input
+        key={String(value)}
+        type="number"
+        inputMode="decimal"
+        min={0}
+        step={0.5}
+        defaultValue={value ?? ""}
+        placeholder="son"
+        onBlur={(e) => {
+          const raw = e.target.value.trim();
+          const v = raw === "" ? null : Math.max(0, Number(raw) || 0);
+          if (v !== value) onSave(v);
+        }}
+      />
+    </label>
   );
 }

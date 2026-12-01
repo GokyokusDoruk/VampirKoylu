@@ -122,3 +122,21 @@ Verilen beş bağlantı da başkalarına ait içerik: iki TV dizisi/programı m�
 
 ### 8.3 Ses seviyesi
 iOS Safari'de `<audio>.volume` salt okunurdur. Bu yüzden tüm sesler Web Audio API üzerinden çalınır. İki kanal vardır: **müzik** (parça başına kazanç: %50 / %100) ve **anons** (%100). Anons çalarken müzik kısa süreliğine kısılır (ducking).
+
+## 9. Güncel ses düzeni (§8'in yerine geçer)
+
+İki kanal: **arka fon** (anons ve efekt sırasında kısılır) ve **efekt**. Hazır sesler `apps/web/public/audio/` altında; **repoya girmez** (`.gitignore`), yayın ve APK bu bilgisayardan derlenir. Başka bir bilgisayarda derlemek için dosyaları bu klasöre koymak gerekir. Sesler ekranında seçilen dosya hazır sesin yerine geçer.
+
+| Dosya | Yuva | Ne zaman |
+|---|---|---|
+| `night_ambience.mp3` (1 saatlik kaydın ilk 6 dk'sı) | NIGHT_AMBIENCE | Gece arka fonu, %50, döngü |
+| `day_intro.mp3` | DAY_INTRO | GÜNDÜZ BAŞLADI, 2 kez |
+| `police_theme.mp3` | POLICE_THEME | Polis hamle yaparken, arka fon kısılır |
+| `night_kill.mp3` | NIGHT_KILL | Vampirler gece öldürdüyse sabah, 2 kez |
+| `villager_death.mp3` | VILLAGER_DEATH | Köylü gündüz ölünce, 2 kez |
+| `vampire_death.mp3` | VAMPIRE_DEATH | VAMPİRDİ yazısıyla, 15 sn |
+| `eniste_death.mp3` | ENISTE_DEATH | KÜÇÜK ENİŞTEYDİ yazısıyla, 2 kez |
+| `applause.mp3` | APPLAUSE | Duktur kurtardıysa sabah, yükseltilmiş, 2 kez |
+| *(yok)* | DOCTOR_THEME | Duktur turunda 0:56–1:12 döngü; linçten önce gerilim. Dosya yokken gece fonu sürer |
+| *(yok)* | DAY_LOOP | Gündüz sayacı boyunca; dosya yokken sessiz |
+
