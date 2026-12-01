@@ -140,3 +140,4 @@ iOS Safari'de `<audio>.volume` salt okunurdur. Bu yüzden tüm sesler Web Audio 
 | *(yok)* | DOCTOR_THEME | Duktur turunda 0:56–1:12 döngü; linçten önce gerilim. Dosya yokken gece fonu sürer |
 | *(yok)* | DAY_LOOP | Gündüz sayacı boyunca; dosya yokken sessiz |
 
+**Güncelleme:** Lobideki Sesler ekranı kaldırıldı; artık yeni dosya seçilemez. Bir telefonda daha önce seçilmiş dosya varsa o telefonda çalmaya devam eder.

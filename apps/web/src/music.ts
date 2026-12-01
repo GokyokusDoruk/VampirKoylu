@@ -1,9 +1,9 @@
 // Anlatıcı telefonun ses çaları (docs/02 §8). İki kanal:
 //   bed (arka fon) → parça kazancı → bedDuck (anons veya fx sırasında kısılır) ┐
-//   fx  (efekt)    → parça kazancı → fxDuck  (anons sırasında kısılır)         ┴→ kullanıcı seviyesi → hoparlör
+//   fx  (efekt)    → parça kazancı → fxDuck  (anons sırasında kısılır)         ┴→ ana seviye → hoparlör
 // iOS Safari'de <audio>.volume salt okunur olduğu için her şey Web Audio ile çalar.
 import type { MusicCue, MusicPlan, MusicState } from "@vk/engine";
-import { getTrack, loadMusicVolume } from "./audioStore.ts";
+import { getTrack } from "./audioStore.ts";
 import { bundledUrl, trackSettings } from "./sounds.ts";
 
 const FADE_S = 0.6;
@@ -48,22 +48,10 @@ class MusicPlayer {
     if (ctx.state === "suspended") void ctx.resume();
   }
 
-  setVolume(v: number): void {
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
-  }
-
   /** Anons okunurken sesleri kıs. */
   setDucked(on: boolean): void {
     this.speaking = on;
     this.updateDucking();
-  }
-
-  /** Dosya veya ayar değişince önbelleği boşalt. */
-  invalidate(cue: MusicCue): void {
-    this.buffers.delete(cue);
-    for (const ch of ["bed", "fx"] as const) {
-      if (this.playing[ch]?.key.startsWith(`${cue}|`)) this.stopChannel(ch);
-    }
   }
 
   /** Oyunda lazım olacak sesleri önceden indirip çöz (ilk çalışta gecikme olmasın). */
@@ -78,11 +66,6 @@ class MusicPlayer {
       this.wanted[ch] = plan?.[ch] ?? null;
       this.queues[ch] = this.queues[ch].then(() => this.sync(ch)).catch(() => undefined);
     }
-  }
-
-  /** Sesler ekranında kısa dinleme. */
-  preview(cue: MusicCue, seconds = 8): void {
-    this.apply({ bed: null, fx: { cue, loop: false, volume: 1, maxMs: seconds * 1000, since: Date.now() } }, Date.now());
   }
 
   /** Şu an çalanlar (bed, fx) — tanılama için. */
@@ -124,7 +107,6 @@ class MusicPlayer {
     if (!this.ctx) {
       this.ctx = new AudioContext();
       this.master = this.ctx.createGain();
-      this.master.gain.value = loadMusicVolume();
       // Yükseltilen sesler (alkış) patlamasın diye yumuşak sınırlayıcı.
       const limiter = this.ctx.createDynamicsCompressor();
       limiter.threshold.value = -3;
@@ -153,7 +135,7 @@ class MusicPlayer {
     return entry;
   }
 
-  /** Önce kurucunun bu telefonda seçtiği dosya, yoksa uygulamayla gelen ses. */
+  /** Önce bu telefonda daha önce seçilmiş dosya (varsa), yoksa uygulamayla gelen ses. */
   private async decode(cue: MusicCue): Promise<Loaded | null> {
     try {
       const track = await getTrack(cue).catch(() => undefined);

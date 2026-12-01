@@ -1,5 +1,5 @@
 // Uygulamayla gelen sesler (apps/web/public/audio; repoya girmez) ve yuva başına çalma aralığı.
-// Kurucu Sesler ekranından kendi dosyasını seçerse o, dahili sesin yerine geçer.
+// Telefonda daha önce seçilmiş bir dosya varsa o, dahili sesin yerine geçer.
 import type { MusicCue } from "@vk/engine";
 import type { StoredTrack } from "./audioStore.ts";
 
@@ -15,15 +15,14 @@ const BUNDLED: Partial<Record<MusicCue, string>> = {
 };
 
 export const bundledUrl = (cue: MusicCue): string | null => (BUNDLED[cue] ? `/audio/${BUNDLED[cue]}` : null);
-export const hasBundled = (cue: MusicCue) => BUNDLED[cue] !== undefined;
 
 /** Kendi seçilen dosyalar için varsayılan aralık (Duktur: 0:56 – 1:12 döngüsü). */
 const DEFAULT_RANGE: Partial<Record<MusicCue, { start: number; end: number }>> = {
   DOCTOR_THEME: { start: 56, end: 72 },
 };
 
-export const defaultStartSec = (cue: MusicCue) => DEFAULT_RANGE[cue]?.start ?? 0;
-export const defaultEndSec = (cue: MusicCue): number | null => DEFAULT_RANGE[cue]?.end ?? null;
+const defaultStartSec = (cue: MusicCue) => DEFAULT_RANGE[cue]?.start ?? 0;
+const defaultEndSec = (cue: MusicCue): number | null => DEFAULT_RANGE[cue]?.end ?? null;
 
 /**
  * Çalınacak aralık (saniye). Dahili sesler hazır kesilmiş olduğu için baştan sona çalar.
