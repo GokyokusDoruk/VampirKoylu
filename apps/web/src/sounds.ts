@@ -8,13 +8,13 @@ const BUNDLED: Partial<Record<MusicCue, string>> = {
   DAY_INTRO: "day_intro.mp3",
   POLICE_THEME: "police_theme.mp3",
   NIGHT_KILL: "night_kill.mp3",
-  VILLAGER_DEATH: "villager_death.mp3",
   VAMPIRE_DEATH: "vampire_death.mp3",
   ENISTE_DEATH: "eniste_death.mp3",
   APPLAUSE: "applause.mp3",
   DRUNK_TURN: "drunk_turn.mp3",
   WATCHMAN_THEME: "watchman.mp3",
   DRUNK_DAY: "drunk_day.mp3",
+  SURPRISE: "surprise.mp3",
   LOVERS_DEATH: "lovers.mp3",
   // Yalnızca yerel APK'de bulunur (private-audio); sitede bu dosya yoktur.
   DOCTOR_THEME: "doctor.mp3",
@@ -23,6 +23,7 @@ const BUNDLED: Partial<Record<MusicCue, string>> = {
 /** Hazır seslerden yalnızca bir bölümü çalınacak olanlar (saniye). */
 const BUNDLED_RANGE: Partial<Record<MusicCue, { start: number; end: number }>> = {
   WATCHMAN_THEME: { start: 12, end: 28 },
+  DRUNK_DAY: { start: 0, end: 11.3 },
   DOCTOR_THEME: { start: 56, end: 72 },
 };
 

@@ -161,3 +161,13 @@ Gündüz oylamasında herkes **"Gündüz kimse ölmesin"** oyu verebilir; diğer
 
 **Sevgili şarkısı:** `apps/web/public/audio/lovers.mp3` (kaynak kaydın 5:15–5:49 arası, 34 sn). "SEVGİLİYDİ" yazısıyla başlar; "yaşayan vampir sayısı" ekranı şarkı bitene kadar kalır. Diğer hazır sesler gibi `apps/web/public/audio/` altındadır (sitede ve APK'de; repoda değil).
 
+## 12. Masa geri bildirimi (en güncel; §8–§11 ile çelişirse bu geçerli)
+
+- Her ses son 5 sn'de kısılarak biter (kısa seslerde sürenin %70'i). Tur sesleri tur sonuna göre kısılır; gece fonu kısılmaz.
+- Gündüz giriş sesi tek kez (7,4 sn). Sarhoş duyurusu 11,3 sn. Alkış 3 kez. Sevgili şarkısı 20 sn (kaynağın 5:15'inden). Gündüz ölen köylü için ses yok.
+- `surprise.mp3`: Avcı ya da Küçük Enişte vampir olmayan birini götürünce, rolü açıklanırken 1 kez (Sevgili'de Sevgili şarkısı çalar). Enişte'nin götürdüğünün rolü her zaman yazılır.
+- Oylamada hedef başına toplam oy iki oylama tipinde de görünür (kimin verdiği yalnızca açık oylamada).
+- Vampir onayladıktan sonra da tur bitene kadar seçimini değiştirebilir.
+- Avcı: "Ateş et" → "Emin misin" (İptal / Ateş et). Nişanda "İptal — kimseyi vurma"; süre biterse ya da iptalde mermi kalır.
+- Sahibi ölü rolün turu: 5–20 sn rastgele "düşünme" + son 10 sn (tur şarkısından kısa olmaz).
+

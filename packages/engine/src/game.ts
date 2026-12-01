@@ -33,18 +33,18 @@ export const GAME_TIMINGS = {
   voteRevealMs: 3_000,
   dayIntroMs: 3_000,
   /** Sahibi ölü rolün turu bu aralıkta rastgele sürer (S12). */
-  deadTurnMinMs: 17_000,
-  deadTurnMaxMs: 45_000,
+  deadTurnMinMs: 5_000,
+  deadTurnMaxMs: 20_000,
   // Ses dosyalarının süreleri: bu sesler bitmeden ilgili adım kapanmaz.
-  drunkDayMs: 22_700,
+  drunkDayMs: 11_300,
   drunkTurnMs: 9_400,
   watchmanMs: 16_000,
-  loversSongMs: 34_000,
+  loversSongMs: 20_000,
   lynchSuspenseMs: 8_000,
   /** "Rolüne bak" adımının üst sınırı (herkes "Gördüm" derse erken biter). */
   roleLookMaxMs: 90_000,
   /** Sabah "DOKTOR KURTARDI" yazısı (alkış sesi iki kez sığsın diye biraz uzun). */
-  dawnMessageMs: 4_500,
+  dawnMessageMs: 6_500,
 } as const;
 
 export class GameError extends Error {
@@ -154,6 +154,13 @@ export function reduce(prev: GameState, event: GameEvent): Transition {
     case "HUNTER_TARGET":
       hunterTarget(state, event.by, event.target, now, effects);
       break;
+    case "HUNTER_CANCEL": {
+      // Vazgeçen Avcı'nın mermisi kalır, gündüz kaldığı yerden sürer.
+      const p = state.phase;
+      if (p.kind !== "HUNTER_AIM" || p.hunterId !== event.by) throw new GameError("Şu an nişan almıyorsun");
+      resumeDay(state, p.resumeRemainingMs, now, effects);
+      break;
+    }
     case "REVENGE_PICK":
       revengePick(state, event.by, event.target, now);
       break;
@@ -495,19 +502,20 @@ function enterTurn(
     return;
   }
   const max = state.config.nightTurnMaxMs;
+  const turnSong = turn === "SARHOS" ? state.config.drunkTurnMs : turn === "BEKCI" ? state.config.watchmanMs : 0;
   if (turnActors(state, turn).length === 0) {
-    // Sahibi ölü: süre rastgele (S12), yoksa sessizlik ölümü ele verir.
-    const min = Math.min(state.config.deadTurnMinMs, max);
-    const deadMax = Math.max(min, Math.min(state.config.deadTurnMaxMs, max));
+    // Sahibi ölü (S12): oynuyormuş gibi 5–20 sn "düşünür", ardından canlı oyuncudaki gibi
+    // son 10 sn sayılır ve tur şarkısı yarıda kalmaz. Böylece süreden ölüm anlaşılmaz.
+    const { deadTurnMinMs: min, deadTurnMaxMs: deadMax, lastCallMs } = state.config;
     const rng = createRng(state.rng);
-    const duration = min + rng.int(deadMax - min + 1);
+    const thinking = min + rng.int(deadMax - min + 1);
     state.rng = rng.state;
+    const duration = Math.min(max, Math.max(thinking + lastCallMs, turnSong));
     setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + duration, minEndsAt: null }, now);
     return;
   }
   // minEndsAt: turun şarkısı (Sarhoş, Bekçi) yarıda kesilmesin.
-  const song = turn === "SARHOS" ? state.config.drunkTurnMs : turn === "BEKCI" ? state.config.watchmanMs : 0;
-  setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + max, minEndsAt: song ? now + song : null }, now);
+  setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + max, minEndsAt: turnSong ? now + turnSong : null }, now);
 }
 
 function advanceNight(state: GameState, now: Millis, effects: Effect[]): void {
@@ -563,7 +571,11 @@ function nightPick(state: GameState, by: PlayerId, target: PlayerId, now: Millis
 
   night.confirmed ??= [];
   night.pending ??= {};
-  if (night.confirmed.includes(by)) throw new GameError("Seçimini onayladın, artık değiştiremezsin");
+  if (night.confirmed.includes(by)) {
+    if (p.turn !== "VAMPIR") throw new GameError("Seçimini onayladın, artık değiştiremezsin");
+    // Vampir tur bitene kadar fikir değiştirebilir; başlayan son sayım uzamaz.
+    night.confirmed = night.confirmed.filter((v) => v !== by);
+  }
 
   // Seçili kişiye bir daha dokunmak seçimi kaldırır; onaylanana kadar değiştirilebilir.
   if (p.turn === "VAMPIR") {
@@ -753,12 +765,11 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       }
       if (frame.kind === "ENISTE_TAKES") chain.sound = { cue: "ENISTE_DEATH", since: now, plays: 2, maxMs: null };
       // Rol açıklanınca ses efekti (anlatıcı telefonda; zincir boyunca sürer, sonraki rol sesi onu değiştirir).
+      // Gece öldürülen köylü için sabahki "gece ölünce" sesi sürer; gündüz ölen köylünün ayrı sesi yoktur.
       if (frame.kind === "ROLE") {
-        const fromDawn = chain.returnTo.kind === "AFTER_DAWN";
-        if (frame.category === "SEVGILI") chain.sound = { cue: "LOVERS_DEATH", since: now, plays: 1, maxMs: null };
+        if (chain.surprised?.includes(frame.playerId)) chain.sound = { cue: "SURPRISE", since: now, plays: 1, maxMs: null };
+        else if (frame.category === "SEVGILI") chain.sound = { cue: "LOVERS_DEATH", since: now, plays: 1, maxMs: null };
         else if (frame.category === "VAMPIR") chain.sound = { cue: "VAMPIRE_DEATH", since: now, plays: 1, maxMs: 15_000 };
-        // Gece öldürülen köylü için sabahki "gece ölünce" sesi zaten çalıyor.
-        else if (frame.category === "KOYLU" && !fromDawn) chain.sound = { cue: "VILLAGER_DEATH", since: now, plays: 2, maxMs: null };
       }
       // Sevgili şarkısı yarıda kesilmesin: zincirin son ekranı şarkı bitene kadar kalır.
       if (frame.kind === "VAMPIRES_LEFT" && chain.sound?.cue === "LOVERS_DEATH") {
@@ -775,13 +786,17 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       kill(state, victim, death.cause);
       chain.died.push(victim.id);
       const category = ROLES[victim.role].reveal;
+      // Avcı ya da Küçük Enişte vampir olmayan birini götürdü: rolü açıklanırken şaşırma şarkısı.
+      // Sevgili'de onun kendi şarkısı çalar.
+      if ((death.cause === "AVCI_ATISI" || death.cause === "INTIKAM") && category !== "VAMPIR" && category !== "SEVGILI") {
+        chain.surprised = [...(chain.surprised ?? []), victim.id];
+      }
 
       if (death.cause === "UZUNTU") {
         chain.frames.push({ kind: "LOVER", playerId: victim.id });
       } else if (death.cause === "INTIKAM") {
         chain.frames.push({ kind: "ENISTE_TAKES" }, { kind: "DOTS" }, { kind: "TOOK", playerId: victim.id });
-        // Götürülenin rolü yalnızca zincir sürecekse söylenir (Sevgili / Enişte).
-        if (category === "SEVGILI" || category === "KUCUK_ENISTE") chain.frames.push({ kind: "ROLE", playerId: victim.id, category });
+        chain.frames.push({ kind: "ROLE", playerId: victim.id, category });
       } else {
         if (!chain.skipNextVictim) chain.frames.push({ kind: "VICTIM", playerId: victim.id });
         chain.frames.push({ kind: "DOTS" }, { kind: "ROLE", playerId: victim.id, category });

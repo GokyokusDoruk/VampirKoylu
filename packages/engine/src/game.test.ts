@@ -260,14 +260,14 @@ describe("müzik", () => {
     expect(musicFor(s)!.fx).toBeNull(); // anons sırasında tur şarkısı yok
   });
 
-  it("gündüz anonsu sırasında müzik yok; sayaç açılınca giriş sesi 2 kez çalar", () => {
+  it("gündüz anonsu sırasında müzik yok; sayaç açılınca giriş sesi bir kez çalar", () => {
     let s = toFirstNight(newGame(BASIC));
     s = send(s, { type: "NIGHT_PICK", by: "v", target: "k", now: now(s) }).state;
     s = until(s, isDay(2));
     expect(musicFor(s)).toBeNull();
     s = until(s, isDay(2, "OPEN"));
     const open = now(s);
-    expect(musicFor(s)).toMatchObject({ bed: { cue: "DAY_LOOP", volume: 0.5 }, fx: { cue: "DAY_INTRO", plays: 2, since: open } });
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "DAY_LOOP", volume: 0.5 }, fx: { cue: "DAY_INTRO", plays: 1, since: open } });
   });
 
   it("sabah: önce anons (sessiz), sonra gece ölüm sesi zincir boyunca; Duktur kurtardıysa yüksek alkış", () => {
@@ -287,7 +287,7 @@ describe("müzik", () => {
     d = until(d, inTurn("DUKTUR"));
     d = pickConfirm(d, "d", "k");
     d = until(d, result);
-    expect(musicFor(d)!.fx).toMatchObject({ cue: "APPLAUSE", plays: 2 });
+    expect(musicFor(d)!.fx).toMatchObject({ cue: "APPLAUSE", plays: 3 });
     expect(musicFor(d)!.fx!.volume).toBeGreaterThan(1);
   });
 
@@ -376,7 +376,7 @@ describe("gündüz sarhoş duyurusu", () => {
     s = until(s, isDay(2, "DRUNK"));
     expect(viewFor(s, "b")!.phase).toMatchObject({ stage: "DRUNK", drunkId: "e", canVote: false });
     expect(musicFor(s)).toMatchObject({ bed: null, fx: { cue: "DRUNK_DAY", plays: 1 } });
-    expect(nextDeadline(s)! - now(s)).toBe(22_700);
+    expect(nextDeadline(s)! - now(s)).toBe(11_300);
     s = until(s, isDay(2, "OPEN"));
     expect(musicFor(s)!.fx!.cue).toBe("DAY_INTRO");
   });
@@ -430,5 +430,42 @@ describe("anons bitince sayaç ve şarkı", () => {
     const t0 = now(s);
     s = send(s, { type: "NARRATION_DONE", clip: "DAY_START", now: t0 + 1000 }).state;
     expect(nextDeadline(s)).toBe(t0 + 3000);
+  });
+});
+
+describe("vampir onaydan sonra fikrini değiştirebilir", () => {
+  it("yeni hedef seçilir, onay düşer, başlayan son sayım uzamaz ve yeni hedef geçerli olur", () => {
+    let s = toFirstNight(newGame(BASIC));
+    const t0 = now(s);
+    s = pickConfirm(s, "v", "k", t0 + 1000);
+    const end = nextDeadline(s)!;
+    s = send(s, { type: "NIGHT_PICK", by: "v", target: "e", now: t0 + 3000 }).state;
+    expect(viewFor(s, "v")!.phase).toMatchObject({ myTurn: { myPick: "e", confirmed: false } });
+    expect(nextDeadline(s)).toBe(end);
+    s = until(s, inTurn("DUKTUR"));
+    expect(s.night!.vampireTarget).toBe("e");
+  });
+
+  it("diğer roller onaydan sonra değiştiremez", () => {
+    let s = until(toFirstNight(newGame(BASIC)), inTurn("DUKTUR"));
+    s = pickConfirm(s, "d", "k");
+    expect(() => send(s, { type: "NIGHT_PICK", by: "d", target: "e", now: now(s) })).toThrow("onayladın");
+  });
+});
+
+describe("ölü rolün turu canlı gibi görünür", () => {
+  it("5–20 sn düşünme + 10 sn sayım sürer; tur şarkısından kısa olmaz", () => {
+    const lengths: number[] = [];
+    for (let seed = 1; seed <= 25; seed++) {
+      let s = newGame(BASIC, { seed });
+      s = toFirstNight(s);
+      s = send(s, { type: "REMOVE_PLAYER", playerId: "b", now: now(s) }).state;
+      s = send(s, { type: "NIGHT_PICK", by: "v", target: "k", now: now(s) }).state;
+      s = until(s, inTurn("BEKCI"));
+      lengths.push(nextDeadline(s)! - now(s));
+    }
+    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(16_000);
+    expect(Math.max(...lengths)).toBeLessThanOrEqual(30_000);
+    expect(new Set(lengths).size).toBeGreaterThan(5);
   });
 });

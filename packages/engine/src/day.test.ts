@@ -253,3 +253,29 @@ describe("Kimse ölmesin oyu", () => {
     expect(viewFor(s, "k1")!.phase).toMatchObject({ myVote: SKIP });
   });
 });
+
+describe("toplam oy sayısı", () => {
+  it("kapalı oylamada da hedef başına toplam görünür ama kimin verdiği görünmez", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    s = vote(s, "a", "v");
+    s = vote(s, "d", "v");
+    s = vote(s, "p", "__SKIP__");
+    expect(viewFor(s, "k1")!.phase).toMatchObject({ votes: null, tally: { v: 2, __SKIP__: 1 } });
+    s = reduce(s, { type: "DAY_UNVOTE", by: "d", now: t(s) }).state;
+    expect(viewFor(s, "k1")!.phase).toMatchObject({ tally: { v: 1 } });
+  });
+});
+
+describe("Avcı vazgeçme", () => {
+  it("iptal edince kimse ölmez, mermi kalır, gündüz kalan süreyle sürer", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    const left = (s.phase as { endsAt: number }).endsAt - (t(s) + 5_000);
+    s = reduce(s, { type: "HUNTER_FIRE", by: "a", now: t(s) + 5_000 }).state;
+    expect(() => reduce(s, { type: "HUNTER_CANCEL", by: "k1", now: t(s) })).toThrow();
+    s = reduce(s, { type: "HUNTER_CANCEL", by: "a", now: t(s) + 20_000 }).state;
+    expect(s.phase).toMatchObject({ kind: "DAY", stage: "OPEN" });
+    expect((s.phase as { endsAt: number }).endsAt - t(s)).toBe(left);
+    expect(Object.values(s.players).every((p) => p.alive)).toBe(true);
+    expect(viewFor(s, "a")!.phase).toMatchObject({ canFire: true });
+  });
+});

@@ -174,7 +174,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
             {mt.options.map((id) => {
               const allies = mt.allyPicks ? Object.entries(mt.allyPicks).filter(([, t]) => t === id).map(([v]) => name(v)) : [];
               // Onaya kadar değiştirilebilir; seçili kişiye tekrar dokunmak seçimi kaldırır.
-              const locked = mt.confirmed;
+              const locked = mt.confirmed && phase.turn !== "VAMPIR";
               const alliesDone = allies.filter((n) => mt.alliesConfirmed.some((v) => name(v) === n));
               return (
                 <li key={id}>
@@ -221,7 +221,11 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
               {CONFIRM_HINT[phase.turn]}
             </p>
           )}
-          {mt.confirmed && !mt.result && <p className="muted center-text">Onaylandı. Gözlerini kapatmaya hazırlan.</p>}
+          {mt.confirmed && !mt.result && (
+            <p className="muted center-text">
+              {phase.turn === "VAMPIR" ? "Onaylandı. Süre bitmeden fikrini değiştirebilirsin; sonra tekrar onayla." : "Onaylandı. Gözlerini kapatmaya hazırlan."}
+            </p>
+          )}
         </>
       );
     }
@@ -482,18 +486,29 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
       {phase.drunk && <div className="banner warn">Sarhoşsun! Bugün oy kullanamazsın.</div>}
       {phase.lastCall && <div className="banner last-call">{phase.canVote ? "SON 10 SANİYE — oyunu ver!" : "SON 10 SANİYE"}</div>}
 
-      {phase.canFire && (
-        <button
-          className={`btn fire${confirmFire ? " armed" : ""}`}
-          onClick={() => {
-            if (!confirmFire) return setConfirmFire(true);
-            setConfirmFire(false);
-            act({ type: "HUNTER_FIRE" });
-          }}
-          onBlur={() => setConfirmFire(false)}
-        >
-          {confirmFire ? "Emin misin? Dokun ve ATEŞ ET" : "🔫 Ateş et (tek mermi)"}
+      {phase.canFire && !confirmFire && (
+        <button className="btn fire" onClick={() => setConfirmFire(true)}>
+          🔫 Ateş et (tek mermi)
         </button>
+      )}
+      {phase.canFire && confirmFire && (
+        <div className="fire-confirm" role="alertdialog" aria-label="Ateş onayı">
+          <p>Emin misin? Onaylarsan oyun durur ve hedef seçersin.</p>
+          <div>
+            <button className="btn" onClick={() => setConfirmFire(false)}>
+              İptal
+            </button>
+            <button
+              className="btn primary"
+              onClick={() => {
+                setConfirmFire(false);
+                act({ type: "HUNTER_FIRE" });
+              }}
+            >
+              Ateş et
+            </button>
+          </div>
+        </div>
       )}
 
       <p className="muted center-text">
@@ -521,6 +536,7 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
                   {p.name}
                   {voters.length > 0 && <small className="voters">← {voters.join(", ")}</small>}
                 </span>
+                {!dead && <VoteCount n={phase.tally[p.id] ?? 0} voters={phase.eligibleCount} />}
                 {p.revealed && <span className={`tagx ${p.revealed === "VAMPIR" ? "bad" : ""}`}>{REVEAL_LABELS[p.revealed]}</span>}
                 {!p.connected && !dead && <span className={`status${off >= GRACE_MS ? " late" : ""}`}>koptu</span>}
               </button>
@@ -539,6 +555,7 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
               Gündüz kimse ölmesin
               {votersFor(SKIP_VOTE).length > 0 && <small className="voters">← {votersFor(SKIP_VOTE).join(", ")}</small>}
             </span>
+            <VoteCount n={phase.tally[SKIP_VOTE] ?? 0} voters={phase.eligibleCount} />
           </button>
         </li>
       </ul>
@@ -580,6 +597,9 @@ function HunterAim({ phase, view, left, act, name, avatarOf }: { phase: Extract<
       </header>
       <p className="muted center-text">Vampiri vurursan yaşarsın; köylüyü vurursan ikiniz de ölürsünüz. Süre biterse mermin sende kalır.</p>
       <SelectConfirm ids={targets.map((p) => p.id)} name={name} avatarOf={avatarOf} confirmLabel="Ateş et" onConfirm={(id) => act({ type: "HUNTER_TARGET", target: id })} />
+      <button className="btn ghost" onClick={() => act({ type: "HUNTER_CANCEL" })}>
+        İptal — kimseyi vurma
+      </button>
     </>
   );
 }
@@ -775,6 +795,18 @@ function PartnerLine({ name, avatar }: { name: string; avatar: string | null | u
       <span>
         Sevgilin: <b>{name}</b>
       </span>
+    </span>
+  );
+}
+
+/** Toplam oy: az oy yeşil, arttıkça sarıdan kırmızıya (oy verebileceklerin yarısı = tam kırmızı). */
+function VoteCount({ n, voters }: { n: number; voters: number }) {
+  if (n === 0) return null;
+  const full = Math.max(2, Math.ceil(voters / 2));
+  const heat = Math.min(1, (n - 1) / (full - 1));
+  return (
+    <span className="vote-count" style={{ background: `hsl(${Math.round(120 * (1 - heat))} 70% 38%)` }} aria-label={`${n} oy`}>
+      {n}
     </span>
   );
 }

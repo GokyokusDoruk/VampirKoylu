@@ -182,8 +182,10 @@ export interface DeathChainState {
   farewellDone: boolean;
   /** Sıradaki ölümün "Öldürülen oyuncu" sahnesi atlanır (linçte gerilim adımı onu zaten gösterdi). */
   skipNextVictim: boolean;
+  /** Rolü açıklanırken şaşırma şarkısı çalınacaklar (Avcı / Enişte vampir olmayanı götürdü). */
+  surprised?: PlayerId[];
   /** Zincirde çalan ölüm sesi (Köylü / Küçük Enişte). */
-  sound?: { cue: "NIGHT_KILL" | "VILLAGER_DEATH" | "VAMPIRE_DEATH" | "ENISTE_DEATH" | "LOVERS_DEATH"; since: Millis; plays: number; maxMs: Millis | null };
+  sound?: { cue: "NIGHT_KILL" | "VAMPIRE_DEATH" | "ENISTE_DEATH" | "LOVERS_DEATH" | "SURPRISE"; since: Millis; plays: number; maxMs: Millis | null };
   /** İntikam hakkı bekleyen Küçük Enişteler (ölüm sırasıyla). */
   pendingRevenge: PlayerId[];
   /** Şu an hedef seçen Küçük Enişte. */

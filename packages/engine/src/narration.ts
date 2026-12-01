@@ -26,7 +26,6 @@ export type MusicCue =
   | "DAY_LOOP"
   | "DOCTOR_THEME"
   | "POLICE_THEME"
-  | "VILLAGER_DEATH" //   köylü gündüz (linç / Avcı / intikam) öldü
   | "ENISTE_DEATH"
   | "NIGHT_KILL" //       vampirler gece birini öldürmeyi başardı (sabah)
   | "VAMPIRE_DEATH" //    vampir öldü ("VAMPİRDİ" yazısıyla, 15 sn)
@@ -34,7 +33,8 @@ export type MusicCue =
   | "DRUNK_TURN" //       Sarhoş'un gece turu (1 kez)
   | "WATCHMAN_THEME" //   Bekçi'nin gece turu (1 kez)
   | "DRUNK_DAY" //        gündüz sarhoş duyurulurken
-  | "LOVERS_DEATH"; //    "SEVGİLİYDİ" yazısıyla (34 sn)
+  | "LOVERS_DEATH" //     "SEVGİLİYDİ" yazısıyla (20 sn)
+  | "SURPRISE"; //        Avcı ya da Küçük Enişte vampir olmayan birini götürdü
 
 export const MUSIC_CUES: readonly MusicCue[] = [
   "NIGHT_AMBIENCE",
@@ -43,7 +43,6 @@ export const MUSIC_CUES: readonly MusicCue[] = [
   "DOCTOR_THEME",
   "POLICE_THEME",
   "NIGHT_KILL",
-  "VILLAGER_DEATH",
   "VAMPIRE_DEATH",
   "ENISTE_DEATH",
   "APPLAUSE",
@@ -51,6 +50,7 @@ export const MUSIC_CUES: readonly MusicCue[] = [
   "WATCHMAN_THEME",
   "DRUNK_DAY",
   "LOVERS_DEATH",
+  "SURPRISE",
 ];
 
 /**
@@ -68,6 +68,8 @@ export interface MusicState {
   loop: boolean;
   /** Kazanç (Web Audio GainNode); 1 = dosyanın kendi seviyesi, üstü yükseltir. */
   volume: number;
+  /** Parçanın bağlı olduğu adım bu anda bitiyorsa, son saniyelerde kısılarak susar. */
+  until?: number | null;
   /** Tek seferlik parçalar için üst süre; sonunda kısılarak susar. */
   maxMs: number | null;
   /** Tek seferlik parça kaç kez çalsın (ör. ölüm sesi: 2 = bir kez tekrar). */

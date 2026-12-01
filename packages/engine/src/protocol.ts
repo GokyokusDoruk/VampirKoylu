@@ -17,6 +17,7 @@ export type GameEvent =
   | { type: "NARRATION_DONE"; clip: ClipId; now: Millis }
   | { type: "HUNTER_FIRE"; by: PlayerId; now: Millis }
   | { type: "HUNTER_TARGET"; by: PlayerId; target: PlayerId; now: Millis }
+  | { type: "HUNTER_CANCEL"; by: PlayerId; now: Millis }
   | { type: "NIGHT_PICK"; by: PlayerId; target: PlayerId; now: Millis }
   | { type: "REVENGE_PICK"; by: PlayerId; target: PlayerId; now: Millis }
   | { type: "REMOVE_PLAYER"; playerId: PlayerId; now: Millis };
@@ -66,6 +67,7 @@ export type GameAction =
   | { type: "NIGHT_CONFIRM" }
   | { type: "HUNTER_FIRE" }
   | { type: "HUNTER_TARGET"; target: PlayerId }
+  | { type: "HUNTER_CANCEL" }
   | { type: "NIGHT_PICK"; target: PlayerId }
   | { type: "REVENGE_PICK"; target: PlayerId };
 
@@ -151,6 +153,8 @@ export type PhaseView =
       eligibleCount: number;
       /** Yalnızca açık oylamada. */
       votes: Record<PlayerId, PlayerId> | null;
+      /** Her iki oylamada da: hedef başına toplam oy ("kimse ölmesin" dahil). */
+      tally: Record<PlayerId, number>;
       canFire: boolean;
     }
   | { kind: "HUNTER_AIM"; endsAt: Millis; hunterId: PlayerId; amHunter: boolean }

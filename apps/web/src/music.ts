@@ -7,6 +7,8 @@ import { getTrack } from "./audioStore.ts";
 import { bundledUrl, trackSettings } from "./sounds.ts";
 
 const FADE_S = 0.6;
+/** Her parça son bu kadar saniyede kısılarak biter (kısa parçalarda süresinin %70'i). */
+const TAIL_S = 5;
 /** Anons okunurken arka fon / efekt seviyesi. */
 const SPEECH_BED = 0.25;
 const SPEECH_FX = 0.4;
@@ -27,6 +29,12 @@ interface Playing {
   gain: GainNode;
   /** Kendiliğinden bitti (arka fonu artık kısmaz). */
   ended: boolean;
+  volume: number;
+  /** Ses bağlamı zamanı: başladığı an ve kendi doğal sonu (döngüde sonsuz). */
+  startAt: number;
+  naturalEnd: number;
+  /** Uygulanmış kısılma planının dayandığı adım sonu. */
+  until: number | null;
 }
 
 const keyOf = (s: MusicState) => `${s.cue}|${s.since}`;
@@ -157,11 +165,39 @@ class MusicPlayer {
     }
   }
 
+  /** Parçanın bitişini planlar: doğal sonu ya da adımın sonu (hangisi önceyse) kısılarak. */
+  private planEnding(p: Playing, until: number | null, replan: boolean): void {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime;
+    p.until = until;
+    const stepEnd = until === null ? Infinity : t + Math.max(0.2, (until - (Date.now() + this.clockOffset)) / 1000);
+    const end = Math.min(p.naturalEnd, stepEnd);
+    const g = p.gain.gain;
+    if (replan) {
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(p.volume, t + 0.05);
+    }
+    if (end === Infinity) return;
+    const tail = Math.min(TAIL_S, Math.max(0.2, (end - p.startAt) * 0.7));
+    const from = Math.max(t + FADE_S, end - tail);
+    if (from < end) {
+      g.setValueAtTime(p.volume, from);
+      g.linearRampToValueAtTime(0, end);
+    }
+    if (end === p.naturalEnd) p.source.stop(end + 0.05);
+  }
+
   private async sync(ch: Channel): Promise<void> {
     const state = this.wanted[ch];
     const key = state ? keyOf(state) : null;
-    if (key === (this.playing[ch]?.key ?? null)) return;
     if (!state) return this.stopChannel(ch);
+    const current = this.playing[ch];
+    if (key === (current?.key ?? null)) {
+      // Aynı parça; adımın biteceği an değiştiyse (ör. hamle onaylandı) kısılmayı yeniden planla.
+      if (current && (state.until ?? null) !== current.until) this.planEnding(current, state.until ?? null, true);
+      return;
+    }
 
     const loaded = await this.load(state.cue);
     // Beklerken başka bir parçaya geçildiyse vazgeç.
@@ -201,16 +237,17 @@ class MusicPlayer {
     if (source.loop) source.start(t, offset);
     else source.start(t, offset, Math.max(0.1, limit - elapsed));
 
-    if (!state.loop) {
-      const remaining = limit - elapsed;
-      // Süre sınırında kısa bir kısılmayla sus.
-      const fadeOut = Math.min(1, remaining / 4);
-      gain.gain.setValueAtTime(state.volume, t + Math.max(fadeIn, remaining - fadeOut));
-      gain.gain.linearRampToValueAtTime(0, t + remaining);
-      source.stop(t + remaining + 0.05);
-    }
-
-    const playing: Playing = { key: key!, source, gain, ended: false };
+    const playing: Playing = {
+      key: key!,
+      source,
+      gain,
+      ended: false,
+      volume: state.volume,
+      startAt: t - elapsed,
+      naturalEnd: state.loop ? Infinity : t + (limit - elapsed),
+      until: null,
+    };
+    this.planEnding(playing, latest.until ?? null, false);
     this.playing[ch] = playing;
     source.onended = () => {
       // Bitince arka fon eski seviyesine dönsün; anahtar kalır ki parça yeniden başlamasın.

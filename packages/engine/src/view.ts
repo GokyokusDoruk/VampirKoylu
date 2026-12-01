@@ -70,6 +70,7 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
         eligibleCount: eligible.length,
         // Açık oylamada kim kime oy verdi herkes görür; kapalıda hiç gösterilmez.
         votes: state.config.votingMode === "OPEN" && day ? { ...day.votes } : null,
+        tally: countVotes(day?.votes ?? {}),
         canFire: open && me.alive && me.role === "AVCI" && !state.hunterBulletUsed,
       };
     }
@@ -168,17 +169,18 @@ export function musicFor(state: GameState): MusicPlan | null {
       if (p.stage === "DRUNK") return { bed: null, fx: once("DRUNK_DAY", state.phaseStartedAt) };
       return {
         bed: loop("DAY_LOOP", 0.5, state.phaseStartedAt),
-        fx: once("DAY_INTRO", state.day?.openedAt ?? state.phaseStartedAt, 2),
+        fx: once("DAY_INTRO", state.day?.openedAt ?? state.phaseStartedAt),
       };
     }
     case "NIGHT": {
       // Gece arka fonu %75 kısık.
       const nightBed = loop("NIGHT_AMBIENCE", 0.25, state.nightStartedAt ?? state.phaseStartedAt);
       if (p.stage !== "ACT") return { bed: nightBed, fx: null };
-      if (p.turn === "DUKTUR") return { bed: loop("DOCTOR_THEME", 1, state.phaseStartedAt), fx: null };
-      if (p.turn === "POLIS") return { bed: nightBed, fx: loop("POLICE_THEME", 1, state.phaseStartedAt) };
-      if (p.turn === "SARHOS") return { bed: nightBed, fx: once("DRUNK_TURN", state.phaseStartedAt) };
-      if (p.turn === "BEKCI") return { bed: nightBed, fx: once("WATCHMAN_THEME", state.phaseStartedAt) };
+      const ending = (m: MusicState): MusicState => ({ ...m, until: p.endsAt }); // tur biterken kısılarak
+      if (p.turn === "DUKTUR") return { bed: ending(loop("DOCTOR_THEME", 1, state.phaseStartedAt)), fx: null };
+      if (p.turn === "POLIS") return { bed: nightBed, fx: ending(loop("POLICE_THEME", 1, state.phaseStartedAt)) };
+      if (p.turn === "SARHOS") return { bed: nightBed, fx: ending(once("DRUNK_TURN", state.phaseStartedAt)) };
+      if (p.turn === "BEKCI") return { bed: nightBed, fx: ending(once("WATCHMAN_THEME", state.phaseStartedAt)) };
       return { bed: nightBed, fx: null };
     }
     case "VOTE_REVEAL":
@@ -186,15 +188,25 @@ export function musicFor(state: GameState): MusicPlan | null {
     case "DAWN": {
       if (p.stage === "WAKE") return null; // "gece bitti" anonsu
       // Duktur hayat kurtardıysa yüksek sesle alkış; vampirler öldürdüyse "gece ölünce" sesi.
-      if (p.doctorSaved) return { bed: null, fx: once("APPLAUSE", state.phaseStartedAt, 2, 1.6) };
+      if (p.doctorSaved) return { bed: null, fx: once("APPLAUSE", state.phaseStartedAt, 3, 1.6) };
       if (p.deaths.length > 0) return { bed: null, fx: once("NIGHT_KILL", state.phaseStartedAt, 2) };
       return null;
     }
     case "DEATH_CHAIN": {
       const snd = p.chain.sound;
-      return snd ? { bed: null, fx: once(snd.cue, snd.since, snd.plays ?? 2, 1, snd.maxMs ?? null) } : null;
+      if (!snd) return null;
+      // Zincirin son ekranındaysak ses o ekranla birlikte kısılarak biter.
+      const last = p.chain.frame?.kind === "VAMPIRES_LEFT" ? p.endsAt : null;
+      return { bed: null, fx: { ...once(snd.cue, snd.since, snd.plays ?? 2, 1, snd.maxMs ?? null), until: last } };
     }
     default:
       return null;
   }
+}
+
+/** Hedef başına oy sayısı. */
+function countVotes(votes: Record<PlayerId, PlayerId>): Record<PlayerId, number> {
+  const out: Record<PlayerId, number> = {};
+  for (const target of Object.values(votes)) out[target] = (out[target] ?? 0) + 1;
+  return out;
 }
