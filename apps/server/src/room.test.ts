@@ -163,3 +163,48 @@ describe("oyun başlatma", () => {
     expect(playAgain(res.value.room, "host").ok).toBe(false);
   });
 });
+
+describe("Yedek Polis devri", () => {
+  /** 11 kişilik oda: varsayılan tabloda Yedek Polis var. */
+  function eleven(): RoomRecord {
+    let r = lobby();
+    for (let i = 1; i < 11; i++) r = add(r, `p${i}`, `Oyuncu${i}`);
+    return r;
+  }
+
+  function finish(room: RoomRecord, killPolis: boolean): RoomRecord {
+    const game = structuredClone(room.game!);
+    const polis = Object.values(game.players).find((p) => p.role === "POLIS")!;
+    if (killPolis) polis.alive = false;
+    // Tüm vampirleri öldürüp sıradaki adımda oyunu bitir.
+    for (const p of Object.values(game.players)) if (p.role === "VAMPIR") p.alive = false;
+    const someone = Object.values(game.players).find((p) => p.alive && p.role === "SARHOS")!;
+    const res = applyGameEvent({ ...room, game }, { type: "REMOVE_PLAYER", playerId: someone.id, now: 1 });
+    if (!res.ok) throw new Error(res.message);
+    return res.value.room;
+  }
+
+  it("Polis öldüyse oyun bitince Yedek Polis bir sonraki oyunda Polis olur", () => {
+    const started = startGame(eleven(), "host", 0, 7, "g1");
+    if (!started.ok) throw new Error(started.message);
+    const backup = Object.values(started.value.room.game!.players).find((p) => p.role === "YEDEK_POLIS")!.id;
+    const ended = finish(started.value.room, true);
+    expect(ended.status).toBe("POST_GAME");
+    expect(ended.forcedPolis).toBe(backup);
+
+    const lobbyAgain = playAgain(ended, "host");
+    if (!lobbyAgain.ok) throw new Error(lobbyAgain.message);
+    for (const seed of [1, 2, 3]) {
+      const next = startGame(lobbyAgain.value, "host", 0, seed, "g2");
+      if (!next.ok) throw new Error(next.message);
+      expect(next.value.room.game!.players[backup]!.role).toBe("POLIS");
+      expect(next.value.room.forcedPolis).toBeNull(); // devir tek oyunluk
+    }
+  });
+
+  it("Polis yaşıyorsa devir olmaz", () => {
+    const started = startGame(eleven(), "host", 0, 7, "g1");
+    if (!started.ok) throw new Error(started.message);
+    expect(finish(started.value.room, false).forcedPolis).toBeNull();
+  });
+});

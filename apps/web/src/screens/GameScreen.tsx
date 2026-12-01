@@ -182,6 +182,40 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
       );
 
     case "DEATH_CHAIN": {
+      const rv = phase.revenge;
+      if (rv && rv.amEniste) {
+        return (
+          <>
+            <header className="phase-head">
+              <span className="label">KÜÇÜK ENİŞTE</span>
+              <Countdown ms={left} big />
+            </header>
+            <h1 className="title">Sinirlendin! Kimi yanında götüreceksin?</h1>
+            <p className="muted center-text">Süre biterse kimseyi götüremezsin. Duktur'un koruması işe yaramaz.</p>
+            <ul className="pick-grid">
+              {rv.options.map((id) => (
+                <li key={id}>
+                  <button className="pick" onClick={() => act({ type: "REVENGE_PICK", target: id })}>
+                    <Avatar name={name(id)} src={avatarOf(id)} size={60} />
+                    <span>{name(id)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        );
+      }
+      if (rv) {
+        return (
+          <Center>
+            <div className="big-banner bad">KÜÇÜK ENİŞTE SİNİRLENDİ!</div>
+            <Avatar name={name(rv.enisteId)} src={avatarOf(rv.enisteId)} size={110} />
+            <h1 className="title">{name(rv.enisteId)}</h1>
+            <p className="lead">birini yanında götürecek…</p>
+            <Countdown ms={left} big />
+          </Center>
+        );
+      }
       const r = phase.revealing;
       if (!r) return <Center><p className="muted pulse">…</p></Center>;
       return (

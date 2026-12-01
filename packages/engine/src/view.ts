@@ -1,5 +1,5 @@
 // Oyuncuya özel görünüm ve anlatıcı müziği. Başkasının rolü yalnızca kurallar izin verdiğinde görünür.
-import { eligibleVoters, nightOptions } from "./game.ts";
+import { eligibleVoters, nightOptions, revengeOptions } from "./game.ts";
 import type { MusicState } from "./narration.ts";
 import type { GameView, PhaseView } from "./protocol.ts";
 import { ROLES } from "./roles.ts";
@@ -116,7 +116,10 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
         kind: "DEATH_CHAIN",
         endsAt: p.endsAt,
         revealing: r ? { playerId: r.playerId, category: ROLES[state.players[r.playerId]!.role].reveal, heartbreak: r.cause === "UZUNTU" } : null,
-        revenge: null, // Task 6
+        revenge:
+          p.chain.activeRevenge !== null
+            ? { enisteId: p.chain.activeRevenge, amEniste: p.chain.activeRevenge === playerId, options: revengeOptions(state) }
+            : null,
       };
     }
     case "GAME_OVER":

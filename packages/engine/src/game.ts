@@ -137,7 +137,8 @@ export function reduce(prev: GameState, event: GameEvent): Transition {
       hunterTarget(state, event.by, event.target, now, effects);
       break;
     case "REVENGE_PICK":
-      throw new GameError("Bu hamle henüz desteklenmiyor"); // Task 6
+      revengePick(state, event.by, event.target, now);
+      break;
   }
 
   // Süresi dolmuş adımları sırayla ilerlet (sunucu alarmı geç kalmış olabilir).
@@ -564,21 +565,57 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
   const p = state.phase;
   if (p.kind !== "DEATH_CHAIN") return;
   const chain = p.chain;
+  // İntikam süresi doldu ve seçim yapılmadı: kimse ölmez (S5).
+  if (chain.activeRevenge !== null) chain.activeRevenge = null;
+
+  // 1) Otomatik ölümler (Sevgili zinciri dahil) tek tek açıklanır.
   while (chain.queue.length > 0) {
     const next = chain.queue.shift()!;
     const victim = state.players[next.playerId];
-    if (!victim?.alive) continue;
+    if (!victim?.alive) continue; // aynı kişi iki kez ölmez
     kill(state, victim, next.cause);
     if (victim.loverId && state.players[victim.loverId]?.alive) {
       chain.queue.push({ playerId: victim.loverId, cause: "UZUNTU" });
     }
+    if (victim.role === "KUCUK_ENISTE") chain.pendingRevenge.push(victim.id);
     chain.revealing = next;
     narrate(effects, next.cause === "UZUNTU" ? "LOVER_HEARTBREAK" : "DEATH_REVEAL");
     p.endsAt = now + state.config.deathRevealMs;
     state.phaseStartedAt = now;
     return;
   }
+
+  // 2) Kuyruk boşalınca sıradaki Küçük Enişte intikamını seçer (docs/01 §5):
+  //    önce otomatik ölümler biter ki zaten ölecek birini seçip hakkını harcamasın.
+  const eniste = chain.pendingRevenge.shift();
+  if (eniste !== undefined) {
+    chain.revealing = null;
+    chain.activeRevenge = eniste;
+    narrate(effects, "ENISTE_ANGRY");
+    p.endsAt = now + clipMs(state, "ENISTE_ANGRY") + state.config.revengeMs;
+    state.phaseStartedAt = now;
+    return;
+  }
+
+  // 3) Zincir bitti; kazanma kontrolü ancak şimdi yapılır.
   afterChain(state, chain.returnTo, now, effects);
+}
+
+/** Küçük Enişte'nin intikam seçimi: canlı herhangi biri (Duktur koruması işlemez). */
+export function revengeOptions(state: GameState): PlayerId[] {
+  const p = state.phase;
+  if (p.kind !== "DEATH_CHAIN" || p.chain.activeRevenge === null) return [];
+  const eniste = p.chain.activeRevenge;
+  return state.order.filter((id) => id !== eniste && state.players[id]!.alive);
+}
+
+function revengePick(state: GameState, by: PlayerId, target: PlayerId, now: Millis): void {
+  const p = state.phase;
+  if (p.kind !== "DEATH_CHAIN" || p.chain.activeRevenge !== by) throw new GameError("Şu an intikam sırası sende değil");
+  if (!revengeOptions(state).includes(target)) throw new GameError("Bu oyuncu seçilemez");
+  p.chain.activeRevenge = null;
+  p.chain.queue.push({ playerId: target, cause: "INTIKAM" });
+  p.endsAt = now; // zincir hemen devam eder
 }
 
 function afterChain(state: GameState, returnTo: ChainReturn, now: Millis, effects: Effect[]): void {
