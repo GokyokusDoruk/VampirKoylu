@@ -54,7 +54,6 @@ export interface GameConfig extends Omit<RoomSettings, "customRoles"> {
   setupLookMs: Millis; //            30 000 — tanışma gecesi bakış adımları
   deadTurnMinMs: Millis;
   deadTurnMaxMs: Millis;
-  dayIntroSongMs: Millis;
   drunkDayMs: Millis;
   drunkTurnMs: Millis;
   watchmanMs: Millis;
@@ -96,6 +95,9 @@ export interface GamePlayer {
 
 // ── Gündüz ───────────────────────────────────────────────────────────────
 
+/** Oylamada oyuncu yerine seçilebilen "Kimse ölmesin" oyu. */
+export const SKIP_VOTE = "__SKIP__";
+
 export interface DayState {
   round: number;
   /** oyVeren → hedef. Oy geri alınamaz; yalnızca Avcı atışıyla iade edilir. */
@@ -103,12 +105,13 @@ export interface DayState {
   /** Bu gündüz oy kullanamayan (sarhoş) oyuncu. */
   drunk: PlayerId | null;
   lastCall: boolean;
-  /** "GÜNDÜZ BAŞLADI" anı (gündüz giriş sesi buradan çalar, sayaç başlasa da sürer). */
-  startedAt?: Millis;
+  /** Tartışma sayacının ilk açıldığı an (gündüz giriş sesi buradan çalar). */
+  openedAt?: Millis;
 }
 
 export type VoteResult =
   | { kind: "ELIMINATED"; target: PlayerId; counts: Record<PlayerId, number> }
+  | { kind: "SKIPPED"; counts: Record<PlayerId, number> } // çoğunluk "kimse ölmesin" dedi
   | { kind: "TIE"; counts: Record<PlayerId, number> }
   | { kind: "NO_VOTES" };
 
@@ -138,8 +141,6 @@ export type SetupStep =
   | "EYES_CLOSE"
   | "VAMPIRES_LOOK"
   | "VAMPIRES_SLEEP"
-  | "LOVERS_LOOK"
-  | "LOVERS_SLEEP"
   | "WAKE";
 
 export type NightStage = "ANNOUNCE" | "ACT" | "CLOSE";
@@ -196,7 +197,8 @@ export type Phase =
   /** Avcı nişan alırken gündüz sayacı durur; kalan süre saklanır. */
   | { kind: "HUNTER_AIM"; round: number; hunterId: PlayerId; endsAt: Millis; resumeRemainingMs: Millis }
   /** SUSPENSE: ölecek kişi görünür, gerilim şarkısı çalar; RESULT: sonuç ekranı. */
-  | { kind: "VOTE_REVEAL"; round: number; stage: "SUSPENSE" | "RESULT"; endsAt: Millis; result: VoteResult }
+  /** CLOSED: "oylama bitti" anonsu; sonra SUSPENSE / RESULT. */
+  | { kind: "VOTE_REVEAL"; round: number; stage: "CLOSED" | "SUSPENSE" | "RESULT"; endsAt: Millis; result: VoteResult }
   | {
       kind: "NIGHT";
       round: number;
@@ -207,7 +209,8 @@ export type Phase =
       minEndsAt: Millis | null;
     }
   /** deaths: sabah açıklanacak ölümler (DEATH_CHAIN'e devredilir). */
-  | { kind: "DAWN"; round: number; endsAt: Millis; doctorSaved: boolean; deaths: PendingDeath[] }
+  /** WAKE: "gece bitti" anonsu; RESULT: sabah yazısı ve sesi. */
+  | { kind: "DAWN"; round: number; stage: "WAKE" | "RESULT"; endsAt: Millis; doctorSaved: boolean; deaths: PendingDeath[] }
   | { kind: "DEATH_CHAIN"; endsAt: Millis | null; chain: DeathChainState }
   | { kind: "GAME_OVER"; result: GameResult };
 

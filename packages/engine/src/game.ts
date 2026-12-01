@@ -23,27 +23,27 @@ import type {
   VoteResult,
   Winner,
 } from "./types.ts";
+import { SKIP_VOTE } from "./types.ts";
 
 export const GAME_TIMINGS = {
   lastCallMs: 10_000,
   revengeMs: 30_000,
   hunterAimMs: 45_000,
   setupLookMs: 30_000,
-  voteRevealMs: 5_000,
+  voteRevealMs: 3_000,
   dayIntroMs: 3_000,
   /** Sahibi ölü rolün turu bu aralıkta rastgele sürer (S12). */
   deadTurnMinMs: 17_000,
   deadTurnMaxMs: 45_000,
   // Ses dosyalarının süreleri: bu sesler bitmeden ilgili adım kapanmaz.
-  dayIntroSongMs: 14_800, //  gündüz girişi (7,4 sn × 2)
   drunkDayMs: 22_700,
   drunkTurnMs: 9_400,
   watchmanMs: 16_000,
   lynchSuspenseMs: 8_000,
   /** "Rolüne bak" adımının üst sınırı (herkes "Gördüm" derse erken biter). */
   roleLookMaxMs: 90_000,
-  /** Sabah "DOKTOR KURTARDI" / "kimse ölmedi" mesajının ekranda kalma süresi. */
-  dawnMessageMs: 5_000,
+  /** Sabah "DOKTOR KURTARDI" yazısı (alkış sesi iki kez sığsın diye biraz uzun). */
+  dawnMessageMs: 4_500,
 } as const;
 
 export class GameError extends Error {
@@ -189,6 +189,7 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
         return;
       }
       if (p.stage !== "OPEN") {
+        state.day!.openedAt = now;
         setPhase(state, { kind: "DAY", round: p.round, stage: "OPEN", endsAt: now + state.config.dayDurationMs }, now);
         return;
       }
@@ -200,6 +201,11 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
     case "NIGHT":
       return advanceNight(state, now, effects);
     case "DAWN":
+      if (p.stage === "WAKE") {
+        const ms = p.deaths.length === 0 ? state.config.dawnMessageMs : READ_MS;
+        setPhase(state, { ...p, stage: "RESULT", endsAt: now + ms }, now);
+        return;
+      }
       if (p.deaths.length > 0) return startDeathChain(state, p.deaths, { kind: "AFTER_DAWN" }, now, effects);
       return afterChain(state, { kind: "AFTER_DAWN" }, now, effects);
     case "DEATH_CHAIN":
@@ -208,6 +214,12 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
       // Avcı süre içinde hedef seçmedi: vazgeçmiş sayılır, mermi korunur.
       return resumeDay(state, p.resumeRemainingMs, now, effects);
     case "VOTE_REVEAL":
+      if (p.stage === "CLOSED") {
+        const suspense = p.result.kind === "ELIMINATED";
+        const ms = suspense ? state.config.lynchSuspenseMs : state.config.voteRevealMs;
+        setPhase(state, { ...p, stage: suspense ? "SUSPENSE" : "RESULT", endsAt: now + ms }, now);
+        return;
+      }
       if (p.stage === "SUSPENSE" && p.result.kind === "ELIMINATED") {
         return startDeathChain(state, [{ playerId: p.result.target, cause: "LINC" }], { kind: "AFTER_LYNCH" }, now, effects, {
           victimAlreadyShown: true,
@@ -219,73 +231,85 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
   }
 }
 
+/** Yalnızca yazı olan ekranların okunma süresi. */
+const READ_MS = 3_000;
+/** Anons ekranı, anons erken bitse de en az bu kadar görünür. */
+const MIN_SCREEN_MS = 2_000;
+
 /** Anlatıcı telefondan haber gelmezse (sesi kapalı, bağlantı yok) adım bu süre sonunda ilerler. */
 function announceTimeoutMs(state: GameState, clip: ClipId): Millis {
   return Math.round(clipMs(state, clip) * 1.5) + 3_000;
 }
 
-/** Anlatıcı telefon anonsu okumayı bitirdi: şarkı ve sayaç şimdi başlar. */
+/** Anlatıcı telefon anonsu okumayı bitirdi: sonraki adım (şarkı ve sayaç) şimdi başlar. */
 function narrationDone(state: GameState, clip: ClipId, now: Millis): void {
   const p = state.phase;
-  if (p.kind === "NIGHT") {
-    const expected = p.stage === "ANNOUNCE" ? `TURN_WAKE_${p.turn}` : p.stage === "CLOSE" ? `TURN_SLEEP_${p.turn}` : null;
-    if (clip === expected) p.endsAt = Math.min(p.endsAt, now);
-    return;
+  const finish = (expected: ClipId | null, minMs = 0) => {
+    if (clip === expected && "endsAt" in p && p.endsAt !== null) p.endsAt = Math.min(p.endsAt, Math.max(now, state.phaseStartedAt + minMs));
+  };
+  switch (p.kind) {
+    case "NIGHT":
+      if (p.stage === "ANNOUNCE" && p.turn !== "SARHOS") finish(`TURN_WAKE_${p.turn}`);
+      else if (p.stage === "CLOSE") finish(`TURN_SLEEP_${p.turn}`);
+      return;
+    case "SETUP":
+      if (p.step === "EYES_CLOSE" || p.step === "VAMPIRES_SLEEP" || p.step === "WAKE") finish(SETUP_CLIP[p.step], MIN_SCREEN_MS);
+      return;
+    case "DAY":
+      if (p.stage === "INTRO") finish("DAY_START", READ_MS);
+      return;
+    case "VOTE_REVEAL":
+      if (p.stage === "CLOSED") finish("VOTE_CLOSED", MIN_SCREEN_MS);
+      return;
+    case "DAWN":
+      if (p.stage === "WAKE") finish("NIGHT_END", MIN_SCREEN_MS);
+      return;
   }
-  const pure: SetupStep[] = ["EYES_CLOSE", "VAMPIRES_SLEEP", "LOVERS_SLEEP", "WAKE"];
-  if (p.kind === "SETUP" && pure.includes(p.step) && clip === SETUP_CLIP[p.step]) p.endsAt = Math.min(p.endsAt, now);
 }
 
 // ── Tanışma gecesi ──────────────────────────────────────────────────────
 
-const SETUP_CLIP: Record<SetupStep, ClipId> = {
-  LOOK_ROLE: "SETUP_LOOK_ROLE",
-  EYES_CLOSE: "SETUP_EYES_CLOSE",
+const SETUP_CLIP: Record<SetupStep, ClipId | null> = {
+  LOOK_ROLE: null,
+  EYES_CLOSE: "NIGHT_START",
   VAMPIRES_LOOK: "VAMPIRES_WAKE",
-  VAMPIRES_SLEEP: "VAMPIRES_SLEEP",
-  LOVERS_LOOK: "LOVERS_WAKE",
-  LOVERS_SLEEP: "LOVERS_SLEEP",
-  WAKE: "SETUP_WAKE_DISCUSS",
+  VAMPIRES_SLEEP: "EYES_CLOSE",
+  WAKE: "SETUP_WAKE",
 };
+
+const SETUP_ORDER: readonly SetupStep[] = ["LOOK_ROLE", "EYES_CLOSE", "VAMPIRES_LOOK", "VAMPIRES_SLEEP", "WAKE"];
 
 function enterSetup(state: GameState, step: SetupStep, now: Millis, effects: Effect[]): void {
   const clip = SETUP_CLIP[step];
-  const extra =
-    step === "LOOK_ROLE" ? state.config.roleLookMaxMs : step === "VAMPIRES_LOOK" || step === "LOVERS_LOOK" ? state.config.setupLookMs : 0;
+  let duration: Millis;
+  if (step === "LOOK_ROLE") duration = state.config.roleLookMaxMs;
+  else if (step === "VAMPIRES_LOOK") duration = clipMs(state, "VAMPIRES_WAKE") + state.config.setupLookMs;
+  else duration = announceTimeoutMs(state, clip!);
   state.lookAcks = [];
-  const speech = extra === 0 ? announceTimeoutMs(state, clip) : clipMs(state, clip);
-  setPhase(state, { kind: "SETUP", step, endsAt: now + speech + extra }, now);
-  narrate(effects, clip);
+  setPhase(state, { kind: "SETUP", step, endsAt: now + duration }, now);
+  if (clip) narrate(effects, clip);
 }
 
 function advanceSetup(state: GameState, step: SetupStep, now: Millis, effects: Effect[]): void {
-  const hasLovers = Object.values(state.players).some((p) => p.loverId !== null);
-  const order: SetupStep[] = ["LOOK_ROLE", "EYES_CLOSE", "VAMPIRES_LOOK", "VAMPIRES_SLEEP"];
-  if (hasLovers) order.push("LOVERS_LOOK", "LOVERS_SLEEP");
-  order.push("WAKE");
-  const next = order[order.indexOf(step) + 1];
+  const next = SETUP_ORDER[SETUP_ORDER.indexOf(step) + 1];
   if (next) return enterSetup(state, next, now, effects);
   startDay(state, 1, now, effects);
 }
 
 function ackRole(state: GameState, by: PlayerId, now: Millis): void {
   const p = state.phase;
-  if (p.kind === "SETUP" && (p.step === "VAMPIRES_LOOK" || p.step === "LOVERS_LOOK")) return ackLook(state, p, by, now);
+  if (p.kind === "SETUP" && p.step === "VAMPIRES_LOOK") return ackLook(state, p, by, now);
   if (p.kind !== "SETUP" || p.step !== "LOOK_ROLE") throw new GameError("Şu an rol onayı beklenmiyor");
   requirePlayer(state, by);
   if (!state.acknowledged.includes(by)) state.acknowledged.push(by);
   if (state.order.every((id) => state.acknowledged.includes(id))) {
-    // Herkes gördü: "Herkes rolüne baksın" anonsu bittiyse hemen devam.
-    p.endsAt = Math.max(now, state.phaseStartedAt + clipMs(state, "SETUP_LOOK_ROLE"));
+    p.endsAt = now; // herkes gördü
   }
 }
 
-/** Vampirler / Sevgililer birbirini görünce "Gördüm" der; hepsi deyince adım beklemeden biter. */
+/** Vampirler birbirini görünce "Gördüm" der; hepsi deyince adım beklemeden biter. */
 export function lookers(state: GameState, step: SetupStep): PlayerId[] {
-  return state.order.filter((id) => {
-    const pl = state.players[id]!;
-    return step === "VAMPIRES_LOOK" ? pl.role === "VAMPIR" : step === "LOVERS_LOOK" ? pl.loverId !== null : false;
-  });
+  return step === "VAMPIRES_LOOK" ? state.order.filter((id) => state.players[id]!.role === "VAMPIR") : [];
 }
 
 function ackLook(state: GameState, p: Extract<Phase, { kind: "SETUP" }>, by: PlayerId, now: Millis): void {
@@ -294,8 +318,7 @@ function ackLook(state: GameState, p: Extract<Phase, { kind: "SETUP" }>, by: Pla
   state.lookAcks ??= [];
   if (!state.lookAcks.includes(by)) state.lookAcks.push(by);
   if (group.every((id) => state.lookAcks!.includes(id))) {
-    const clip: ClipId = p.step === "VAMPIRES_LOOK" ? "VAMPIRES_WAKE" : "LOVERS_WAKE";
-    p.endsAt = Math.max(now, state.phaseStartedAt + clipMs(state, clip));
+    p.endsAt = Math.max(now, state.phaseStartedAt + clipMs(state, "VAMPIRES_WAKE"));
   }
 }
 
@@ -305,11 +328,10 @@ function startDay(state: GameState, round: number, now: Millis, effects: Effect[
   state.round = round;
   state.nightStartedAt = null;
   const drunk = round > 1 && state.lastDrunk && state.players[state.lastDrunk]?.alive ? state.lastDrunk : null;
-  state.day = { round, votes: {}, drunk, lastCall: false, startedAt: now };
-  // Sarhoş duyurulacaksa giriş şarkısı bitene kadar beklenir ki sesler üst üste binmesin.
-  const introMs = drunk ? state.config.dayIntroSongMs : state.config.dayIntroMs;
-  setPhase(state, { kind: "DAY", round, stage: "INTRO", endsAt: now + introMs }, now);
-  void effects; // gündüz anonsu yok: yalnızca ekran yazısı ve müzik
+  state.day = { round, votes: {}, drunk, lastCall: false };
+  // Anons bitince sarhoş duyurusu / tartışma sayacı ve gündüz sesi başlar.
+  setPhase(state, { kind: "DAY", round, stage: "INTRO", endsAt: now + announceTimeoutMs(state, "DAY_START") }, now);
+  narrate(effects, "DAY_START");
 }
 
 /** Bugün oy kullanabilecekler: canlı ve sarhoş olmayan. */
@@ -326,7 +348,7 @@ function dayVote(state: GameState, by: PlayerId, target: PlayerId, now: Millis, 
   if (!me.alive) throw new GameError("Ölüler oy veremez");
   if (day.drunk === by) throw new GameError("Sarhoşsun, bugün oy kullanamazsın");
   if (day.votes[by] !== undefined) throw new GameError("Oyunu zaten verdin; oy geri alınamaz");
-  if (target === by || !state.players[target]?.alive) throw new GameError("Bu oyuncuya oy verilemez");
+  if (target !== SKIP_VOTE && (target === by || !state.players[target]?.alive)) throw new GameError("Bu oyuncuya oy verilemez");
   day.votes[by] = target;
   checkAllVoted(state, now, effects);
 }
@@ -356,18 +378,22 @@ function tallyVotes(state: GameState, now: Millis, effects: Effect[]): void {
   const day = state.day!;
   const counts: Record<PlayerId, number> = {};
   for (const [voter, target] of Object.entries(day.votes)) {
-    if (state.players[voter]?.alive && state.players[target]?.alive) counts[target] = (counts[target] ?? 0) + 1;
+    if (state.players[voter]?.alive && (target === SKIP_VOTE || state.players[target]?.alive)) counts[target] = (counts[target] ?? 0) + 1;
   }
   const best = Math.max(0, ...Object.values(counts));
-  const top = state.order.filter((id) => best > 0 && counts[id] === best);
+  const top = [...state.order, SKIP_VOTE].filter((id) => best > 0 && counts[id] === best);
+  // Eşitlikte (Kimse ölmesin ile eşitlik dahil) kimse ölmez.
   const result: VoteResult =
-    best === 0 ? { kind: "NO_VOTES" } : top.length === 1 ? { kind: "ELIMINATED", target: top[0]!, counts } : { kind: "TIE", counts };
+    best === 0
+      ? { kind: "NO_VOTES" }
+      : top.length > 1
+        ? { kind: "TIE", counts }
+        : top[0] === SKIP_VOTE
+          ? { kind: "SKIPPED", counts }
+          : { kind: "ELIMINATED", target: top[0]!, counts };
 
-  if (result.kind === "ELIMINATED") {
-    setPhase(state, { kind: "VOTE_REVEAL", round: state.round, stage: "SUSPENSE", endsAt: now + state.config.lynchSuspenseMs, result }, now);
-    return;
-  }
-  setPhase(state, { kind: "VOTE_REVEAL", round: state.round, stage: "RESULT", endsAt: now + state.config.voteRevealMs, result }, now);
+  setPhase(state, { kind: "VOTE_REVEAL", round: state.round, stage: "CLOSED", endsAt: now + announceTimeoutMs(state, "VOTE_CLOSED"), result }, now);
+  narrate(effects, "VOTE_CLOSED");
 }
 
 // ── Avcı ─────────────────────────────────────────────────────────────────
@@ -405,7 +431,7 @@ function resumeDay(state: GameState, remainingMs: Millis, now: Millis, effects: 
   let refunded = false;
   for (const [voter, target] of Object.entries(day.votes)) {
     if (!state.players[voter]!.alive) delete day.votes[voter];
-    else if (!state.players[target]!.alive) {
+    else if (target !== SKIP_VOTE && !state.players[target]!.alive) {
       delete day.votes[voter];
       refunded = true;
     }
@@ -439,8 +465,8 @@ function startNight(state: GameState, now: Millis, effects: Effect[]): void {
   state.nightStartedAt = now;
   const first = state.nightTurns[0];
   if (!first) return resolveDawn(state, now, effects);
-  narrate(effects, "NIGHT_FALLS");
-  enterTurn(state, first, "ANNOUNCE", now, effects, clipMs(state, "NIGHT_FALLS"));
+  narrate(effects, "NIGHT_START");
+  enterTurn(state, first, "ANNOUNCE", now, effects, clipMs(state, "NIGHT_START"));
 }
 
 function enterTurn(
@@ -453,8 +479,13 @@ function enterTurn(
 ): void {
   const round = state.round;
   if (stage === "ANNOUNCE") {
-    narrate(effects, `TURN_WAKE_${turn}`);
-    setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + leadMs + announceTimeoutMs(state, `TURN_WAKE_${turn}`), minEndsAt: null }, now);
+    // Sarhoş'un uyanış anonsu yok: kısa bir yazı ekranından sonra şarkısı çalar.
+    let wait: Millis = READ_MS;
+    if (turn !== "SARHOS") {
+      narrate(effects, `TURN_WAKE_${turn}`);
+      wait = announceTimeoutMs(state, `TURN_WAKE_${turn}`);
+    }
+    setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + leadMs + wait, minEndsAt: null }, now);
     return;
   }
   if (stage === "CLOSE") {
@@ -631,9 +662,8 @@ function resolveDawn(state: GameState, now: Millis, effects: Effect[]): void {
   state.lastProtected = night.protect;
   state.lastDrunk = night.drunk;
 
-  const endsAt = now + (deaths.length === 0 ? state.config.dawnMessageMs : 3_000);
-  void effects;
-  setPhase(state, { kind: "DAWN", round: state.round, endsAt, doctorSaved, deaths }, now);
+  setPhase(state, { kind: "DAWN", round: state.round, stage: "WAKE", endsAt: now + announceTimeoutMs(state, "NIGHT_END"), doctorSaved, deaths }, now);
+  narrate(effects, "NIGHT_END");
 }
 
 // ── Ölüm zinciri: sahne sahne açıklama ──────────────────────────────────
@@ -650,13 +680,13 @@ type ChainReturn = Extract<Phase, { kind: "DEATH_CHAIN" }>["chain"]["returnTo"];
 export const FRAME_MS: Record<Exclude<RevealFrame["kind"], "REVENGE">, Millis> = {
   VICTIM: 3_000,
   DOTS: 2_000,
-  ROLE: 3_500,
-  LOVER: 3_500,
-  NO_REVENGE: 2_500,
-  ENISTE_TAKES: 2_500,
-  TOOK: 3_500,
-  FAREWELL: 4_000,
-  VAMPIRES_LEFT: 3_500,
+  ROLE: 3_000,
+  LOVER: 3_000,
+  NO_REVENGE: 3_000,
+  ENISTE_TAKES: 3_000,
+  TOOK: 3_000,
+  FAREWELL: 3_000,
+  VAMPIRES_LEFT: 3_000,
 };
 
 function startDeathChain(

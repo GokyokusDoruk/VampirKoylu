@@ -134,7 +134,7 @@ export type PhaseView =
       endsAt: Millis;
       /** LOOK_ROLE'de rol onayı; bakış adımlarında o adımın "Gördüm"ü. */
       acknowledged: boolean;
-      /** VAMPIRES_LOOK / LOVERS_LOOK sırasında yalnızca ilgililere. */
+      /** VAMPIRES_LOOK sırasında yalnızca vampirlere. */
       reveal: PlayerId[] | null;
     }
   | {
@@ -154,7 +154,7 @@ export type PhaseView =
       canFire: boolean;
     }
   | { kind: "HUNTER_AIM"; endsAt: Millis; hunterId: PlayerId; amHunter: boolean }
-  | { kind: "VOTE_REVEAL"; stage: "SUSPENSE" | "RESULT"; endsAt: Millis; result: VoteResult }
+  | { kind: "VOTE_REVEAL"; stage: "CLOSED" | "SUSPENSE" | "RESULT"; endsAt: Millis; result: VoteResult }
   | {
       kind: "NIGHT";
       turn: NightTurnKind;
@@ -175,7 +175,7 @@ export type PhaseView =
         result: { kind: "SEER"; target: PlayerId; result: SeerResult } | { kind: "WATCH"; target: PlayerId; seen: PlayerId | null } | null;
       } | null;
     }
-  | { kind: "DAWN"; endsAt: Millis; doctorSaved: boolean; nobodyDied: boolean }
+  | { kind: "DAWN"; stage: "WAKE" | "RESULT"; endsAt: Millis; doctorSaved: boolean; nobodyDied: boolean }
   | {
       kind: "DEATH_CHAIN";
       endsAt: Millis | null;

@@ -330,3 +330,8 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .role-only-name.vamp { color: var(--blood2); }
 .role-only-desc { font-size: 17px; line-height: 1.5; max-width: 320px; margin: 0 auto; color: var(--text); }
 
+
+/* Kimse ölmesin ve Sevgili partneri */
+.skip-row { border-style: dashed !important; }
+.skip-icon { width: 44px; height: 44px; display: grid; place-items: center; font-size: 22px; flex: none; }
+.partner { display: flex; align-items: center; gap: 10px; justify-content: center; font-size: 15px; }

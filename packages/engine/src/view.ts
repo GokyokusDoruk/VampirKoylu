@@ -49,8 +49,7 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
     case "SETUP": {
       let reveal: PlayerId[] | null = null;
       if (p.step === "VAMPIRES_LOOK" && me.role === "VAMPIR") reveal = knownAllies(state, playerId);
-      if (p.step === "LOVERS_LOOK" && me.loverId) reveal = [me.loverId];
-      const look = p.step === "VAMPIRES_LOOK" || p.step === "LOVERS_LOOK";
+      const look = p.step === "VAMPIRES_LOOK";
       const acknowledged = look ? (state.lookAcks ?? []).includes(playerId) : state.acknowledged.includes(playerId);
       return { kind: "SETUP", step: p.step, endsAt: p.endsAt, acknowledged, reveal };
     }
@@ -77,7 +76,8 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
     case "HUNTER_AIM":
       return { kind: "HUNTER_AIM", endsAt: p.endsAt, hunterId: p.hunterId, amHunter: p.hunterId === playerId };
     case "VOTE_REVEAL": {
-      // Kapalı oylamada sayılar da gizli kalır; yalnızca sonuç görünür.
+      // "Oylama bitti" ekranında sonuç henüz gönderilmez; kapalı oylamada sayılar hiç gönderilmez.
+      if (p.stage === "CLOSED") return { kind: "VOTE_REVEAL", stage: p.stage, endsAt: p.endsAt, result: { kind: "NO_VOTES" } };
       const r = p.result;
       const result = state.config.votingMode === "OPEN" || r.kind === "NO_VOTES" ? r : { ...r, counts: {} };
       return { kind: "VOTE_REVEAL", stage: p.stage, endsAt: p.endsAt, result };
@@ -122,8 +122,16 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
       }
       return { kind: "NIGHT", turn: p.turn, stage: p.stage, endsAt: p.endsAt, myTurn };
     }
-    case "DAWN":
-      return { kind: "DAWN", endsAt: p.endsAt, doctorSaved: p.doctorSaved, nobodyDied: p.deaths.length === 0 && !p.doctorSaved };
+    case "DAWN": {
+      const shown = p.stage === "RESULT";
+      return {
+        kind: "DAWN",
+        stage: p.stage,
+        endsAt: p.endsAt,
+        doctorSaved: shown && p.doctorSaved,
+        nobodyDied: shown && p.deaths.length === 0 && !p.doctorSaved,
+      };
+    }
     case "DEATH_CHAIN": {
       return {
         kind: "DEATH_CHAIN",
@@ -155,13 +163,12 @@ export function musicFor(state: GameState): MusicPlan | null {
   });
   switch (p.kind) {
     case "DAY": {
-      // "GÜNDÜZ BAŞLADI" ile giriş sesi bir kez tekrarlı çalar. Sarhoş varsa ardından onun duyuru şarkısı gelir.
-      const start = state.day?.startedAt ?? state.phaseStartedAt;
+      // Anons sırasında müzik yok; sarhoş duyurusunda onun şarkısı; sayaç açılınca gündüz sesi (1 tekrar).
+      if (p.stage === "INTRO") return null;
       if (p.stage === "DRUNK") return { bed: null, fx: once("DRUNK_DAY", state.phaseStartedAt) };
-      const hadDrunk = Boolean(state.day?.drunk);
       return {
-        bed: p.stage === "OPEN" ? loop("DAY_LOOP", 0.5, state.phaseStartedAt) : null,
-        fx: p.stage === "OPEN" && hadDrunk ? null : once("DAY_INTRO", start, 2),
+        bed: loop("DAY_LOOP", 0.5, state.phaseStartedAt),
+        fx: once("DAY_INTRO", state.day?.openedAt ?? state.phaseStartedAt, 2),
       };
     }
     case "NIGHT": {
@@ -177,6 +184,7 @@ export function musicFor(state: GameState): MusicPlan | null {
     case "VOTE_REVEAL":
       return { bed: null, fx: p.stage === "SUSPENSE" ? once("DOCTOR_THEME", state.phaseStartedAt, 1, 1, c.lynchSuspenseMs) : null };
     case "DAWN": {
+      if (p.stage === "WAKE") return null; // "gece bitti" anonsu
       // Duktur hayat kurtardıysa yüksek sesle alkış; vampirler öldürdüyse "gece ölünce" sesi.
       if (p.doctorSaved) return { bed: null, fx: once("APPLAUSE", state.phaseStartedAt, 2, 1.6) };
       if (p.deaths.length > 0) return { bed: null, fx: once("NIGHT_KILL", state.phaseStartedAt, 2) };

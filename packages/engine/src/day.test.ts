@@ -42,6 +42,9 @@ describe("gündüz oylaması", () => {
     s = vote(s, "d", "v");
     s = vote(s, "k1", "k2");
     s = until(s, (x) => x.phase.kind === "VOTE_REVEAL");
+    expect(s.phase).toMatchObject({ stage: "CLOSED" });
+    expect(viewFor(s, "k1")!.phase).toMatchObject({ result: { kind: "NO_VOTES" } }); // sonuç henüz sızmaz
+    s = until(s, (x) => x.phase.kind === "VOTE_REVEAL" && x.phase.stage !== "CLOSED");
     expect(s.phase).toMatchObject({ stage: "SUSPENSE", result: { kind: "ELIMINATED", target: "v" } });
     expect(musicFor(s)).toMatchObject({ bed: null, fx: { cue: "DOCTOR_THEME", loop: false, maxMs: 8_000 } });
     expect(s.players.v!.alive).toBe(true); // gerilim sürerken henüz ölmedi
@@ -66,7 +69,7 @@ describe("gündüz oylaması", () => {
     let s = until(newGame(ROLES8), dayOpen());
     s = vote(s, "a", "v");
     s = vote(s, "d", "k1");
-    s = until(s, (x) => x.phase.kind === "VOTE_REVEAL");
+    s = until(s, (x) => x.phase.kind === "VOTE_REVEAL" && x.phase.stage !== "CLOSED");
     expect(s.phase).toMatchObject({ stage: "RESULT", result: { kind: "TIE" } });
     s = until(s, (x) => x.phase.kind === "NIGHT");
     expect(Object.values(s.players).every((p) => p.alive)).toBe(true);
@@ -123,7 +126,7 @@ describe("gündüz oylaması", () => {
     closed = vote(closed, "a", "v");
     expect(viewFor(closed, "k1")!.phase).toMatchObject({ votes: null, votedCount: 1 });
     closed = vote(closed, "d", "k1");
-    closed = until(closed, (x) => x.phase.kind === "VOTE_REVEAL");
+    closed = until(closed, (x) => x.phase.kind === "VOTE_REVEAL" && x.phase.stage !== "CLOSED");
     expect(viewFor(closed, "k1")!.phase).toMatchObject({ result: { kind: "TIE", counts: {} } });
   });
 });
@@ -201,5 +204,52 @@ describe("oyu değiştirme", () => {
     s = vote(s, "a", "w");
     expect(viewFor(s, "a")!.phase).toMatchObject({ myVote: "w" });
     expect(() => reduce(s, { type: "DAY_UNVOTE", by: "k1", now: t(s) })).toThrow();
+  });
+});
+
+describe("Kimse ölmesin oyu", () => {
+  const SKIP = "__SKIP__";
+  const reveal = (s: GameState) => until(s, (x) => x.phase.kind === "VOTE_REVEAL" && x.phase.stage !== "CLOSED");
+
+  it("çoğunluk kimse ölmesin derse kimse ölmez ve geceye geçilir", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    s = vote(s, "a", SKIP);
+    s = vote(s, "d", SKIP);
+    s = vote(s, "p", "v");
+    s = reveal(s);
+    expect(s.phase).toMatchObject({ stage: "RESULT", result: { kind: "SKIPPED" } });
+    s = until(s, (x) => x.phase.kind === "NIGHT");
+    expect(Object.values(s.players).every((p) => p.alive)).toBe(true);
+  });
+
+  it("bir oyuncu daha çok oy alırsa o ölür; kimse ölmesin ile eşitlikte kimse ölmez", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    s = vote(s, "a", SKIP);
+    s = vote(s, "d", "v");
+    s = vote(s, "p", "v");
+    expect(reveal(s).phase).toMatchObject({ result: { kind: "ELIMINATED", target: "v" } });
+    let t2 = until(newGame(ROLES8), dayOpen());
+    t2 = vote(t2, "a", SKIP);
+    t2 = vote(t2, "d", "v");
+    expect(reveal(t2).phase).toMatchObject({ result: { kind: "TIE" } });
+  });
+
+  it("diğer oylar gibi geri alınabilir; sarhoş ve ölü kullanamaz", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    s = vote(s, "a", SKIP);
+    expect(viewFor(s, "a")!.phase).toMatchObject({ myVote: SKIP, canVote: false });
+    s = reduce(s, { type: "DAY_UNVOTE", by: "a", now: t(s) }).state;
+    expect(viewFor(s, "a")!.phase).toMatchObject({ myVote: null, canVote: true });
+    s = reduce(s, { type: "REMOVE_PLAYER", playerId: "k3", now: t(s) }).state;
+    expect(() => vote(s, "k3", SKIP)).toThrow("Ölüler");
+  });
+
+  it("Avcı ateş ettiğinde kimse ölmesin oyları korunur", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    s = vote(s, "k1", SKIP);
+    s = reduce(s, { type: "HUNTER_FIRE", by: "a", now: t(s) }).state;
+    s = reduce(s, { type: "HUNTER_TARGET", by: "a", target: "v", now: t(s) }).state;
+    s = until(s, dayOpen());
+    expect(viewFor(s, "k1")!.phase).toMatchObject({ myVote: SKIP });
   });
 });

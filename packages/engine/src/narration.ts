@@ -1,41 +1,21 @@
 import type { NightTurnKind } from "./types.ts";
 
 /**
- * Anlatıcı telefonun çaldığı anonslar. Her kimliğin bir ses dosyası ve süresi
- * (apps/web/public/audio/manifest.json) olur; sunucu aynı süreleri GameConfig.clipDurationsMs ile bilir.
+ * Anlatıcı telefonun sesli okuduğu anonslar. Bunların dışındaki her şey yalnızca ekran yazısıdır.
+ * Sarhoş'un uyanış anonsu yoktur: işareti kendi tur şarkısıdır.
  */
+export type SpokenTurn = Exclude<NightTurnKind, "SARHOS">;
+
 export type ClipId =
-  // Tanışma gecesi
-  | "SETUP_LOOK_ROLE" //        "Herkes rolüne baksın"
-  | "SETUP_EYES_CLOSE" //       "Herkes gözlerini kapatsın"
-  | "VAMPIRES_WAKE" //          "Vampirler gözlerini açsın, telefonlarına baksın"
-  | "VAMPIRES_SLEEP"
-  | "LOVERS_WAKE"
-  | "LOVERS_SLEEP"
-  | "SETUP_WAKE_DISCUSS" //     "Herkes gözlerini açsın, tartışma başlıyor"
-  // Gündüz
-  | "DAY_START"
-  | "DAY_LAST_CALL" //          "Son 10 saniye"
-  | "VOTE_ELIMINATED"
-  | "VOTE_NO_DEATH" //          eşitlik / oy yok
-  | "HUNTER_AIMING"
-  | "HUNTER_SHOT"
-  // Ölüm zinciri
-  | "DEATH_REVEAL"
-  | "LOVER_HEARTBREAK"
-  | "ENISTE_ANGRY"
-  // Gece
-  | "NIGHT_FALLS" //            "Geceye geçiliyor, herkes gözlerini kapatsın"
-  | `TURN_WAKE_${NightTurnKind}`
-  | `TURN_SLEEP_${NightTurnKind}`
-  | "DAWN_WAKE"
-  | "DOCTOR_SAVED"
-  | "NOBODY_DIED"
-  // Son
-  | "WIN_KOYLU"
-  | "WIN_VAMPIR"
-  | "WIN_SEVGILILER"
-  | "WIN_BERABERE";
+  | "DAY_START" //          "Gündüz tartışmalar başladı"
+  | "VOTE_CLOSED" //        "Gündüz oylama bitti"
+  | "NIGHT_START" //        "Gece başlıyor. Gözleri kapatalım."
+  | "VAMPIRES_WAKE" //      tanışma gecesi
+  | "EYES_CLOSE" //         "Herkes gözünü kapatsın" (tanışma gecesi)
+  | "SETUP_WAKE" //         "Herkes gözünü açsın" (tanışma gecesi sonu)
+  | "NIGHT_END" //          "Herkes gözünü açsın. Gece bitti."
+  | `TURN_WAKE_${SpokenTurn}`
+  | `TURN_SLEEP_${NightTurnKind}`;
 
 // ── Müzik (docs/02 §8) ──────────────────────────────────────────────────
 
@@ -94,62 +74,30 @@ export interface MusicState {
   since: number;
 }
 
-// ── Anons metinleri (ses dosyaları gelene kadar anlatıcı telefon bunları Türkçe TTS ile okur) ──
+// ── Anons metinleri (anlatıcı telefon Türkçe TTS ile okur) ──
 
-const TURN_LABEL: Record<NightTurnKind, string> = {
-  VAMPIR: "Vampirler",
-  DUKTUR: "Duktuuuuur!",
-  POLIS: "Polis",
-  SARHOS: "Sarhoş",
-  BEKCI: "Bekçi",
-};
-
-const TURN_ACTION: Record<NightTurnKind, string> = {
-  VAMPIR: "gözlerini açsın ve bu gecenin kurbanını seçsin.",
-  DUKTUR: "gözünü açsın ve bu gece kimi koruyacağını seçsin.",
-  POLIS: "gözlerini açsın ve kimi sorgulayacağını seçsin.",
-  SARHOS: "gözlerini açsın ve kimi sarhoş edeceğini seçsin.",
-  BEKCI: "gözlerini açsın ve kimi izleyeceğini seçsin.",
-};
+const CLOSE_EYES = "Herkes gözünü kapatsın.";
 
 export const NARRATION_TEXT: Record<ClipId, string> = {
-  SETUP_LOOK_ROLE: "Herkes telefonundan rolüne baksın.",
-  SETUP_EYES_CLOSE: "Herkes gözlerini kapatsın.",
-  VAMPIRES_WAKE: "Vampirler gözlerini açsın ve telefonlarına baksın.",
-  VAMPIRES_SLEEP: "Vampirler gözlerini kapatsın.",
-  LOVERS_WAKE: "Sevgililer gözlerini açsın ve telefonlarına baksın.",
-  LOVERS_SLEEP: "Sevgililer gözlerini kapatsın.",
-  SETUP_WAKE_DISCUSS: "Herkes gözlerini açsın.",
-  DAY_START: "Gündüz başladı. Tartışma başlasın.",
-  DAY_LAST_CALL: "Son on saniye.",
-  VOTE_ELIMINATED: "Köy kararını verdi.",
-  VOTE_NO_DEATH: "Bugün kimse ölmedi.",
-  HUNTER_AIMING: "Avcı nişan alıyor!",
-  HUNTER_SHOT: "Avcı ateş etti!",
-  DEATH_REVEAL: "Öldürülen oyuncu.",
-  LOVER_HEARTBREAK: "Sevgilisi bu acıya dayanamadı.",
-  ENISTE_ANGRY: "Küçük Enişte sinirlendi!",
-  NIGHT_FALLS: "Geceye geçiliyor. Herkes gözlerini kapatsın.",
-  TURN_WAKE_VAMPIR: `${TURN_LABEL.VAMPIR} ${TURN_ACTION.VAMPIR}`,
-  TURN_WAKE_DUKTUR: `${TURN_LABEL.DUKTUR} ${TURN_ACTION.DUKTUR}`,
-  TURN_WAKE_POLIS: `${TURN_LABEL.POLIS} ${TURN_ACTION.POLIS}`,
-  TURN_WAKE_SARHOS: `${TURN_LABEL.SARHOS} ${TURN_ACTION.SARHOS}`,
-  TURN_WAKE_BEKCI: `${TURN_LABEL.BEKCI} ${TURN_ACTION.BEKCI}`,
-  TURN_SLEEP_VAMPIR: "Vampirler gözlerini kapatsın.",
-  TURN_SLEEP_DUKTUR: "Duktur gözlerini kapatsın.",
-  TURN_SLEEP_POLIS: "Polis gözlerini kapatsın.",
-  TURN_SLEEP_SARHOS: "Sarhoş gözlerini kapatsın.",
-  TURN_SLEEP_BEKCI: "Bekçi gözlerini kapatsın.",
-  DAWN_WAKE: "Sabah oldu. Herkes gözlerini açsın.",
-  DOCTOR_SAVED: "Duktur bu gece birini kurtardı!",
-  NOBODY_DIED: "Bu gece kimse ölmedi.",
-  WIN_KOYLU: "Oyun bitti. Köylüler kazandı!",
-  WIN_VAMPIR: "Oyun bitti. Vampirler kazandı!",
-  WIN_SEVGILILER: "Oyun bitti. Sevgililer kazandı!",
-  WIN_BERABERE: "Oyun bitti. Kimse hayatta kalmadı.",
+  DAY_START: "Gündüz tartışmalar başladı.",
+  VOTE_CLOSED: "Gündüz oylama bitti.",
+  NIGHT_START: "Gece başlıyor. Gözleri kapatalım.",
+  VAMPIRES_WAKE: "Vampirler gözünü açsın.",
+  EYES_CLOSE: CLOSE_EYES,
+  SETUP_WAKE: "Herkes gözünü açsın.",
+  NIGHT_END: "Herkes gözünü açsın. Gece bitti.",
+  TURN_WAKE_VAMPIR: "Vampirler gözünü açsın.",
+  TURN_WAKE_DUKTUR: "Duktuuuuur gözünü açsın.",
+  TURN_WAKE_POLIS: "Polis gözünü açsın.",
+  TURN_WAKE_BEKCI: "Bekçi gözünü açsın.",
+  TURN_SLEEP_VAMPIR: CLOSE_EYES,
+  TURN_SLEEP_DUKTUR: CLOSE_EYES,
+  TURN_SLEEP_POLIS: CLOSE_EYES,
+  TURN_SLEEP_SARHOS: CLOSE_EYES,
+  TURN_SLEEP_BEKCI: CLOSE_EYES,
 };
 
-/** Ses dosyası yokken TTS süresi tahmini (Türkçe ~13 karakter/sn + nefes payı). */
+/** TTS süresi tahmini (anlatıcıdan "bitti" haberi gelmezse kullanılır). */
 export const DEFAULT_CLIP_MS = Object.fromEntries(
   Object.entries(NARRATION_TEXT).map(([id, text]) => [id, Math.max(2500, Math.round(text.length * 80) + 900)]),
 ) as Record<ClipId, number>;

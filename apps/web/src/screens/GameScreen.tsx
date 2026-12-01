@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
 import { KeepAwake } from "@capacitor-community/keep-awake";
-import { MUSIC_CUES, REVEAL_LABELS, ROLES, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
+import { MUSIC_CUES, REVEAL_LABELS, ROLES, SKIP_VOTE, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
 import { music } from "../music.ts";
 import { isNarrationUnlocked, onNarrationUnlock, ttsSupported, unlockNarration } from "../narrator.ts";
@@ -42,6 +42,8 @@ export function GameScreen({ room, view }: Props) {
       <main className="screen center role-only" {...hold.handlers}>
         <div className={`role-only-name${ROLES[game.me.role].team === "VAMPIR" ? " vamp" : ""}`}>{ROLES[game.me.role].label}</div>
         <p className="role-only-desc">{ROLE_INFO[game.me.role]}</p>
+        {game.me.role === "SEVGILI" &&
+          game.me.knownAllies.map((id) => <PartnerLine key={id} name={byId(id)?.name ?? "?"} avatar={avatarOf(id)} />)}
       </main>
     );
   }
@@ -102,17 +104,19 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
         return (
           <Center>
             <h1 className="title">Rolüne bak</h1>
-            <RoleCard role={game.me.role} />
+            <RoleCard role={game.me.role}>
+              {game.me.role === "SEVGILI" && game.me.knownAllies.map((id) => <PartnerLine key={id} name={name(id)} avatar={avatarOf(id)} />)}
+            </RoleCard>
             <button className="btn primary big" disabled={phase.acknowledged} onClick={() => act({ type: "ACK_ROLE" })}>
               {phase.acknowledged ? "Diğerleri bekleniyor…" : "Gördüm"}
             </button>
           </Center>
         );
       }
-      if ((phase.step === "VAMPIRES_LOOK" || phase.step === "LOVERS_LOOK") && phase.reveal) {
+      if (phase.step === "VAMPIRES_LOOK" && phase.reveal) {
         return (
           <Center>
-            <h1 className="title">{phase.step === "VAMPIRES_LOOK" ? "Diğer vampirlerle tanış" : "Sevgilinle tanış"}</h1>
+            <h1 className="title">Diğer vampirlerle tanış</h1>
             <PeopleRow ids={phase.reveal} name={name} avatarOf={avatarOf} />
             {phase.reveal.length === 0 && <p className="muted">Bu oyunda tek vampir sensin.</p>}
             <button className="btn primary big" disabled={phase.acknowledged} onClick={() => act({ type: "ACK_ROLE" })}>
@@ -223,6 +227,14 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
     }
 
     case "DAWN":
+      if (phase.stage === "WAKE") {
+        return (
+          <Center>
+            <h1 className="title big-title">Herkes gözünü açsın</h1>
+            <p className="lead">Gece bitti.</p>
+          </Center>
+        );
+      }
       return (
         <Center>
           <h1 className="title">Sabah oldu</h1>
@@ -302,6 +314,13 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
 
     case "VOTE_REVEAL": {
       const r = phase.result;
+      if (phase.stage === "CLOSED") {
+        return (
+          <Center>
+            <h1 className="title big-title">OYLAMA BİTTİ</h1>
+          </Center>
+        );
+      }
       if (r.kind === "ELIMINATED" && phase.stage === "SUSPENSE") {
         return (
           <Center>
@@ -314,15 +333,17 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
       }
       return (
         <Center>
-          <h1 className="title">{r.kind === "TIE" ? "Oylar eşit" : r.kind === "NO_VOTES" ? "Kimse oy vermedi" : "Karar verildi"}</h1>
+          <h1 className="title">
+            {r.kind === "TIE" ? "Oylar eşit" : r.kind === "NO_VOTES" ? "Kimse oy vermedi" : r.kind === "SKIPPED" ? "Köy kimse ölmesin dedi" : "Karar verildi"}
+          </h1>
           <p className="lead">Bugün kimse ölmedi.</p>
-          {r.kind === "TIE" && Object.keys(r.counts).length > 0 && (
+          {(r.kind === "TIE" || r.kind === "SKIPPED") && Object.keys(r.counts).length > 0 && (
             <ul className="tally">
               {Object.entries(r.counts)
                 .sort((a, b) => b[1] - a[1])
                 .map(([id, n]) => (
                   <li key={id}>
-                    {name(id)} <b>{n}</b>
+                    {id === SKIP_VOTE ? "Kimse ölmesin" : name(id)} <b>{n}</b>
                   </li>
                 ))}
             </ul>
@@ -362,7 +383,7 @@ function PeopleRow({ ids, name, avatarOf }: { ids: PlayerId[]; name: (id: Player
 }
 
 /** Basılı tutunca rolü gösteren kart (yanındakiler görmesin). */
-export function RoleCard({ role }: { role: RoleId }) {
+export function RoleCard({ role, children }: { role: RoleId; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const meta = ROLES[role];
   return (
@@ -378,6 +399,7 @@ export function RoleCard({ role }: { role: RoleId }) {
         <>
           <span className="role-name">{meta.label}</span>
           <span className="role-desc">{ROLE_INFO[role]}</span>
+          {children}
         </>
       ) : (
         <span className="role-hidden">Görmek için basılı tut</span>
@@ -451,7 +473,7 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
   const [selected, setSelected] = useState<PlayerId | null>(null);
   const [confirmFire, setConfirmFire] = useState(false);
   const me = view.me.id;
-  const name = (id: PlayerId) => view.players.find((p) => p.id === id)?.name ?? "?";
+  const name = (id: PlayerId) => (id === SKIP_VOTE ? "Kimse ölmesin" : (view.players.find((p) => p.id === id)?.name ?? "?"));
   const votes = phase.votes;
   const votersFor = (id: PlayerId) => (votes ? Object.entries(votes).filter(([, t]) => t === id).map(([v]) => name(v)) : []);
 
@@ -510,6 +532,15 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
             </li>
           );
         })}
+        <li className={`skip-row${selected === SKIP_VOTE ? " selected" : ""}${phase.myVote === SKIP_VOTE ? " voted" : ""}`}>
+          <button className="row-btn" disabled={!phase.canVote} onClick={() => setSelected((cur) => (cur === SKIP_VOTE ? null : SKIP_VOTE))}>
+            <span className="skip-icon" aria-hidden="true">🕊️</span>
+            <span className="pname">
+              Gündüz kimse ölmesin
+              {votersFor(SKIP_VOTE).length > 0 && <small className="voters">← {votersFor(SKIP_VOTE).join(", ")}</small>}
+            </span>
+          </button>
+        </li>
       </ul>
 
       {phase.canVote && (
@@ -521,7 +552,7 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
             setSelected(null);
           }}
         >
-          {selected ? `${name(selected)} için oy ver` : "Bir oyuncu seç"}
+          {selected === SKIP_VOTE ? "Kimse ölmesin — onayla" : selected ? `${name(selected)} için oy ver` : "Bir oyuncu seç"}
         </button>
       )}
     </>
@@ -733,5 +764,17 @@ function SelectConfirm({ ids, name, avatarOf, confirmLabel, onConfirm }: { ids: 
         {valid ? `${name(valid)} — ${confirmLabel}` : "Birini seç"}
       </button>
     </>
+  );
+}
+
+/** Sevgilinin partneri (yalnızca kendi ekranında, rol açıkken). */
+function PartnerLine({ name, avatar }: { name: string; avatar: string | null | undefined }) {
+  return (
+    <span className="partner">
+      <Avatar name={name} src={avatar} size={48} />
+      <span>
+        Sevgilin: <b>{name}</b>
+      </span>
+    </span>
   );
 }

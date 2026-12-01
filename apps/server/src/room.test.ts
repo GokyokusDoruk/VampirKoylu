@@ -126,7 +126,8 @@ describe("oyun başlatma", () => {
     if (!res.ok) return;
     expect(res.value.room.status).toBe("IN_GAME");
     expect(Object.keys(res.value.room.game!.players)).toHaveLength(4);
-    expect(res.value.effects).toContainEqual({ type: "NARRATE", clip: "SETUP_LOOK_ROLE" });
+    expect(res.value.room.game!.phase).toMatchObject({ kind: "SETUP", step: "LOOK_ROLE" });
+    expect(res.value.effects).toEqual([]); // rol bakışı yalnızca yazı
   });
 
   it("görünüm oyuncuya yalnızca kendi rolünü verir", () => {
