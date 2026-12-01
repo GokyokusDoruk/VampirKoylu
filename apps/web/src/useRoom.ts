@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClientMessage, PlayerView, ServerMessage } from "@vk/engine";
 import { wsUrl } from "./config.ts";
-import { narrate } from "./narrator.ts";
+import { narrate, onNarrationIdle } from "./narrator.ts";
 import type { Session } from "./storage.ts";
 
 const CLOSE_KICKED = 4000;
@@ -77,6 +77,12 @@ export function useRoom(session: Session, onEnded: (reason: string) => void) {
       };
     };
 
+    // Anlatıcı telefon: anons bitince sunucuya haber ver (sayaç ve şarkı o an başlar).
+    const stopIdle = onNarrationIdle((clip) => {
+      const ws = wsRef.current;
+      if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "NARRATION_DONE", clip } satisfies ClientMessage));
+    });
+
     // Telefon uyanınca / internet gelince beklemeden yeniden bağlan.
     const wake = () => {
       const ws = wsRef.current;
@@ -88,6 +94,7 @@ export function useRoom(session: Session, onEnded: (reason: string) => void) {
 
     return () => {
       stopped = true;
+      stopIdle();
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", wake);
       window.removeEventListener("online", wake);

@@ -26,14 +26,22 @@ import type {
 
 export const GAME_TIMINGS = {
   lastCallMs: 10_000,
-  revengeMs: 10_000,
-  hunterAimMs: 15_000,
-  setupLookMs: 10_000,
+  revengeMs: 30_000,
+  hunterAimMs: 45_000,
+  setupLookMs: 30_000,
   voteRevealMs: 5_000,
   dayIntroMs: 3_000,
+  /** Sahibi ölü rolün turu bu aralıkta rastgele sürer (S12). */
+  deadTurnMinMs: 17_000,
+  deadTurnMaxMs: 45_000,
+  // Ses dosyalarının süreleri: bu sesler bitmeden ilgili adım kapanmaz.
+  dayIntroSongMs: 14_800, //  gündüz girişi (7,4 sn × 2)
+  drunkDayMs: 22_700,
+  drunkTurnMs: 9_400,
+  watchmanMs: 16_000,
   lynchSuspenseMs: 8_000,
   /** "Rolüne bak" adımının üst sınırı (herkes "Gördüm" derse erken biter). */
-  roleLookMaxMs: 30_000,
+  roleLookMaxMs: 90_000,
   /** Sabah "DOKTOR KURTARDI" / "kimse ölmedi" mesajının ekranda kalma süresi. */
   dawnMessageMs: 5_000,
 } as const;
@@ -133,6 +141,9 @@ export function reduce(prev: GameState, event: GameEvent): Transition {
     case "DAY_UNVOTE":
       dayUnvote(state, event.by);
       break;
+    case "NARRATION_DONE":
+      narrationDone(state, event.clip, now);
+      break;
     case "NIGHT_CONFIRM":
       nightConfirm(state, event.by, now);
       break;
@@ -172,14 +183,17 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
     case "SETUP":
       return advanceSetup(state, p.step, now, effects);
     case "DAY":
-      if (p.stage === "INTRO") {
+      if (p.stage === "INTRO" && state.day!.drunk && state.players[state.day!.drunk]?.alive) {
+        // Sarhoş herkese duyurulur; adım şarkı bitince kapanır.
+        setPhase(state, { kind: "DAY", round: p.round, stage: "DRUNK", endsAt: now + state.config.drunkDayMs }, now);
+        return;
+      }
+      if (p.stage !== "OPEN") {
         setPhase(state, { kind: "DAY", round: p.round, stage: "OPEN", endsAt: now + state.config.dayDurationMs }, now);
-        narrate(effects, "DAY_START");
         return;
       }
       if (!state.day!.lastCall) {
         state.day!.lastCall = true;
-        narrate(effects, "DAY_LAST_CALL");
         return;
       }
       return tallyVotes(state, now, effects);
@@ -205,6 +219,23 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
   }
 }
 
+/** Anlatıcı telefondan haber gelmezse (sesi kapalı, bağlantı yok) adım bu süre sonunda ilerler. */
+function announceTimeoutMs(state: GameState, clip: ClipId): Millis {
+  return Math.round(clipMs(state, clip) * 1.5) + 3_000;
+}
+
+/** Anlatıcı telefon anonsu okumayı bitirdi: şarkı ve sayaç şimdi başlar. */
+function narrationDone(state: GameState, clip: ClipId, now: Millis): void {
+  const p = state.phase;
+  if (p.kind === "NIGHT") {
+    const expected = p.stage === "ANNOUNCE" ? `TURN_WAKE_${p.turn}` : p.stage === "CLOSE" ? `TURN_SLEEP_${p.turn}` : null;
+    if (clip === expected) p.endsAt = Math.min(p.endsAt, now);
+    return;
+  }
+  const pure: SetupStep[] = ["EYES_CLOSE", "VAMPIRES_SLEEP", "LOVERS_SLEEP", "WAKE"];
+  if (p.kind === "SETUP" && pure.includes(p.step) && clip === SETUP_CLIP[p.step]) p.endsAt = Math.min(p.endsAt, now);
+}
+
 // ── Tanışma gecesi ──────────────────────────────────────────────────────
 
 const SETUP_CLIP: Record<SetupStep, ClipId> = {
@@ -222,7 +253,8 @@ function enterSetup(state: GameState, step: SetupStep, now: Millis, effects: Eff
   const extra =
     step === "LOOK_ROLE" ? state.config.roleLookMaxMs : step === "VAMPIRES_LOOK" || step === "LOVERS_LOOK" ? state.config.setupLookMs : 0;
   state.lookAcks = [];
-  setPhase(state, { kind: "SETUP", step, endsAt: now + clipMs(state, clip) + extra }, now);
+  const speech = extra === 0 ? announceTimeoutMs(state, clip) : clipMs(state, clip);
+  setPhase(state, { kind: "SETUP", step, endsAt: now + speech + extra }, now);
   narrate(effects, clip);
 }
 
@@ -274,8 +306,10 @@ function startDay(state: GameState, round: number, now: Millis, effects: Effect[
   state.nightStartedAt = null;
   const drunk = round > 1 && state.lastDrunk && state.players[state.lastDrunk]?.alive ? state.lastDrunk : null;
   state.day = { round, votes: {}, drunk, lastCall: false, startedAt: now };
-  setPhase(state, { kind: "DAY", round, stage: "INTRO", endsAt: now + state.config.dayIntroMs }, now);
-  void effects; // DAY_INTRO müziği musicFor ile çalar; "Tartışma başlasın" OPEN'da.
+  // Sarhoş duyurulacaksa giriş şarkısı bitene kadar beklenir ki sesler üst üste binmesin.
+  const introMs = drunk ? state.config.dayIntroSongMs : state.config.dayIntroMs;
+  setPhase(state, { kind: "DAY", round, stage: "INTRO", endsAt: now + introMs }, now);
+  void effects; // gündüz anonsu yok: yalnızca ekran yazısı ve müzik
 }
 
 /** Bugün oy kullanabilecekler: canlı ve sarhoş olmayan. */
@@ -314,10 +348,8 @@ function checkAllVoted(state: GameState, now: Millis, effects: Effect[]): void {
   const voters = eligibleVoters(state);
   if (voters.length === 0 || !voters.every((v) => day.votes[v] !== undefined)) return;
   p.endsAt = Math.min(p.endsAt, now + state.config.lastCallMs);
-  if (!day.lastCall) {
-    day.lastCall = true;
-    narrate(effects, "DAY_LAST_CALL");
-  }
+  day.lastCall = true;
+  void effects;
 }
 
 function tallyVotes(state: GameState, now: Millis, effects: Effect[]): void {
@@ -332,11 +364,9 @@ function tallyVotes(state: GameState, now: Millis, effects: Effect[]): void {
     best === 0 ? { kind: "NO_VOTES" } : top.length === 1 ? { kind: "ELIMINATED", target: top[0]!, counts } : { kind: "TIE", counts };
 
   if (result.kind === "ELIMINATED") {
-    narrate(effects, "VOTE_ELIMINATED");
     setPhase(state, { kind: "VOTE_REVEAL", round: state.round, stage: "SUSPENSE", endsAt: now + state.config.lynchSuspenseMs, result }, now);
     return;
   }
-  narrate(effects, "VOTE_NO_DEATH");
   setPhase(state, { kind: "VOTE_REVEAL", round: state.round, stage: "RESULT", endsAt: now + state.config.voteRevealMs, result }, now);
 }
 
@@ -348,7 +378,6 @@ function hunterFire(state: GameState, by: PlayerId, now: Millis, effects: Effect
   const me = requirePlayer(state, by);
   if (!me.alive || me.role !== "AVCI") throw new GameError("Silahın yok");
   if (state.hunterBulletUsed) throw new GameError("Mermin kalmadı");
-  narrate(effects, "HUNTER_AIMING");
   setPhase(
     state,
     { kind: "HUNTER_AIM", round: state.round, hunterId: by, endsAt: now + state.config.hunterAimMs, resumeRemainingMs: Math.max(0, p.endsAt - now) },
@@ -361,7 +390,6 @@ function hunterTarget(state: GameState, by: PlayerId, target: PlayerId, now: Mil
   if (p.kind !== "HUNTER_AIM" || p.hunterId !== by) throw new GameError("Şu an nişan almıyorsun");
   if (target === by || !state.players[target]?.alive) throw new GameError("Bu oyuncu vurulamaz");
   state.hunterBulletUsed = true;
-  narrate(effects, "HUNTER_SHOT");
   const deaths: PendingDeath[] = [{ playerId: target, cause: "AVCI_ATISI" }];
   if (ROLES[state.players[target]!.role].team !== "VAMPIR") deaths.push({ playerId: by, cause: "AVCI_BEDELI" });
   startDeathChain(state, deaths, { kind: "DAY_RESUME", remainingMs: p.resumeRemainingMs, lastCall: state.day?.lastCall ?? false }, now, effects);
@@ -426,24 +454,28 @@ function enterTurn(
   const round = state.round;
   if (stage === "ANNOUNCE") {
     narrate(effects, `TURN_WAKE_${turn}`);
-    setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + leadMs + clipMs(state, `TURN_WAKE_${turn}`), minEndsAt: null }, now);
+    setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + leadMs + announceTimeoutMs(state, `TURN_WAKE_${turn}`), minEndsAt: null }, now);
     return;
   }
   if (stage === "CLOSE") {
     narrate(effects, `TURN_SLEEP_${turn}`);
-    setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + clipMs(state, `TURN_SLEEP_${turn}`), minEndsAt: null }, now);
+    setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + announceTimeoutMs(state, `TURN_SLEEP_${turn}`), minEndsAt: null }, now);
     return;
   }
-  const { nightTurnMinMs: min, nightTurnMaxMs: max } = state.config;
+  const max = state.config.nightTurnMaxMs;
   if (turnActors(state, turn).length === 0) {
-    // Sahibi ölü: süre 20–30 sn arasında rastgele (S12), yoksa sessizlik ölümü ele verir.
+    // Sahibi ölü: süre rastgele (S12), yoksa sessizlik ölümü ele verir.
+    const min = Math.min(state.config.deadTurnMinMs, max);
+    const deadMax = Math.max(min, Math.min(state.config.deadTurnMaxMs, max));
     const rng = createRng(state.rng);
-    const duration = min + rng.int(max - min + 1);
+    const duration = min + rng.int(deadMax - min + 1);
     state.rng = rng.state;
     setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + duration, minEndsAt: null }, now);
     return;
   }
-  setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + max, minEndsAt: now + min }, now);
+  // minEndsAt: turun şarkısı (Sarhoş, Bekçi) yarıda kesilmesin.
+  const song = turn === "SARHOS" ? state.config.drunkTurnMs : turn === "BEKCI" ? state.config.watchmanMs : 0;
+  setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + max, minEndsAt: song ? now + song : null }, now);
 }
 
 function advanceNight(state: GameState, now: Millis, effects: Effect[]): void {
@@ -501,40 +533,25 @@ function nightPick(state: GameState, by: PlayerId, target: PlayerId, now: Millis
   night.pending ??= {};
   if (night.confirmed.includes(by)) throw new GameError("Seçimini onayladın, artık değiştiremezsin");
 
+  // Seçili kişiye bir daha dokunmak seçimi kaldırır; onaylanana kadar değiştirilebilir.
   if (p.turn === "VAMPIR") {
-    night.vampireVotes[by] = target; // onaylayana kadar değiştirilebilir (S3)
+    if (night.vampireVotes[by] === target) delete night.vampireVotes[by];
+    else night.vampireVotes[by] = target;
     return;
   }
-  if (p.turn === "DUKTUR" || p.turn === "POLIS") {
-    night.pending[by] = target; // onaylanmazsa geçersiz
-    return;
-  }
-
-  // Sarhoş ve Bekçi: tek dokunuş kesin seçimdir.
-  const already = (p.turn === "SARHOS" && night.drunk) || (p.turn === "BEKCI" && night.watch);
-  if (already) throw new GameError("Seçimini zaten yaptın");
-
-  switch (p.turn) {
-    case "SARHOS":
-      night.drunk = target;
-      break;
-    case "BEKCI":
-      night.watch = { target, seen: pickVisitor(state, night, target, by) };
-      break;
-  }
-  // Erken seçim: tur en az nightTurnMinMs sürer (S11).
-  p.endsAt = Math.max(now, p.minEndsAt ?? now);
+  if (night.pending[by] === target) delete night.pending[by];
+  else night.pending[by] = target; // onaylanmazsa geçersiz
 }
 
-/** Seçim gerektiren turlarda (Vampir, Duktur, Polis) seçimi kesinleştirir. */
-export const CONFIRM_TURNS: readonly NightTurnKind[] = ["VAMPIR", "DUKTUR", "POLIS"];
+/** Her gece turunda seçim onayla kesinleşir. */
+export const CONFIRM_TURNS: readonly NightTurnKind[] = ["VAMPIR", "DUKTUR", "POLIS", "SARHOS", "BEKCI"];
 
 function nightConfirm(state: GameState, by: PlayerId, now: Millis): void {
   const p = state.phase;
   const night = state.night;
   if (p.kind !== "NIGHT" || p.stage !== "ACT" || !night) throw new GameError("Şu an onaylanacak seçim yok");
   const me = requirePlayer(state, by);
-  if (!me.alive || ROLES[me.role].nightTurn !== p.turn || !CONFIRM_TURNS.includes(p.turn)) throw new GameError("Şu an senin sıran değil");
+  if (!me.alive || ROLES[me.role].nightTurn !== p.turn) throw new GameError("Şu an senin sıran değil");
   night.confirmed ??= [];
   night.pending ??= {};
   if (night.confirmed.includes(by)) return;
@@ -543,14 +560,20 @@ function nightConfirm(state: GameState, by: PlayerId, now: Millis): void {
   night.confirmed.push(by);
 
   if (p.turn === "VAMPIR") {
-    // Tüm canlı vampirler onaylayınca tur erken biter (yine de en az nightTurnMinMs).
-    const all = turnActors(state, "VAMPIR").every((v) => night.confirmed!.includes(v));
-    if (all) p.endsAt = Math.max(now, p.minEndsAt ?? now);
+    // Son 10 saniye ancak tüm canlı vampirler onaylayınca başlar.
+    if (turnActors(state, "VAMPIR").every((v) => night.confirmed!.includes(v))) startLastCall(state, p, now);
     return;
   }
   if (p.turn === "DUKTUR") night.protect = target;
   if (p.turn === "POLIS") night.seer = { target, result: ROLES[state.players[target]!.role].seer };
-  p.endsAt = Math.max(now, p.minEndsAt ?? now);
+  if (p.turn === "SARHOS") night.drunk = target;
+  if (p.turn === "BEKCI") night.watch = { target, seen: pickVisitor(state, night, target, by) };
+  startLastCall(state, p, now);
+}
+
+/** Hamle tamamlandı: sayaç son 10 saniyeye iner (turun şarkısı yarıda kalmayacak şekilde). */
+function startLastCall(state: GameState, p: Extract<Phase, { kind: "NIGHT" }>, now: Millis): void {
+  p.endsAt = Math.min(p.endsAt, Math.max(now + state.config.lastCallMs, p.minEndsAt ?? 0));
 }
 
 function finalizeVampires(state: GameState): void {
@@ -608,13 +631,8 @@ function resolveDawn(state: GameState, now: Millis, effects: Effect[]): void {
   state.lastProtected = night.protect;
   state.lastDrunk = night.drunk;
 
-  narrate(effects, "DAWN_WAKE");
-  let endsAt = now + clipMs(state, "DAWN_WAKE");
-  if (deaths.length === 0) {
-    const clip: ClipId = doctorSaved ? "DOCTOR_SAVED" : "NOBODY_DIED";
-    narrate(effects, clip);
-    endsAt += clipMs(state, clip) + state.config.dawnMessageMs;
-  }
+  const endsAt = now + (deaths.length === 0 ? state.config.dawnMessageMs : 3_000);
+  void effects;
   setPhase(state, { kind: "DAWN", round: state.round, endsAt, doctorSaved, deaths }, now);
 }
 
@@ -702,11 +720,11 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       } else {
         p.endsAt = now + (FRAME_MS[frame.kind] ?? 3_000);
       }
+      if (frame.kind === "ENISTE_TAKES") chain.sound = { cue: "ENISTE_DEATH", since: now, plays: 2, maxMs: null };
       // Rol açıklanınca ses efekti (anlatıcı telefonda; zincir boyunca sürer, sonraki rol sesi onu değiştirir).
       if (frame.kind === "ROLE") {
         const fromDawn = chain.returnTo.kind === "AFTER_DAWN";
         if (frame.category === "VAMPIR") chain.sound = { cue: "VAMPIRE_DEATH", since: now, plays: 1, maxMs: 15_000 };
-        else if (frame.category === "KUCUK_ENISTE") chain.sound = { cue: "ENISTE_DEATH", since: now, plays: 2, maxMs: null };
         // Gece öldürülen köylü için sabahki "gece ölünce" sesi zaten çalıyor.
         else if (frame.category === "KOYLU" && !fromDawn) chain.sound = { cue: "VILLAGER_DEATH", since: now, plays: 2, maxMs: null };
       }
@@ -828,7 +846,6 @@ export function checkWin(state: GameState, now: Millis): GameResult | null {
 
 function endGame(state: GameState, result: GameResult, now: Millis, effects: Effect[]): void {
   setPhase(state, { kind: "GAME_OVER", result }, now);
-  narrate(effects, `WIN_${result.winner}`);
   effects.push({ type: "GAME_ENDED", result });
 }
 

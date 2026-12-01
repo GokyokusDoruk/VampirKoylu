@@ -51,7 +51,13 @@ export interface GameConfig extends Omit<RoomSettings, "customRoles"> {
   lastCallMs: Millis; //             10 000 — "SON 10 SANİYE"
   revengeMs: Millis; //              10 000 — Küçük Enişte seçimi (herkeste geri sayım)
   hunterAimMs: Millis; //            15 000
-  setupLookMs: Millis; //            10 000 — tanışma gecesi bakış adımları
+  setupLookMs: Millis; //            30 000 — tanışma gecesi bakış adımları
+  deadTurnMinMs: Millis;
+  deadTurnMaxMs: Millis;
+  dayIntroSongMs: Millis;
+  drunkDayMs: Millis;
+  drunkTurnMs: Millis;
+  watchmanMs: Millis;
   voteRevealMs: Millis;
   dayIntroMs: Millis; //             3 000 — DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"
   lynchSuspenseMs: Millis; //       8 000 — ölmeden önce gerilim şarkısı
@@ -119,7 +125,7 @@ export interface NightRecord {
   seer: { target: PlayerId; result: SeerResult } | null;
   drunk: PlayerId | null;
   watch: { target: PlayerId; seen: PlayerId | null } | null;
-  /** Duktur / Polis'in onaylanmamış seçimi. */
+  /** Vampir dışındaki rollerin onaylanmamış seçimi. */
   pending?: Record<PlayerId, PlayerId>;
   /** Seçimini onaylayanlar (Vampir, Duktur, Polis). */
   confirmed?: PlayerId[];
@@ -186,7 +192,7 @@ export interface DeathChainState {
 export type Phase =
   | { kind: "SETUP"; step: SetupStep; endsAt: Millis }
   /** INTRO: DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"; OPEN: sayaç ve oylama. */
-  | { kind: "DAY"; round: number; stage: "INTRO" | "OPEN"; endsAt: Millis }
+  | { kind: "DAY"; round: number; stage: "INTRO" | "DRUNK" | "OPEN"; endsAt: Millis }
   /** Avcı nişan alırken gündüz sayacı durur; kalan süre saklanır. */
   | { kind: "HUNTER_AIM"; round: number; hunterId: PlayerId; endsAt: Millis; resumeRemainingMs: Millis }
   /** SUSPENSE: ölecek kişi görünür, gerilim şarkısı çalar; RESULT: sonuç ekranı. */

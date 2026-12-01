@@ -239,7 +239,7 @@ describe("ölüm açıklaması sahne sırası (masadaki akış)", () => {
     ]);
   });
 
-  it("Küçük Enişte: … → ENİŞTEYDİ → 10 sn geri sayım → yanında … Z götürdü → VEDA ETTİLER → sayı", () => {
+  it("Küçük Enişte: … → ENİŞTEYDİ → 30 sn geri sayım → yanında … Z götürdü → VEDA ETTİLER → sayı", () => {
     let s = nightKill(newGame(CAST), "e");
     const { frames } = playChain(s, { by: "e", target: "k2" });
     expect(frames).toEqual([
@@ -253,9 +253,9 @@ describe("ölüm açıklaması sahne sırası (masadaki akış)", () => {
       { kind: "FAREWELL", playerIds: ["e", "k2"] },
       { kind: "VAMPIRES_LEFT", count: 1 },
     ]);
-    // geri sayım 10 saniye
+    // geri sayım 30 saniye
     s = until(s, revengeOf("e"));
-    expect(nextDeadline(s)! - t(s)).toBe(10_000);
+    expect(nextDeadline(s)! - t(s)).toBe(30_000);
   });
 
   it("Enişte vampiri götürürse sayı düşer; seçmezse 'götürmedi' sahnesi gelir", () => {

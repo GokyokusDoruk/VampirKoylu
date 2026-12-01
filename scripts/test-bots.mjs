@@ -1,4 +1,4 @@
-// Yerel deneme: node scripts/test-bots.mjs <oda kodu> [bot sayısı 1-5] [--enisteyi-as]
+// Yerel deneme: node scripts/test-bots.mjs <oda kodu> [bot sayısı 1-6] [--enisteyi-as]
 // Botlar rol onayı, gece seçimi, gündüz oyu ve Enişte intikamını kendileri yapar.
 const code = process.argv[2]; const B = "http://localhost:8787";
 const voted = {};
@@ -6,7 +6,7 @@ const roles = {}; // botlar aynı süreçte: test için birbirinin rolünü bili
 // --enisteyi-as: botlar varsa Küçük Enişte botuna oy verir (intikam ekranını denemek için).
 const lynchEniste = process.argv.includes("--enisteyi-as");
 const count = Number(process.argv.find((a) => /^\d$/.test(a)) ?? 3);
-for (const name of ["Ece", "Can", "İpek", "Mert", "Selin"].slice(0, count)) {
+for (const name of ["Ece", "Can", "İpek", "Mert", "Selin", "Deniz"].slice(0, count)) {
   const r = await fetch(`${B}/api/rooms/${code}/join`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) }).then((r) => r.json());
   const w = new WebSocket(`ws://localhost:8787/ws/${code}`);
   w.onopen = () => w.send(JSON.stringify({ t: "RESUME", token: r.token }));

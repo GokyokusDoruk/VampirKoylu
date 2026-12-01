@@ -12,6 +12,17 @@ const BUNDLED: Partial<Record<MusicCue, string>> = {
   VAMPIRE_DEATH: "vampire_death.mp3",
   ENISTE_DEATH: "eniste_death.mp3",
   APPLAUSE: "applause.mp3",
+  DRUNK_TURN: "drunk_turn.mp3",
+  WATCHMAN_THEME: "watchman.mp3",
+  DRUNK_DAY: "drunk_day.mp3",
+  // Yalnızca yerel APK'de bulunur (private-audio); sitede dosya olmadığı için gece fonu sürer.
+  DOCTOR_THEME: "doctor.mp3",
+};
+
+/** Hazır seslerden yalnızca bir bölümü çalınacak olanlar (saniye). */
+const BUNDLED_RANGE: Partial<Record<MusicCue, { start: number; end: number }>> = {
+  WATCHMAN_THEME: { start: 12, end: 28 },
+  DOCTOR_THEME: { start: 56, end: 72 },
 };
 
 export const bundledUrl = (cue: MusicCue): string | null => (BUNDLED[cue] ? `/audio/${BUNDLED[cue]}` : null);
@@ -29,7 +40,10 @@ const defaultEndSec = (cue: MusicCue): number | null => DEFAULT_RANGE[cue]?.end 
  * Seçilen dosya aralıktan kısaysa (ör. yalnızca döngü bölümü kesilmiş) dosyanın tamamı kullanılır.
  */
 export function trackSettings(cue: MusicCue, track: StoredTrack | undefined, duration: number): { startSec: number; endSec: number } {
-  if (!track) return { startSec: 0, endSec: duration };
+  if (!track) {
+    const r = BUNDLED_RANGE[cue];
+    return r && duration > r.start + 0.5 ? { startSec: r.start, endSec: Math.min(r.end, duration) } : { startSec: 0, endSec: duration };
+  }
   let start = track.startSec ?? defaultStartSec(cue);
   let end = track.endSec ?? defaultEndSec(cue) ?? duration;
   if (start >= duration - 0.5) start = 0;

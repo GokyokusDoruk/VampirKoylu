@@ -5,3 +5,5 @@ dist/
 dist-app/
 # Ses dosyaları: telif sahiplerine ait olabilir; repoya girmez, yayın yerelden yapılır
 apps/web/public/audio/
+# Yalnızca yerel APK derlemesine giren sesler: siteye ve repoya girmez
+apps/web/private-audio/

@@ -179,9 +179,8 @@ function RolePreview({ count }: { count: number }) {
   );
 }
 
-const DAY_OPTIONS = [60_000, 90_000, 120_000, 180_000, 300_000];
-const TURN_OPTIONS = [20_000, 30_000, 45_000, 60_000];
-const MIN_TURN_OPTIONS = [10_000, 15_000, 20_000, 30_000];
+const DAY_OPTIONS = [120_000, 180_000, 240_000, 360_000, 480_000, 600_000];
+const TURN_OPTIONS = [30_000, 45_000, 60_000, 90_000, 120_000, 180_000];
 const fmt = (ms: number) => (ms >= 60_000 ? `${ms / 60_000} dk` : `${ms / 1000} sn`);
 
 function Settings({ view, editable, onChange }: { view: PlayerView; editable: boolean; onChange: (s: Partial<RoomSettings>) => void }) {
@@ -192,13 +191,6 @@ function Settings({ view, editable, onChange }: { view: PlayerView; editable: bo
       <div className="settings">
         <Select label="Gündüz süresi" value={s.dayDurationMs} options={DAY_OPTIONS} disabled={!editable} onChange={(v) => onChange({ dayDurationMs: v })} />
         <Select label="Gece hamle süresi" value={s.nightTurnMaxMs} options={TURN_OPTIONS} disabled={!editable} onChange={(v) => onChange({ nightTurnMaxMs: v })} />
-        <Select
-          label="Erken seçimde bekleme"
-          value={s.nightTurnMinMs}
-          options={MIN_TURN_OPTIONS.filter((o) => o <= s.nightTurnMaxMs)}
-          disabled={!editable}
-          onChange={(v) => onChange({ nightTurnMinMs: v })}
-        />
         <div className="setting">
           <span>Oylama</span>
           <div className="segmented" role="radiogroup" aria-label="Oylama">

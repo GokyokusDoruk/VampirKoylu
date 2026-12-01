@@ -63,6 +63,7 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
         stage: p.stage,
         endsAt: p.endsAt,
         lastCall: day?.lastCall ?? false,
+        drunkId: p.stage === "DRUNK" ? (day?.drunk ?? null) : null,
         canVote: open && eligible.includes(playerId) && day?.votes[playerId] === undefined,
         myVote: day?.votes[playerId] ?? null,
         drunk: day?.drunk === playerId,
@@ -106,12 +107,12 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
             : p.turn === "BEKCI" && night.watch
               ? { kind: "WATCH" as const, target: night.watch.target, seen: night.watch.seen }
               : null;
-        const needsConfirm = p.turn === "VAMPIR" || p.turn === "DUKTUR" || p.turn === "POLIS";
+        const needsConfirm = true;
         const confirmedList = night.confirmed ?? [];
         const pendingPick = night.pending?.[playerId] ?? null;
         myTurn = {
           options: nightOptions(state, playerId),
-          myPick: (p.turn === "DUKTUR" || p.turn === "POLIS") && !confirmedList.includes(playerId) ? pendingPick : myPick,
+          myPick: p.turn !== "VAMPIR" && !confirmedList.includes(playerId) ? pendingPick : myPick,
           needsConfirm,
           confirmed: confirmedList.includes(playerId),
           alliesConfirmed: p.turn === "VAMPIR" ? confirmedList.filter((v) => v !== playerId) : [],
@@ -154,17 +155,23 @@ export function musicFor(state: GameState): MusicPlan | null {
   });
   switch (p.kind) {
     case "DAY": {
-      // "GÜNDÜZ BAŞLADI" ile giriş sesi bir kez tekrarlı çalar; sayaç başlayınca gündüz müziği altta girer.
+      // "GÜNDÜZ BAŞLADI" ile giriş sesi bir kez tekrarlı çalar. Sarhoş varsa ardından onun duyuru şarkısı gelir.
       const start = state.day?.startedAt ?? state.phaseStartedAt;
+      if (p.stage === "DRUNK") return { bed: null, fx: once("DRUNK_DAY", state.phaseStartedAt) };
+      const hadDrunk = Boolean(state.day?.drunk);
       return {
         bed: p.stage === "OPEN" ? loop("DAY_LOOP", 0.5, state.phaseStartedAt) : null,
-        fx: once("DAY_INTRO", start, 2),
+        fx: p.stage === "OPEN" && hadDrunk ? null : once("DAY_INTRO", start, 2),
       };
     }
     case "NIGHT": {
-      const nightBed = loop("NIGHT_AMBIENCE", 0.5, state.nightStartedAt ?? state.phaseStartedAt);
-      if (p.stage === "ACT" && p.turn === "DUKTUR") return { bed: loop("DOCTOR_THEME", 1, state.phaseStartedAt), fx: null };
-      if (p.stage === "ACT" && p.turn === "POLIS") return { bed: nightBed, fx: loop("POLICE_THEME", 1, state.phaseStartedAt) };
+      // Gece arka fonu %75 kısık.
+      const nightBed = loop("NIGHT_AMBIENCE", 0.25, state.nightStartedAt ?? state.phaseStartedAt);
+      if (p.stage !== "ACT") return { bed: nightBed, fx: null };
+      if (p.turn === "DUKTUR") return { bed: loop("DOCTOR_THEME", 1, state.phaseStartedAt), fx: null };
+      if (p.turn === "POLIS") return { bed: nightBed, fx: loop("POLICE_THEME", 1, state.phaseStartedAt) };
+      if (p.turn === "SARHOS") return { bed: nightBed, fx: once("DRUNK_TURN", state.phaseStartedAt) };
+      if (p.turn === "BEKCI") return { bed: nightBed, fx: once("WATCHMAN_THEME", state.phaseStartedAt) };
       return { bed: nightBed, fx: null };
     }
     case "VOTE_REVEAL":

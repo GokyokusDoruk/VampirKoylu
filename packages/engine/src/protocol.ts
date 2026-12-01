@@ -13,6 +13,8 @@ export type GameEvent =
   | { type: "DAY_VOTE"; by: PlayerId; target: PlayerId; now: Millis }
   | { type: "DAY_UNVOTE"; by: PlayerId; now: Millis }
   | { type: "NIGHT_CONFIRM"; by: PlayerId; now: Millis }
+  /** Anlatıcı telefon anonsu okumayı bitirdi. */
+  | { type: "NARRATION_DONE"; clip: ClipId; now: Millis }
   | { type: "HUNTER_FIRE"; by: PlayerId; now: Millis }
   | { type: "HUNTER_TARGET"; by: PlayerId; target: PlayerId; now: Millis }
   | { type: "NIGHT_PICK"; by: PlayerId; target: PlayerId; now: Millis }
@@ -53,6 +55,7 @@ export type ClientMessage =
   | { t: "PLAY_AGAIN" }
   | { t: "KICK"; playerId: PlayerId }
   | { t: "LEAVE" }
+  | { t: "NARRATION_DONE"; clip: ClipId }
   | { t: "GAME"; action: GameAction };
 
 /** Oyuncunun oyun içi niyeti; sunucu `by` ve `now` ekleyip GameEvent'e çevirir. */
@@ -136,8 +139,10 @@ export type PhaseView =
     }
   | {
       kind: "DAY";
-      stage: "INTRO" | "OPEN";
+      stage: "INTRO" | "DRUNK" | "OPEN";
       endsAt: Millis;
+      /** DRUNK adımında herkese duyurulan sarhoş oyuncu. */
+      drunkId: PlayerId | null;
       lastCall: boolean;
       canVote: boolean;
       myVote: PlayerId | null;

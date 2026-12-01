@@ -21,7 +21,7 @@ describe("oda kurma ve katılma", () => {
     const r = lobby();
     expect(r.hostId).toBe("host");
     expect(r.narratorId).toBe("host");
-    expect(r.settings.dayDurationMs).toBe(120_000);
+    expect(r.settings.dayDurationMs).toBe(360_000);
   });
 
   it("adı temizler ve sınırları uygular", () => {
@@ -74,7 +74,7 @@ describe("ayarlar, çıkarma, ayrılma", () => {
     const r = add(lobby(), "p1", "Ece");
     expect(updateSettings(r, "p1", { votingMode: "OPEN" }).ok).toBe(false);
     expect(updateSettings(r, "host", { dayDurationMs: 5_000 }).ok).toBe(false);
-    expect(updateSettings(r, "host", { nightTurnMinMs: 40_000 }).ok).toBe(false);
+    expect(updateSettings(r, "host", { nightTurnMinMs: 100_000 }).ok).toBe(false);
     const ok = updateSettings(r, "host", { votingMode: "OPEN", dayDurationMs: 90_000 });
     expect(ok.ok && ok.value.settings.votingMode).toBe("OPEN");
   });

@@ -129,6 +129,10 @@ export class RoomDO extends DurableObject<Env> {
         await this.save(res.value);
         return this.broadcastViews();
       }
+      case "NARRATION_DONE":
+        // Yalnızca anlatıcı telefonun haberi geçerli; oyun yoksa sessizce yok say.
+        if (playerId !== room.narratorId || room.status !== "IN_GAME") return;
+        return this.applyStep(ws, applyGameEvent(room, { type: "NARRATION_DONE", clip: msg.clip, now: Date.now() }));
       case "START_GAME":
         return this.applyStep(ws, startGame(room, playerId, Date.now(), randomSeed(), crypto.randomUUID()));
       case "PLAY_AGAIN":

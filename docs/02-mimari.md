@@ -141,3 +141,13 @@ iOS Safari'de `<audio>.volume` salt okunurdur. Bu yüzden tüm sesler Web Audio 
 | *(yok)* | DAY_LOOP | Gündüz sayacı boyunca; dosya yokken sessiz |
 
 **Güncelleme:** Lobideki Sesler ekranı kaldırıldı; artık yeni dosya seçilemez. Bir telefonda daha önce seçilmiş dosya varsa o telefonda çalmaya devam eder.
+
+## 10. Son ses ve süre düzeni
+
+- Gece arka fonu %25 seviyede. Gündüz sesli anons yok; yalnızca ekran yazısı ve müzik.
+- Anlatıcı telefon anons bitince `NARRATION_DONE` gönderir; sayaç ve tur şarkısı o an başlar (haber gelmezse süre sonunda ilerler).
+- Yeni sesler: `drunk_turn.mp3` (Sarhoş turu, 1 kez), `watchman.mp3` (Bekçi turu, 12–28 sn, 1 kez), `drunk_day.mp3` (gündüz sarhoş duyurusu; bitince tartışma başlar). `day_intro.mp3` son 5 sn'si kesilmiş hâli (7,4 sn × 2). Enişte şarkısı "KÜÇÜK ENİŞTE YANINDA" ile başlar.
+- `apps/web/private-audio/doctor.mp3` (0:56–1:12 döngü) **yalnızca yerel APK'ye** girer; sitede ve repoda yoktur. Bu APK paylaşılmamalı ve mağazaya yüklenmemelidir.
+- Süreler: gündüz 6 dk, gece turu 90 sn, Enişte 30 sn, Avcı 45 sn, tanışma bakışı 30 sn. Hamle onaylanınca / herkes oy verince son 10 sn (Sarhoş ve Bekçi turu şarkı bitmeden kapanmaz). Sahibi ölü rolün turu 17–45 sn rastgele.
+- Tüm seçimlerde seçili kişiye tekrar dokunmak seçimi kaldırır; Sarhoş, Bekçi, Küçük Enişte ve Avcı da onayla kesinleşir.
+

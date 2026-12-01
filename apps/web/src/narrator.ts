@@ -37,26 +37,50 @@ export function onNarrationUnlock(fn: (on: boolean) => void): () => void {
   return () => listeners.delete(fn);
 }
 
-function begin(): () => void {
+/** Kuyruktaki anons sayısı ve en son kuyruğa giren anonsun kimliği. */
+let lastClip: ClipId | null = null;
+let idleListener: ((clip: ClipId) => void) | null = null;
+
+/** Tüm anonslar bitince son anonsun kimliğiyle çağrılır (sunucu sayacı ve şarkıyı o an başlatır). */
+export function onNarrationIdle(fn: (clip: ClipId) => void): () => void {
+  idleListener = fn;
+  return () => {
+    if (idleListener === fn) idleListener = null;
+  };
+}
+
+/** Kuyruğa bir anons girdi; dönen fonksiyon bitince bir kez çağrılır. */
+function begin(text: string): () => void {
   speaking++;
   music.setDucked(true);
-  return () => {
+  let finished = false;
+  const done = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(watchdog);
     speaking = Math.max(0, speaking - 1);
-    if (speaking === 0) music.setDucked(false);
+    if (speaking > 0) return;
+    music.setDucked(false);
+    const clip = lastClip;
+    lastClip = null;
+    if (clip) idleListener?.(clip);
   };
+  // Bazı tarayıcılar "bitti" olayını hiç göndermez; ses kısık kalmasın.
+  const watchdog = setTimeout(done, (speaking * 4_000 + text.length * 150) + 6_000);
+  return done;
 }
 
 /** Anonsu kuyruğa ekler (sırayla okunur). */
 export function narrate(clip: ClipId): void {
+  if (!ttsSupported() || !unlocked) return;
+  lastClip = clip;
   say(NARRATION_TEXT[clip]);
 }
 
-/** Serbest metni (ör. isimli ölüm açıklaması) kuyruğa ekler. */
-export function say(text: string): void {
-  if (!ttsSupported() || !unlocked) return;
+function say(text: string): void {
+  const done = begin(text);
 
   if (native) {
-    const done = begin();
     TextToSpeech.speak({ text, lang: "tr-TR", rate: 1, queueStrategy: QueueStrategy.Add }).then(done, done);
     return;
   }
@@ -66,15 +90,7 @@ export function say(text: string): void {
   const voice = turkishVoice();
   if (voice) u.voice = voice;
   u.rate = 1;
-  let done: (() => void) | null = null;
-  u.onstart = () => {
-    done ??= begin();
-  };
-  const finish = () => {
-    done?.();
-    done = null;
-  };
-  u.onend = finish;
-  u.onerror = finish;
+  u.onend = done;
+  u.onerror = done;
   speechSynthesis.speak(u);
 }

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json",
-    "build:app": "vite build --mode app --outDir dist-app",
+    "build:app": "vite build --mode app --outDir dist-app && node scripts/add-private-audio.cjs",
     "cap:sync": "pnpm build:app && cap sync",
     "android": "pnpm cap:sync && cap open android",
     "ios": "pnpm cap:sync && cap open ios",

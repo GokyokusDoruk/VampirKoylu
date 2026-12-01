@@ -28,8 +28,8 @@ export const MAX_NAME_LENGTH = 16;
 export const MAX_AVATAR_CHARS = 60_000;
 
 export const DEFAULT_SETTINGS: RoomSettings = {
-  dayDurationMs: 120_000,
-  nightTurnMaxMs: 30_000,
+  dayDurationMs: 360_000,
+  nightTurnMaxMs: 90_000,
   nightTurnMinMs: 20_000,
   votingMode: "CLOSED",
   customRoles: null,
@@ -163,7 +163,7 @@ export function updateSettings(room: RoomRecord, by: PlayerId, patch: Partial<Ro
   const s = { ...room.settings, ...patch };
   const inRange = (v: number, min: number, max: number) => Number.isInteger(v) && v >= min && v <= max;
   if (!inRange(s.dayDurationMs, 30_000, 600_000)) return fail("GECERSIZ_HAMLE", "Gündüz süresi 30 sn – 10 dk olmalı");
-  if (!inRange(s.nightTurnMaxMs, 10_000, 120_000)) return fail("GECERSIZ_HAMLE", "Gece tur süresi 10 sn – 2 dk olmalı");
+  if (!inRange(s.nightTurnMaxMs, 20_000, 300_000)) return fail("GECERSIZ_HAMLE", "Gece tur süresi 20 sn – 5 dk olmalı");
   if (!inRange(s.nightTurnMinMs, 5_000, s.nightTurnMaxMs)) return fail("GECERSIZ_HAMLE", "En kısa tur süresi en uzun süreyi aşamaz");
   if (s.votingMode !== "OPEN" && s.votingMode !== "CLOSED") return fail("GECERSIZ_HAMLE", "Oylama tipi geçersiz");
   return ok({ ...room, settings: s });

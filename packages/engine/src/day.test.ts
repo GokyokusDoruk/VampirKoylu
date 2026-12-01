@@ -109,6 +109,7 @@ describe("gündüz oylaması", () => {
     s = reduce(s, { type: "NIGHT_PICK", by: "v", target: "k2", now: t(s) }).state; // rastgele kurban sarhoşu öldürmesin
     s = until(s, (x) => x.phase.kind === "NIGHT" && x.phase.turn === "SARHOS" && x.phase.stage === "ACT");
     s = reduce(s, { type: "NIGHT_PICK", by: "k3", target: "k1", now: t(s) }).state;
+    s = reduce(s, { type: "NIGHT_CONFIRM", by: "k3", now: t(s) }).state;
     s = until(s, dayOpen(2));
     expect(viewFor(s, "k1")!.phase).toMatchObject({ drunk: true, canVote: false, eligibleCount: 6 }); // 8 kişi − ölen k2 − sarhoş k1
     expect(() => vote(s, "k1", "v")).toThrow("Sarhoş");
