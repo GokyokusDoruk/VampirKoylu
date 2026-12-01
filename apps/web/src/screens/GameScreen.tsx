@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { REVEAL_LABELS, ROLES, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
+import { music } from "../music.ts";
 import { isNarrationUnlocked, onNarrationUnlock, ttsSupported, unlockNarration } from "../narrator.ts";
 import { ROLE_INFO, TURN_PROMPT } from "../roleInfo.ts";
 import type { RoomState } from "../useRoom.ts";
@@ -20,6 +21,7 @@ export function GameScreen({ room, view }: Props) {
   const byId = (id: PlayerId) => players.find((p) => p.id === id);
   const avatarOf = (id: PlayerId) => room.avatars[id];
   useWakeLock();
+  useNarratorMusic(view, room.clockOffset);
 
   useEffect(() => {
     if (!room.error) return;
@@ -38,6 +40,7 @@ export function GameScreen({ room, view }: Props) {
         <div className="banner dead">Öldün. Artık oy veremezsin; talimatlara uyman gerekmiyor, sessizce izle.</div>
       )}
 
+      <div className="phase-fade" key={phaseKey(phase)}>
       <PhaseBody
         phase={phase}
         view={view}
@@ -48,6 +51,7 @@ export function GameScreen({ room, view }: Props) {
         onPlayAgain={() => room.send({ t: "PLAY_AGAIN" })}
         onKick={(id) => room.send({ t: "KICK", playerId: id })}
       />
+      </div>
 
       {room.error && (
         <p className="toast" role="alert">
@@ -519,4 +523,33 @@ function HunterAim({ phase, view, left, act, name, avatarOf }: { phase: Extract<
       </ul>
     </>
   );
+}
+
+/** Anlatıcı telefonda, sunucunun istediği müziği çalar (yeniden bağlanınca aynı parçaya döner). */
+function useNarratorMusic(view: PlayerView, clockOffset: number) {
+  const m = view.me.isNarrator ? view.music : null;
+  const key = m ? `${m.cue}|${m.since}` : "";
+  useEffect(() => {
+    void music.apply(m, Date.now() + clockOffset);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca parça değişince
+  }, [key]);
+  useEffect(() => () => music.stop(), []);
+}
+
+/** Faz değişince içerik yumuşakça belirsin (aynı faz içindeki güncellemelerde değil). */
+function phaseKey(p: PhaseView): string {
+  switch (p.kind) {
+    case "SETUP":
+      return `S:${p.step}`;
+    case "DAY":
+      return `D:${p.stage}`;
+    case "NIGHT":
+      return `N:${p.turn}:${p.myTurn ? "me" : "x"}`;
+    case "VOTE_REVEAL":
+      return `V:${p.stage}`;
+    case "DEATH_CHAIN":
+      return `C:${p.revealing?.playerId ?? ""}:${p.revenge?.enisteId ?? ""}`;
+    default:
+      return p.kind;
+  }
 }

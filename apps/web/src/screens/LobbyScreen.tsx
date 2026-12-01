@@ -11,6 +11,7 @@ import {
 } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
 import { unlockNarration } from "../narrator.ts";
+import { SoundsScreen } from "./SoundsScreen.tsx";
 import type { RoomState } from "../useRoom.ts";
 
 /** Kopan oyuncu bu süreden sonra host'a "geç kaldı" olarak gösterilir (docs/01 §8, S9). */
@@ -37,6 +38,7 @@ const mmss = (ms: number) => {
 
 export function LobbyScreen({ room, onLeave }: Props) {
   const { view, avatars, conn, error, send, clearError, reclaim } = room;
+  const [showSounds, setShowSounds] = useState(false);
   const now = useNow(room.clockOffset);
 
   useEffect(() => {
@@ -66,6 +68,7 @@ export function LobbyScreen({ room, onLeave }: Props) {
   }
 
   const isHost = view.me.isHost;
+  if (showSounds) return <SoundsScreen onClose={() => setShowSounds(false)} />;
   const count = view.players.length;
   const share = async () => {
     const url = `${location.origin}/?kod=${view.code}`;
@@ -121,6 +124,11 @@ export function LobbyScreen({ room, onLeave }: Props) {
       </section>
 
       <RolePreview count={count} />
+      {view.me.isNarrator && (
+        <button className="btn sounds-btn" onClick={() => setShowSounds(true)}>
+          🎵 Sesler <span className="muted">— müzik dosyalarını seç (anlatıcı telefon)</span>
+        </button>
+      )}
       <Settings view={view} editable={isHost} onChange={(s) => send({ t: "UPDATE_SETTINGS", settings: s })} />
 
       {error && (

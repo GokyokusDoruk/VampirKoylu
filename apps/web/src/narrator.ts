@@ -1,7 +1,9 @@
-// Anlatıcı telefon: anonsları sırayla Türkçe TTS ile okur (ses dosyaları gelene kadar).
+// Anlatıcı telefon: anonsları sırayla Türkçe TTS ile okur; okurken müziği kısar.
 import { NARRATION_TEXT, type ClipId } from "@vk/engine";
+import { music } from "./music.ts";
 
 let unlocked = false;
+let speaking = 0;
 const listeners = new Set<(on: boolean) => void>();
 
 function turkishVoice(): SpeechSynthesisVoice | null {
@@ -13,10 +15,12 @@ export const ttsSupported = () => typeof window !== "undefined" && "speechSynthe
 
 /** Tarayıcılar sesi ancak bir dokunuştan sonra açar: "Oyunu Başlat" ya da "Sesi aç" bunu çağırır. */
 export function unlockNarration(): void {
-  if (!ttsSupported()) return;
-  const u = new SpeechSynthesisUtterance(" ");
-  u.volume = 0;
-  speechSynthesis.speak(u);
+  music.unlock();
+  if (ttsSupported()) {
+    const u = new SpeechSynthesisUtterance(" ");
+    u.volume = 0;
+    speechSynthesis.speak(u);
+  }
   unlocked = true;
   listeners.forEach((l) => l(true));
 }
@@ -36,5 +40,13 @@ export function narrate(clip: ClipId): void {
   const voice = turkishVoice();
   if (voice) u.voice = voice;
   u.rate = 1;
+  const done = () => {
+    speaking = Math.max(0, speaking - 1);
+    if (speaking === 0) music.setDucked(false);
+  };
+  u.onstart = () => music.setDucked(true);
+  u.onend = done;
+  u.onerror = done;
+  speaking++;
   speechSynthesis.speak(u);
 }

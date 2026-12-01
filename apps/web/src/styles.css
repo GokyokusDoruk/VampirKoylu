@@ -299,3 +299,24 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .btn.fire.armed { background: #8a1c1c; border-color: #ff5a5a; color: #fff; animation: pulse .8s ease-in-out infinite; }
 .tally { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .tally li { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }
+
+/* Sesler */
+.sounds-btn { text-align: left; }
+.slots { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.slots .card { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.slot-head { display: flex; flex-direction: column; gap: 2px; }
+.slot-file { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.setting input[type="range"] { flex: 1; max-width: 55%; accent-color: var(--blood2); }
+
+/* Gece / gündüz geçişleri */
+.game { background: var(--bg); transition: background-color 1.2s ease; }
+.game.night { background-color: #050307; }
+.game.day { background: radial-gradient(130% 70% at 50% -15%, #3b2617 0%, rgba(13, 9, 16, 0) 65%), var(--bg); }
+.phase-fade { display: flex; flex-direction: column; gap: 18px; flex: 1; animation: phaseIn .55s ease both; }
+@keyframes phaseIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.eyes-closed .moon { animation: breathe 5s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .45; transform: scale(.96); } }
+@media (prefers-reduced-motion: reduce) {
+  .phase-fade, .eyes-closed .moon, .banner.last-call, .btn.fire.armed, .pulse { animation: none; }
+}
