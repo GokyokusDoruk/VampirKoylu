@@ -1,10 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
 import { KeepAwake } from "@capacitor-community/keep-awake";
-import { REVEAL_LABELS, ROLES, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
+import { REVEAL_LABELS, ROLES, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
 import { music } from "../music.ts";
-import { isNarrationUnlocked, onNarrationUnlock, ttsSupported, unlockNarration } from "../narrator.ts";
+import { say, isNarrationUnlocked, onNarrationUnlock, ttsSupported, unlockNarration } from "../narrator.ts";
 import { ROLE_INFO, TURN_PROMPT } from "../roleInfo.ts";
 import type { RoomState } from "../useRoom.ts";
 
@@ -22,8 +22,10 @@ export function GameScreen({ room, view }: Props) {
   const players = view.players;
   const byId = (id: PlayerId) => players.find((p) => p.id === id);
   const avatarOf = (id: PlayerId) => room.avatars[id];
-  useWakeLock();
+  // Ölüler telefonlarını kapatabilir; anlatıcı telefon ise her zaman açık kalmalı.
+  useWakeLock(game.me.alive || view.me.isNarrator);
   useNarratorMusic(view, room.clockOffset);
+  useNarratorFrames(view);
 
   useEffect(() => {
     if (!room.error) return;
@@ -34,12 +36,27 @@ export function GameScreen({ room, view }: Props) {
   const phase = game.phase;
   const dark = phase.kind === "NIGHT" || (phase.kind === "SETUP" && phase.step !== "LOOK_ROLE" && phase.step !== "WAKE");
 
+  const hold = useHoldToReveal();
+
+  if (hold.open) {
+    return (
+      <main className="screen center role-only" {...hold.handlers}>
+        <div className={`role-only-name${ROLES[game.me.role].team === "VAMPIR" ? " vamp" : ""}`}>{ROLES[game.me.role].label}</div>
+        <p className="role-only-desc">{ROLE_INFO[game.me.role]}</p>
+      </main>
+    );
+  }
+
   return (
-    <main className={`screen game ${dark ? "night" : "day"}`}>
+    <main className={`screen game ${dark ? "night" : "day"}`} {...hold.handlers}>
       {room.conn !== "open" && <div className="banner warn">Bağlantı koptu, yeniden bağlanılıyor…</div>}
       {view.me.isNarrator && <NarratorBar />}
       {!game.me.alive && phase.kind !== "GAME_OVER" && (
-        <div className="banner dead">Öldün. Artık oy veremezsin; talimatlara uyman gerekmiyor, sessizce izle.</div>
+        <div className="banner dead">
+          {view.me.isNarrator
+            ? "Öldün. Anlatıcı sensin: anonslar ve müzik bu telefondan çaldığı için telefonunu açık tut."
+            : "Öldün. Artık oy veremezsin; istersen telefonunu kapatabilirsin."}
+        </div>
       )}
 
       <div className="phase-fade" key={phaseKey(phase)}>
@@ -96,9 +113,12 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
       if ((phase.step === "VAMPIRES_LOOK" || phase.step === "LOVERS_LOOK") && phase.reveal) {
         return (
           <Center>
-            <h1 className="title">{phase.step === "VAMPIRES_LOOK" ? "Diğer vampirler" : "Sevgilin"}</h1>
+            <h1 className="title">{phase.step === "VAMPIRES_LOOK" ? "Diğer vampirlerle tanış" : "Sevgilinle tanış"}</h1>
             <PeopleRow ids={phase.reveal} name={name} avatarOf={avatarOf} />
             {phase.reveal.length === 0 && <p className="muted">Bu oyunda tek vampir sensin.</p>}
+            <button className="btn primary big" disabled={phase.acknowledged} onClick={() => act({ type: "ACK_ROLE" })}>
+              {phase.acknowledged ? "Diğerleri bekleniyor…" : "Gördüm"}
+            </button>
             <Countdown ms={left} />
           </Center>
         );
@@ -139,7 +159,9 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
           <ul className="pick-grid">
             {mt.options.map((id) => {
               const allies = mt.allyPicks ? Object.entries(mt.allyPicks).filter(([, t]) => t === id).map(([v]) => name(v)) : [];
-              const locked = phase.turn !== "VAMPIR" && mt.myPick !== null;
+              // Onaylı turlarda onaya kadar değiştirilebilir; Sarhoş / Bekçi'de ilk dokunuş kesindir.
+              const locked = mt.needsConfirm ? mt.confirmed : mt.myPick !== null;
+              const alliesDone = allies.filter((n) => mt.alliesConfirmed.some((v) => name(v) === n));
               return (
                 <li key={id}>
                   <button
@@ -149,7 +171,11 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
                   >
                     <Avatar name={name(id)} src={avatarOf(id)} size={60} />
                     <span>{name(id)}</span>
-                    {allies.length > 0 && <small className="ally">{allies.join(", ")}</small>}
+                    {allies.length > 0 && (
+                      <small className="ally">
+                        {allies.map((n) => (alliesDone.includes(n) ? `${n} ✓` : n)).join(", ")}
+                      </small>
+                    )}
                   </button>
                 </li>
               );
@@ -171,8 +197,22 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
               )}
             </div>
           )}
-          {mt.myPick && phase.turn !== "VAMPIR" && !mt.result && <p className="muted center-text">Seçimin alındı. Gözlerini kapatmaya hazırlan.</p>}
-          {phase.turn === "VAMPIR" && <p className="muted center-text">Süre bitene kadar seçimini değiştirebilirsin.</p>}
+          {mt.needsConfirm && !mt.confirmed && (
+            <button className="btn primary big sticky-bottom" disabled={!mt.myPick} onClick={() => act({ type: "NIGHT_CONFIRM" })}>
+              {mt.myPick ? `${name(mt.myPick)} — Onayla` : "Birini seç, sonra onayla"}
+            </button>
+          )}
+          {mt.needsConfirm && !mt.confirmed && (
+            <p className="muted center-text">
+              {phase.turn === "VAMPIR"
+                ? "Onaylayana kadar değiştirebilirsin. Tüm vampirler onaylayınca tur erken biter."
+                : phase.turn === "DUKTUR"
+                  ? "Onaylamazsan bu gece kimseyi korumamış olursun."
+                  : "Onaylamazsan sorgu yapılmamış sayılır."}
+            </p>
+          )}
+          {mt.confirmed && !mt.result && <p className="muted center-text">Onaylandı. Gözlerini kapatmaya hazırlan.</p>}
+          {!mt.needsConfirm && mt.myPick && !mt.result && <p className="muted center-text">Seçimin alındı. Gözlerini kapatmaya hazırlan.</p>}
         </>
       );
     }
@@ -222,16 +262,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
           </Center>
         );
       }
-      const r = phase.revealing;
-      if (!r) return <Center><p className="muted pulse">…</p></Center>;
-      return (
-        <Center>
-          <Avatar name={name(r.playerId)} src={avatarOf(r.playerId)} size={140} />
-          <h1 className="title">{name(r.playerId)}</h1>
-          <p className="lead">{r.heartbreak ? "üzüntüden öldü" : "öldü"}</p>
-          <div className={`big-banner ${r.category === "VAMPIR" ? "bad" : ""}`}>{REVEAL_LABELS[r.category]}</div>
-        </Center>
-      );
+      return <RevealFrameView frame={phase.frame} name={name} avatarOf={avatarOf} />;
     }
 
     case "GAME_OVER": {
@@ -392,8 +423,9 @@ function useNow(offset: number) {
 }
 
 /** Oyun boyunca ekranı açık tut (docs/01 §8): kilitlenen telefon bağlantıyı koparır. */
-function useWakeLock() {
+function useWakeLock(enabled: boolean) {
   useEffect(() => {
+    if (!enabled) return;
     // Mobil uygulamada yerel eklenti; tarayıcıda Screen Wake Lock API.
     if (Capacitor.isNativePlatform()) {
       void KeepAwake.keepAwake().catch(() => undefined);
@@ -414,7 +446,7 @@ function useWakeLock() {
       document.removeEventListener("visibilitychange", onVis);
       void lock?.release();
     };
-  }, []);
+  }, [enabled]);
 }
 
 type DayPhase = Extract<PhaseView, { kind: "DAY" }>;
@@ -447,16 +479,18 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
       )}
 
       <p className="muted center-text">
-        {phase.myVote
-          ? `Oyun: ${name(phase.myVote)} · geri alınamaz`
-          : phase.canVote
-            ? "Oyunu ver. Verdiğin oy geri alınamaz."
-            : "Tartışın."}{" "}
+        {phase.myVote ? `Oyun: ${name(phase.myVote)}` : phase.canVote ? "Tartışma başlasın! Oyunu ver." : "Tartışma başlasın!"}{" "}
         <b>({phase.votedCount}/{phase.eligibleCount} oy)</b>
       </p>
 
+      {phase.myVote && (
+        <button className="btn" onClick={() => act({ type: "DAY_UNVOTE" })}>
+          Oyumu değiştir
+        </button>
+      )}
+
       <ul className="players vote-list">
-        {view.players.map((p) => {
+        {view.players.filter((p) => p.id !== me).map((p) => {
           const dead = p.alive === false;
           const off = p.disconnectedSince ? now - p.disconnectedSince : 0;
           const canPick = phase.canVote && !dead && p.id !== me;
@@ -555,8 +589,166 @@ function phaseKey(p: PhaseView): string {
     case "VOTE_REVEAL":
       return `V:${p.stage}`;
     case "DEATH_CHAIN":
-      return `C:${p.revealing?.playerId ?? ""}:${p.revenge?.enisteId ?? ""}`;
+      return `C:${JSON.stringify(p.frame)}`;
     default:
       return p.kind;
   }
+}
+
+/** "X KÖYLÜYDÜ" gibi ekleri doğru yazılmış rol cümlesi. */
+export const ROLE_WAS: Record<RevealCategory, string> = {
+  VAMPIR: "VAMPİRDİ",
+  KOYLU: "KÖYLÜYDÜ",
+  SEVGILI: "SEVGİLİYDİ",
+  KUCUK_ENISTE: "KÜÇÜK ENİŞTEYDİ",
+};
+
+const joinNames = (names: string[]) => (names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} ve ${names.at(-1)}`);
+
+/** Ölüm açıklamasının bir sahnesi (herkesin ekranında aynı). */
+function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null; name: (id: PlayerId) => string; avatarOf: (id: PlayerId) => string | null | undefined }) {
+  if (!frame) return <Center><p className="muted pulse">…</p></Center>;
+  switch (frame.kind) {
+    case "VICTIM":
+      return (
+        <Center>
+          <p className="label-lg">ÖLDÜRÜLEN OYUNCU</p>
+          <Avatar name={name(frame.playerId)} src={avatarOf(frame.playerId)} size={150} />
+          <h1 className="title big-title">{name(frame.playerId)}</h1>
+        </Center>
+      );
+    case "DOTS":
+      return (
+        <Center>
+          <p className="dots" aria-label="bekleniyor">
+            <span>.</span><span>.</span><span>.</span>
+          </p>
+        </Center>
+      );
+    case "ROLE":
+      return (
+        <Center>
+          <Avatar name={name(frame.playerId)} src={avatarOf(frame.playerId)} size={110} />
+          <h1 className="title">{name(frame.playerId)}</h1>
+          <div className={`big-banner ${frame.category === "VAMPIR" ? "bad" : ""}`}>{ROLE_WAS[frame.category]}</div>
+        </Center>
+      );
+    case "LOVER":
+      return (
+        <Center>
+          <p className="label-lg">SEVGİLİSİ DE</p>
+          <Avatar name={name(frame.playerId)} src={avatarOf(frame.playerId)} size={130} />
+          <h1 className="title big-title">{name(frame.playerId)}</h1>
+        </Center>
+      );
+    case "REVENGE":
+      return null; // REVENGE ayrı çizilir (geri sayım + seçim)
+    case "NO_REVENGE":
+      return (
+        <Center>
+          <h1 className="title">Küçük Enişte</h1>
+          <p className="lead">kimseyi yanında götürmedi.</p>
+        </Center>
+      );
+    case "ENISTE_TAKES":
+      return (
+        <Center>
+          <div className="big-banner bad">KÜÇÜK ENİŞTE YANINDA</div>
+        </Center>
+      );
+    case "TOOK":
+      return (
+        <Center>
+          <Avatar name={name(frame.playerId)} src={avatarOf(frame.playerId)} size={130} />
+          <h1 className="title big-title">{name(frame.playerId)}</h1>
+          <p className="label-lg">GÖTÜRDÜ</p>
+        </Center>
+      );
+    case "FAREWELL":
+      return (
+        <Center>
+          <p className="label-lg">{frame.playerIds.length > 1 ? "OYUNA VEDA ETTİLER" : "OYUNA VEDA ETTİ"}</p>
+          <ul className="people-row">
+            {frame.playerIds.map((id) => (
+              <li key={id}>
+                <Avatar name={name(id)} src={avatarOf(id)} size={80} dim />
+                <span>{name(id)}</span>
+              </li>
+            ))}
+          </ul>
+        </Center>
+      );
+    case "VAMPIRES_LEFT":
+      return (
+        <Center>
+          <p className="label-lg">YAŞAYAN VAMPİR SAYISI</p>
+          <div className="vampire-count">{frame.count}</div>
+        </Center>
+      );
+  }
+}
+
+/** Anlatıcı telefonun bu sahnede okuyacağı cümle. */
+export function frameSpeech(frame: RevealFrame, name: (id: PlayerId) => string): string | null {
+  switch (frame.kind) {
+    case "VICTIM":
+      return `Öldürülen oyuncu: ${name(frame.playerId)}.`;
+    case "DOTS":
+      return null;
+    case "ROLE":
+      return `${name(frame.playerId)}, ${ROLE_WAS[frame.category].toLocaleLowerCase("tr")}.`;
+    case "LOVER":
+      return `Sevgilisi de, ${name(frame.playerId)}.`;
+    case "REVENGE":
+      return `Küçük Enişte sinirlendi! On saniyesi var.`;
+    case "NO_REVENGE":
+      return "Küçük Enişte kimseyi yanında götürmedi.";
+    case "ENISTE_TAKES":
+      return "Küçük Enişte yanında…";
+    case "TOOK":
+      return `${name(frame.playerId)} götürdü.`;
+    case "FAREWELL":
+      return `Oyuna veda ${frame.playerIds.length > 1 ? "ettiler" : "etti"}: ${joinNames(frame.playerIds.map(name))}.`;
+    case "VAMPIRES_LEFT":
+      return `Yaşayan vampir sayısı: ${frame.count}.`;
+  }
+}
+
+/** Anlatıcı telefon, ölüm açıklamasının her sahnesini sesli okur (isimlerle). */
+function useNarratorFrames(view: PlayerView) {
+  const phase = view.game?.phase;
+  const frame = view.me.isNarrator && phase?.kind === "DEATH_CHAIN" ? phase.frame : null;
+  const key = frame && phase && "endsAt" in phase ? `${JSON.stringify(frame)}|${phase.endsAt}` : "";
+  useEffect(() => {
+    if (!frame) return;
+    const text = frameSpeech(frame, (id) => view.players.find((p) => p.id === id)?.name ?? "");
+    if (text) say(text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca sahne değişince
+  }, [key]);
+}
+
+/**
+ * Ekranda boş bir yere basılı tutunca (düğme, seçim kartı vb. dışında) yalnızca oyuncunun rolü görünür;
+ * parmak kalkınca ekran geri gelir.
+ */
+function useHoldToReveal() {
+  const [open, setOpen] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancel = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    setOpen(false);
+  };
+  const handlers = {
+    onPointerDown: (e: React.PointerEvent) => {
+      if ((e.target as HTMLElement).closest("button, a, input, select, textarea, label")) return;
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setOpen(true), 450);
+    },
+    onPointerUp: cancel,
+    onPointerCancel: cancel,
+    onPointerLeave: cancel,
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  };
+  return { open, handlers };
 }

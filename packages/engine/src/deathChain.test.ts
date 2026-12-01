@@ -72,7 +72,7 @@ describe("ölüm zinciri senaryoları", () => {
     expect(viewFor(s, "k1")!.phase).toMatchObject({ revenge: { enisteId: "e", amEniste: false } });
     expect(() => ev(s, { type: "REVENGE_PICK", by: "k1", target: "v", now: t(s) })).toThrow();
     s = ev(s, { type: "REVENGE_PICK", by: "e", target: "k1", now: t(s) + 3_000 });
-    expect(viewFor(s, "k2")!.phase).toMatchObject({ revealing: { playerId: "k1" } });
+    expect(viewFor(s, "k2")!.phase).toMatchObject({ frame: { kind: "ENISTE_TAKES" } });
     s = until(s, (x) => x.phase.kind === "NIGHT");
     expect(s.players.k1!.death?.cause).toBe("INTIKAM");
   });
@@ -196,5 +196,98 @@ describe("kazanma önceliği (docs/01 §7)", () => {
   it("vampirler sayıca eşitlenince kazanır; Polis öldüyse seerDied", () => {
     const s = game({ v: "VAMPIR", k: "KOYLU" }, { p: "POLIS", d: "DUKTUR" });
     expect(checkWin(s, 0)).toMatchObject({ winner: "VAMPIR", seerDied: true });
+  });
+});
+
+/** Zincir bitene kadar oynayan sahneleri toplar (REVENGE'te isteğe bağlı seçim yapar). */
+function playChain(s: GameState, revenge?: { by: string; target: string }): { frames: unknown[]; s: GameState } {
+  const frames: unknown[] = [];
+  while (s.phase.kind !== "DEATH_CHAIN") s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state;
+  while (s.phase.kind === "DEATH_CHAIN") {
+    const f = s.phase.chain.frame!;
+    frames.push(f);
+    if (f.kind === "REVENGE" && revenge) {
+      s = reduce(s, { type: "REVENGE_PICK", by: revenge.by, target: revenge.target, now: t(s) + 4_000 }).state;
+      continue;
+    }
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state;
+  }
+  return { frames, s };
+}
+
+describe("ölüm açıklaması sahne sırası (masadaki akış)", () => {
+  it("Köylü: Öldürülen oyuncu → … → KÖYLÜYDÜ → OYUNA VEDA ETTİ → yaşayan vampir sayısı", () => {
+    const { frames } = playChain(nightKill(newGame(CAST), "k1"));
+    expect(frames).toEqual([
+      { kind: "VICTIM", playerId: "k1" },
+      { kind: "DOTS" },
+      { kind: "ROLE", playerId: "k1", category: "KOYLU" },
+      { kind: "FAREWELL", playerIds: ["k1"] },
+      { kind: "VAMPIRES_LEFT", count: 1 },
+    ]);
+  });
+
+  it("Sevgili: … → SEVGİLİYDİ → SEVGİLİSİ DE Y → OYUNA VEDA ETTİLER X ve Y → sayı", () => {
+    const { frames } = playChain(nightKill(newGame(CAST), "l1"));
+    expect(frames).toEqual([
+      { kind: "VICTIM", playerId: "l1" },
+      { kind: "DOTS" },
+      { kind: "ROLE", playerId: "l1", category: "SEVGILI" },
+      { kind: "LOVER", playerId: "l2" },
+      { kind: "FAREWELL", playerIds: ["l1", "l2"] },
+      { kind: "VAMPIRES_LEFT", count: 1 },
+    ]);
+  });
+
+  it("Küçük Enişte: … → ENİŞTEYDİ → 10 sn geri sayım → yanında … Z götürdü → VEDA ETTİLER → sayı", () => {
+    let s = nightKill(newGame(CAST), "e");
+    const { frames } = playChain(s, { by: "e", target: "k2" });
+    expect(frames).toEqual([
+      { kind: "VICTIM", playerId: "e" },
+      { kind: "DOTS" },
+      { kind: "ROLE", playerId: "e", category: "KUCUK_ENISTE" },
+      { kind: "REVENGE", enisteId: "e" },
+      { kind: "ENISTE_TAKES" },
+      { kind: "DOTS" },
+      { kind: "TOOK", playerId: "k2" },
+      { kind: "FAREWELL", playerIds: ["e", "k2"] },
+      { kind: "VAMPIRES_LEFT", count: 1 },
+    ]);
+    // geri sayım 10 saniye
+    s = until(s, revengeOf("e"));
+    expect(nextDeadline(s)! - t(s)).toBe(10_000);
+  });
+
+  it("Enişte vampiri götürürse sayı düşer; seçmezse 'götürmedi' sahnesi gelir", () => {
+    const took = playChain(nightKill(newGame(CAST), "e"), { by: "e", target: "v" });
+    expect(took.frames.at(-1)).toEqual({ kind: "VAMPIRES_LEFT", count: 0 });
+    const none = playChain(nightKill(newGame(CAST), "e"));
+    expect(none.frames).toContainEqual({ kind: "NO_REVENGE", enisteId: "e" });
+    expect(none.frames).toContainEqual({ kind: "FAREWELL", playerIds: ["e"] });
+  });
+
+  it("Enişte Sevgili'yi götürürse götürülenin Sevgili olduğu ve partneri de gösterilir", () => {
+    const { frames } = playChain(nightKill(newGame(CAST), "e"), { by: "e", target: "l1" });
+    expect(frames.slice(6)).toEqual([
+      { kind: "TOOK", playerId: "l1" },
+      { kind: "ROLE", playerId: "l1", category: "SEVGILI" },
+      { kind: "LOVER", playerId: "l2" },
+      { kind: "FAREWELL", playerIds: ["e", "l1", "l2"] },
+      { kind: "VAMPIRES_LEFT", count: 1 },
+    ]);
+  });
+});
+
+describe("tanışma gecesi bakış adımı", () => {
+  it("tüm vampirler 'Gördüm' deyince adım beklemeden biter", () => {
+    let s = newGame({ v: "VAMPIR", w: "VAMPIR", a: "KOYLU", b: "KOYLU", c: "DUKTUR", d: "POLIS", e: "KOYLU" });
+    s = until(s, (x) => x.phase.kind === "SETUP" && x.phase.step === "VAMPIRES_LOOK");
+    const fullEnd = nextDeadline(s)!;
+    const late = t(s) + 6_000;
+    s = ev(s, { type: "ACK_ROLE", by: "v", now: late });
+    expect(nextDeadline(s)).toBe(fullEnd);
+    expect(() => ev(s, { type: "ACK_ROLE", by: "a", now: late })).toThrow();
+    s = ev(s, { type: "ACK_ROLE", by: "w", now: late });
+    expect(s.phase).toMatchObject({ kind: "SETUP", step: "VAMPIRES_SLEEP" });
   });
 });

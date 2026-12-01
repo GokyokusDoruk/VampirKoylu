@@ -2,7 +2,7 @@
 // iOS Safari'de <audio>.volume salt okunur olduğu için her şey Web Audio GainNode ile çalar:
 //   kaynak → parça kazancı (%50 / %100) → ducking (anons sırasında kısma) → kullanıcı seviyesi → hoparlör
 import type { MusicCue, MusicState } from "@vk/engine";
-import { getTrack, loadMusicVolume } from "./audioStore.ts";
+import { getTrack, loadMusicVolume, startSecOf } from "./audioStore.ts";
 
 const FADE_S = 0.6;
 const DUCK_LEVEL = 0.3;
@@ -17,7 +17,7 @@ class MusicPlayer {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private duck: GainNode | null = null;
-  private buffers = new Map<MusicCue, AudioBuffer | null>();
+  private buffers = new Map<MusicCue, { buf: AudioBuffer; startSec: number } | null>();
   private playing: Playing | null = null;
   private wanted: { state: MusicState | null; serverNow: number } = { state: null, serverNow: 0 };
   private applying = Promise.resolve();
@@ -87,19 +87,20 @@ class MusicPlayer {
     return this.ctx;
   }
 
-  private async buffer(cue: MusicCue): Promise<AudioBuffer | null> {
+  private async buffer(cue: MusicCue): Promise<{ buf: AudioBuffer; startSec: number } | null> {
     if (this.buffers.has(cue)) return this.buffers.get(cue)!;
     const track = await getTrack(cue).catch(() => undefined);
-    let decoded: AudioBuffer | null = null;
+    let entry: { buf: AudioBuffer; startSec: number } | null = null;
     if (track) {
       try {
-        decoded = await this.context().decodeAudioData(await track.blob.arrayBuffer());
+        const buf = await this.context().decodeAudioData(await track.blob.arrayBuffer());
+        entry = { buf, startSec: Math.min(Math.max(0, startSecOf(track)), Math.max(0, buf.duration - 0.5)) };
       } catch {
-        decoded = null; // çözülemeyen dosya: sessiz geç
+        entry = null; // çözülemeyen dosya: sessiz geç
       }
     }
-    this.buffers.set(cue, decoded);
-    return decoded;
+    this.buffers.set(cue, entry);
+    return entry;
   }
 
   private async sync(): Promise<void> {
@@ -109,23 +110,29 @@ class MusicPlayer {
     this.stop();
     if (!state) return;
 
-    const buf = await this.buffer(state.cue);
+    const entry = await this.buffer(state.cue);
     // Beklerken başka bir duruma geçildiyse vazgeç.
-    if (!buf || this.wanted.state !== state) return;
+    if (!entry || this.wanted.state !== state) return;
+    const { buf, startSec } = entry;
     const ctx = this.context();
     const elapsed = Math.max(0, (serverNow - state.since) / 1000);
-    const limit = state.loop ? Infinity : Math.min(buf.duration, (state.maxMs ?? Infinity) / 1000);
+    const segment = Math.max(0.1, buf.duration - startSec); // başlangıç saniyesinden sona kadar
+    const plays = Math.max(1, state.plays ?? 1);
+    const limit = state.loop ? Infinity : Math.min(segment * plays, (state.maxMs ?? Infinity) / 1000);
     if (!state.loop && elapsed >= limit - 0.2) return; // tek seferlik parçanın süresi geçmiş
 
     const source = ctx.createBufferSource();
     source.buffer = buf;
-    source.loop = state.loop;
+    // Döngü ve tekrarlar seçilen başlangıç saniyesinden döner.
+    source.loop = state.loop || plays > 1;
+    source.loopStart = startSec;
+    source.loopEnd = buf.duration;
     const gain = ctx.createGain();
     const t = ctx.currentTime;
     gain.gain.setValueAtTime(0, t);
     gain.gain.linearRampToValueAtTime(state.volume, t + FADE_S);
     source.connect(gain).connect(this.duck!);
-    const offset = state.loop ? elapsed % buf.duration : elapsed;
+    const offset = startSec + (elapsed % segment);
     source.start(t, offset);
     if (!state.loop) {
       const remaining = limit - elapsed;

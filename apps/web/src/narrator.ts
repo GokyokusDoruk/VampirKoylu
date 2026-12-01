@@ -48,8 +48,12 @@ function begin(): () => void {
 
 /** Anonsu kuyruğa ekler (sırayla okunur). */
 export function narrate(clip: ClipId): void {
+  say(NARRATION_TEXT[clip]);
+}
+
+/** Serbest metni (ör. isimli ölüm açıklaması) kuyruğa ekler. */
+export function say(text: string): void {
   if (!ttsSupported() || !unlocked) return;
-  const text = NARRATION_TEXT[clip];
 
   if (native) {
     const done = begin();

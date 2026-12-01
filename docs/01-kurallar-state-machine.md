@@ -263,3 +263,22 @@ Açık soru kalmadı — Task 1 tamamlandı.
 - `packages/engine` — saf TypeScript, tohumlu RNG; §5 ve §7 tabloları birebir birim testi olur.
 - `apps/server` — oda başına tek otoriter süreç + WebSocket. Adaylar: Node + Socket.IO veya Cloudflare Durable Objects.
 - `apps/web` — Vite + React + TypeScript PWA; profil fotoğrafı telefonda ~128 px'e küçültülür (~10 KB), yalnızca oda yaşadığı sürece tutulur. iOS/Android için aynı kod Capacitor ile paketlenir.
+
+---
+
+## 11. Masa testinden sonra gelen değişiklikler (v4)
+
+- **Tanışma:** "Diğer vampirlerle tanış" / "Sevgilinle tanış" ekranında herkes "Gördüm" deyince adım beklemeden biter.
+- **Gece onayı:** Vampir, Duktur ve Polis önce seçer, sonra **Onayla**'ya basar. Onaya kadar seçim değişebilir.
+  - Tüm vampirler onaylayınca tur erken biter (yine en az 20 sn). Vampirler hiç oy vermezse kurban rastgele seçilir.
+  - Duktur onaylamazsa kimseyi korumamış olur; Polis onaylamazsa sorgu yapılmamış sayılır.
+  - Sarhoş ve Bekçi'de tek dokunuş kesindir (değişmedi).
+- **Gündüz:** "GÜNDÜZ BAŞLADI" 3 sn ekranda kalır, sonra "Tartışma başlasın" ve oyuncu listesi gelir. Oy listesinde oyuncu kendi adını görmez. **"Oyumu değiştir"** ile oy hakkı geri gelir (S4'teki "oy geri alınamaz" kuralı kalktı).
+- **Ölüm açıklaması** (her ölüm sahne sahne, herkesin ekranında):
+  - Köylü / Vampir: Öldürülen oyuncu → … → "X KÖYLÜYDÜ / VAMPİRDİ" → "OYUNA VEDA ETTİ X" → "Yaşayan vampir sayısı: N"
+  - Sevgili: … → "X SEVGİLİYDİ" → "SEVGİLİSİ DE Y" → "OYUNA VEDA ETTİLER X ve Y" → sayı
+  - Küçük Enişte: … → "X KÜÇÜK ENİŞTEYDİ" → herkeste **10 sn** geri sayım (seçim yapılınca biter) → "Küçük Enişte yanında" → … → "Z götürdü" → "OYUNA VEDA ETTİLER X ve Z" → sayı. Seçmezse "kimseyi götürmedi".
+  - Linçte "Öldürülen oyuncu" sahnesi gerilim adımında gösterildiği için zincir "…" ile başlar.
+- **Basılı tut:** Oyun ekranında boş bir yere basılı tutan oyuncu yalnızca kendi rolünü görür.
+- **Ölüler** telefonlarını kapatabilir (anlatıcı telefon hariç).
+- **Sesler:** Köylü ve Küçük Enişte ölüm sesleri için yuvalar; her yuvada başlangıç saniyesi ayarı; ölüm sesleri iki kez çalar.

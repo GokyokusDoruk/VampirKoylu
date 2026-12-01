@@ -2,7 +2,7 @@
 import type { ClipId, MusicState } from "./narration.ts";
 import type {
   GameResult, Millis, NightTurnKind, PlayerId, RevealCategory, RoleId,
-  RoomSettings, SeerResult, SetupStep, VoteResult,
+  RevealFrame, RoomSettings, SeerResult, SetupStep, VoteResult,
 } from "./types.ts";
 
 // ── Motor olayları (sunucu → motor) ─────────────────────────────────────
@@ -11,6 +11,8 @@ export type GameEvent =
   | { type: "TICK"; now: Millis }
   | { type: "ACK_ROLE"; by: PlayerId; now: Millis }
   | { type: "DAY_VOTE"; by: PlayerId; target: PlayerId; now: Millis }
+  | { type: "DAY_UNVOTE"; by: PlayerId; now: Millis }
+  | { type: "NIGHT_CONFIRM"; by: PlayerId; now: Millis }
   | { type: "HUNTER_FIRE"; by: PlayerId; now: Millis }
   | { type: "HUNTER_TARGET"; by: PlayerId; target: PlayerId; now: Millis }
   | { type: "NIGHT_PICK"; by: PlayerId; target: PlayerId; now: Millis }
@@ -57,6 +59,8 @@ export type ClientMessage =
 export type GameAction =
   | { type: "ACK_ROLE" }
   | { type: "DAY_VOTE"; target: PlayerId }
+  | { type: "DAY_UNVOTE" }
+  | { type: "NIGHT_CONFIRM" }
   | { type: "HUNTER_FIRE" }
   | { type: "HUNTER_TARGET"; target: PlayerId }
   | { type: "NIGHT_PICK"; target: PlayerId }
@@ -121,7 +125,15 @@ export interface GameView {
 }
 
 export type PhaseView =
-  | { kind: "SETUP"; step: SetupStep; endsAt: Millis; acknowledged: boolean; /** VAMPIRES_LOOK / LOVERS_LOOK sırasında yalnızca ilgililere. */ reveal: PlayerId[] | null }
+  | {
+      kind: "SETUP";
+      step: SetupStep;
+      endsAt: Millis;
+      /** LOOK_ROLE'de rol onayı; bakış adımlarında o adımın "Gördüm"ü. */
+      acknowledged: boolean;
+      /** VAMPIRES_LOOK / LOVERS_LOOK sırasında yalnızca ilgililere. */
+      reveal: PlayerId[] | null;
+    }
   | {
       kind: "DAY";
       stage: "INTRO" | "OPEN";
@@ -147,6 +159,11 @@ export type PhaseView =
       myTurn: {
         options: PlayerId[];
         myPick: PlayerId | null;
+        /** Bu tur seçimin onaylanmasını gerektirir mi (Vampir, Duktur, Polis). */
+        needsConfirm: boolean;
+        confirmed: boolean;
+        /** Vampirler: onaylamış vampirler. */
+        alliesConfirmed: PlayerId[];
         /** Vampirler: diğer vampirlerin anlık seçimleri. */
         allyPicks: Record<PlayerId, PlayerId> | null;
         /** Polis / Bekçi sonucu — yalnızca tur sürerken (kanıt yok ilkesi). */
@@ -157,7 +174,9 @@ export type PhaseView =
   | {
       kind: "DEATH_CHAIN";
       endsAt: Millis | null;
-      revealing: { playerId: PlayerId; category: RevealCategory; heartbreak: boolean } | null;
+      /** Şu an ekranda oynayan sahne. */
+      frame: RevealFrame | null;
+      /** REVENGE sahnesinde: Enişte'nin seçenekleri (yalnızca Enişte'nin kendisi seçebilir). */
       revenge: { enisteId: PlayerId; amEniste: boolean; options: PlayerId[] } | null;
     }
   | { kind: "GAME_OVER"; result: GameResult };

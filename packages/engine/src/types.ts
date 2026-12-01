@@ -49,12 +49,11 @@ export interface RoomSettings {
 /** Oyun başında ayarlardan + sabitlerden + ses manifestinden donan yapılandırma. */
 export interface GameConfig extends Omit<RoomSettings, "customRoles"> {
   lastCallMs: Millis; //             10 000 — "SON 10 SANİYE"
-  revengeMs: Millis; //              20 000 — Küçük Enişte seçimi
+  revengeMs: Millis; //              10 000 — Küçük Enişte seçimi (herkeste geri sayım)
   hunterAimMs: Millis; //            15 000
   setupLookMs: Millis; //            10 000 — tanışma gecesi bakış adımları
-  deathRevealMs: Millis; //          ölen kişinin fotoğraf + rol gösterimi
   voteRevealMs: Millis;
-  dayIntroMs: Millis; //            10 000 — DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"
+  dayIntroMs: Millis; //             3 000 — DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"
   lynchSuspenseMs: Millis; //       8 000 — ölmeden önce gerilim şarkısı
   roleLookMaxMs: Millis; //         30 000 — "Rolüne bak" üst sınırı
   dawnMessageMs: Millis; //          5 000 — sabah mesajı
@@ -118,6 +117,10 @@ export interface NightRecord {
   seer: { target: PlayerId; result: SeerResult } | null;
   drunk: PlayerId | null;
   watch: { target: PlayerId; seen: PlayerId | null } | null;
+  /** Duktur / Polis'in onaylanmamış seçimi. */
+  pending?: Record<PlayerId, PlayerId>;
+  /** Seçimini onaylayanlar (Vampir, Duktur, Polis). */
+  confirmed?: PlayerId[];
 }
 
 // ── Faz (state machine durumu) ──────────────────────────────────────────
@@ -145,10 +148,32 @@ export type ChainReturn =
   | { kind: "AFTER_DAWN" }
   | { kind: "AFTER_REMOVAL"; resume: Phase };
 
+/** Ölüm açıklamasının bir sahnesi; herkesin ekranında sırayla oynar. */
+export type RevealFrame =
+  | { kind: "VICTIM"; playerId: PlayerId } //              Öldürülen oyuncu
+  | { kind: "DOTS" } //                                    …
+  | { kind: "ROLE"; playerId: PlayerId; category: RevealCategory } // "X KÖYLÜYDÜ"
+  | { kind: "LOVER"; playerId: PlayerId } //               "SEVGİLİSİ DE Y"
+  | { kind: "REVENGE"; enisteId: PlayerId } //             10 sn geri sayım, Enişte seçer
+  | { kind: "NO_REVENGE"; enisteId: PlayerId } //          kimseyi götürmedi
+  | { kind: "ENISTE_TAKES" } //                            "Küçük Enişte yanında"
+  | { kind: "TOOK"; playerId: PlayerId } //                "Z götürdü"
+  | { kind: "FAREWELL"; playerIds: PlayerId[] } //         "OYUNA VEDA ETTİ(LER)"
+  | { kind: "VAMPIRES_LEFT"; count: number }; //          "Yaşayan vampir sayısı: N"
+
 export interface DeathChainState {
   queue: PendingDeath[];
-  /** Ölümü şu an ekranda gösterilen oyuncu. */
-  revealing: PendingDeath | null;
+  /** Sırada bekleyen sahneler. */
+  frames: RevealFrame[];
+  /** Şu an ekrandaki sahne. */
+  frame: RevealFrame | null;
+  /** Bu zincirde ölenler (veda sahnesi için). */
+  died: PlayerId[];
+  farewellDone: boolean;
+  /** Sıradaki ölümün "Öldürülen oyuncu" sahnesi atlanır (linçte gerilim adımı onu zaten gösterdi). */
+  skipNextVictim: boolean;
+  /** Zincirde çalan ölüm sesi (Köylü / Küçük Enişte). */
+  sound?: { cue: "VILLAGER_DEATH" | "ENISTE_DEATH"; since: Millis };
   /** İntikam hakkı bekleyen Küçük Enişteler (ölüm sırasıyla). */
   pendingRevenge: PlayerId[];
   /** Şu an hedef seçen Küçük Enişte. */
@@ -221,4 +246,6 @@ export interface GameState {
   deathSeq: number;
   /** Rol setini görmüş oyuncular (tanışma gecesi "Gördüm"). */
   acknowledged: PlayerId[];
+  /** Vampir / Sevgili bakış adımında "Gördüm" diyenler (adım başına sıfırlanır). */
+  lookAcks?: PlayerId[];
 }

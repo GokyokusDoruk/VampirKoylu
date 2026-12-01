@@ -50,7 +50,9 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
       let reveal: PlayerId[] | null = null;
       if (p.step === "VAMPIRES_LOOK" && me.role === "VAMPIR") reveal = knownAllies(state, playerId);
       if (p.step === "LOVERS_LOOK" && me.loverId) reveal = [me.loverId];
-      return { kind: "SETUP", step: p.step, endsAt: p.endsAt, acknowledged: state.acknowledged.includes(playerId), reveal };
+      const look = p.step === "VAMPIRES_LOOK" || p.step === "LOVERS_LOOK";
+      const acknowledged = look ? (state.lookAcks ?? []).includes(playerId) : state.acknowledged.includes(playerId);
+      return { kind: "SETUP", step: p.step, endsAt: p.endsAt, acknowledged, reveal };
     }
     case "DAY": {
       const day = state.day;
@@ -104,18 +106,28 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
             : p.turn === "BEKCI" && night.watch
               ? { kind: "WATCH" as const, target: night.watch.target, seen: night.watch.seen }
               : null;
-        myTurn = { options: nightOptions(state, playerId), myPick, allyPicks, result };
+        const needsConfirm = p.turn === "VAMPIR" || p.turn === "DUKTUR" || p.turn === "POLIS";
+        const confirmedList = night.confirmed ?? [];
+        const pendingPick = night.pending?.[playerId] ?? null;
+        myTurn = {
+          options: nightOptions(state, playerId),
+          myPick: (p.turn === "DUKTUR" || p.turn === "POLIS") && !confirmedList.includes(playerId) ? pendingPick : myPick,
+          needsConfirm,
+          confirmed: confirmedList.includes(playerId),
+          alliesConfirmed: p.turn === "VAMPIR" ? confirmedList.filter((v) => v !== playerId) : [],
+          allyPicks,
+          result,
+        };
       }
       return { kind: "NIGHT", turn: p.turn, stage: p.stage, endsAt: p.endsAt, myTurn };
     }
     case "DAWN":
       return { kind: "DAWN", endsAt: p.endsAt, doctorSaved: p.doctorSaved, nobodyDied: p.deaths.length === 0 && !p.doctorSaved };
     case "DEATH_CHAIN": {
-      const r = p.chain.revealing;
       return {
         kind: "DEATH_CHAIN",
         endsAt: p.endsAt,
-        revealing: r ? { playerId: r.playerId, category: ROLES[state.players[r.playerId]!.role].reveal, heartbreak: r.cause === "UZUNTU" } : null,
+        frame: p.chain.frame,
         revenge:
           p.chain.activeRevenge !== null
             ? { enisteId: p.chain.activeRevenge, amEniste: p.chain.activeRevenge === playerId, options: revengeOptions(state) }
@@ -144,6 +156,10 @@ export function musicFor(state: GameState): MusicState | null {
       return p.stage === "SUSPENSE"
         ? { cue: "DOCTOR_THEME", loop: false, volume: 1, maxMs: c.lynchSuspenseMs, since: state.phaseStartedAt }
         : null;
+    case "DEATH_CHAIN": {
+      const snd = p.chain.sound;
+      return snd ? { cue: snd.cue, loop: false, volume: 1, maxMs: null, plays: 2, since: snd.since } : null;
+    }
     default:
       return null;
   }

@@ -40,9 +40,24 @@ export type ClipId =
 // ── Müzik (docs/02 §8) ──────────────────────────────────────────────────
 
 /** Anlatıcı telefonda oda kurucusunun seçtiği dosyalarla doldurulan müzik yuvaları. */
-export type MusicCue = "NIGHT_AMBIENCE" | "DAY_INTRO" | "DAY_LOOP" | "DOCTOR_THEME" | "POLICE_THEME";
+export type MusicCue =
+  | "NIGHT_AMBIENCE"
+  | "DAY_INTRO"
+  | "DAY_LOOP"
+  | "DOCTOR_THEME"
+  | "POLICE_THEME"
+  | "VILLAGER_DEATH"
+  | "ENISTE_DEATH";
 
-export const MUSIC_CUES: readonly MusicCue[] = ["NIGHT_AMBIENCE", "DAY_INTRO", "DAY_LOOP", "DOCTOR_THEME", "POLICE_THEME"];
+export const MUSIC_CUES: readonly MusicCue[] = [
+  "NIGHT_AMBIENCE",
+  "DAY_INTRO",
+  "DAY_LOOP",
+  "DOCTOR_THEME",
+  "POLICE_THEME",
+  "VILLAGER_DEATH",
+  "ENISTE_DEATH",
+];
 
 export interface MusicState {
   cue: MusicCue;
@@ -51,6 +66,8 @@ export interface MusicState {
   volume: number;
   /** Tek seferlik parçalar için üst süre; sonunda kısılarak susar. */
   maxMs: number | null;
+  /** Tek seferlik parça kaç kez çalsın (ör. ölüm sesi: 2 = bir kez tekrar). */
+  plays?: number;
   /** Bu parçanın başladığı an — yeniden bağlanan anlatıcı aynı parçayı yeniden başlatmaz. */
   since: number;
 }
@@ -59,7 +76,7 @@ export interface MusicState {
 
 const TURN_LABEL: Record<NightTurnKind, string> = {
   VAMPIR: "Vampirler",
-  DUKTUR: "Duktur",
+  DUKTUR: "Duktuuuuur!",
   POLIS: "Polis",
   SARHOS: "Sarhoş",
   BEKCI: "Bekçi",
@@ -67,7 +84,7 @@ const TURN_LABEL: Record<NightTurnKind, string> = {
 
 const TURN_ACTION: Record<NightTurnKind, string> = {
   VAMPIR: "gözlerini açsın ve bu gecenin kurbanını seçsin.",
-  DUKTUR: "gözlerini açsın ve bu gece kimi koruyacağını seçsin.",
+  DUKTUR: "gözünü açsın ve bu gece kimi koruyacağını seçsin.",
   POLIS: "gözlerini açsın ve kimi sorgulayacağını seçsin.",
   SARHOS: "gözlerini açsın ve kimi sarhoş edeceğini seçsin.",
   BEKCI: "gözlerini açsın ve kimi izleyeceğini seçsin.",
@@ -87,7 +104,7 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   VOTE_NO_DEATH: "Bugün kimse ölmedi.",
   HUNTER_AIMING: "Avcı nişan alıyor!",
   HUNTER_SHOT: "Avcı ateş etti!",
-  DEATH_REVEAL: "Bir köylü hayatını kaybetti.",
+  DEATH_REVEAL: "Öldürülen oyuncu.",
   LOVER_HEARTBREAK: "Sevgilisi bu acıya dayanamadı.",
   ENISTE_ANGRY: "Küçük Enişte sinirlendi!",
   NIGHT_FALLS: "Geceye geçiliyor. Herkes gözlerini kapatsın.",

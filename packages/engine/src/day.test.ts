@@ -46,7 +46,18 @@ describe("gündüz oylaması", () => {
     expect(musicFor(s)).toMatchObject({ cue: "DOCTOR_THEME", loop: false, maxMs: 8_000 });
     expect(s.players.v!.alive).toBe(true); // gerilim sürerken henüz ölmedi
     s = until(s, (x) => x.phase.kind === "DEATH_CHAIN");
-    expect(viewFor(s, "k1")!.phase).toMatchObject({ revealing: { playerId: "v", category: "VAMPIR" } });
+    // Linçte "Öldürülen oyuncu" gerilim adımında gösterildi; zincir "…" ile başlar.
+    const frames: unknown[] = [];
+    while (s.phase.kind === "DEATH_CHAIN") {
+      frames.push(s.phase.chain.frame);
+      s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state;
+    }
+    expect(frames).toEqual([
+      { kind: "DOTS" },
+      { kind: "ROLE", playerId: "v", category: "VAMPIR" },
+      { kind: "FAREWELL", playerIds: ["v"] },
+      { kind: "VAMPIRES_LEFT", count: 1 },
+    ]);
     s = until(s, (x) => x.phase.kind === "NIGHT");
     expect(s.players.v!.death?.cause).toBe("LINC");
   });
@@ -94,10 +105,12 @@ describe("gündüz oylaması", () => {
   });
 
   it("sarhoş oyuncu oy veremez ve oy verebilecekler sayılmaz", () => {
-    let s = until(newGame({ ...ROLES8, k3: "SARHOS" }), (x) => x.phase.kind === "NIGHT" && x.phase.turn === "SARHOS" && x.phase.stage === "ACT");
+    let s = until(newGame({ ...ROLES8, k3: "SARHOS" }), (x) => x.phase.kind === "NIGHT" && x.phase.turn === "VAMPIR" && x.phase.stage === "ACT");
+    s = reduce(s, { type: "NIGHT_PICK", by: "v", target: "k2", now: t(s) }).state; // rastgele kurban sarhoşu öldürmesin
+    s = until(s, (x) => x.phase.kind === "NIGHT" && x.phase.turn === "SARHOS" && x.phase.stage === "ACT");
     s = reduce(s, { type: "NIGHT_PICK", by: "k3", target: "k1", now: t(s) }).state;
     s = until(s, dayOpen(2));
-    expect(viewFor(s, "k1")!.phase).toMatchObject({ drunk: true, canVote: false, eligibleCount: 7 });
+    expect(viewFor(s, "k1")!.phase).toMatchObject({ drunk: true, canVote: false, eligibleCount: 6 }); // 8 kişi − ölen k2 − sarhoş k1
     expect(() => vote(s, "k1", "v")).toThrow("Sarhoş");
   });
 
@@ -174,5 +187,18 @@ describe("Avcı", () => {
     s = shoot(aim(s), "v");
     s = until(s, (x) => x.phase.kind === "GAME_OVER");
     expect(s.phase).toMatchObject({ result: { winner: "KOYLU" } });
+  });
+});
+
+describe("oyu değiştirme", () => {
+  it("oyumu değiştir: oy hakkı geri gelir, yeniden oy verilebilir", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    s = vote(s, "a", "v");
+    expect(viewFor(s, "a")!.phase).toMatchObject({ canVote: false, myVote: "v" });
+    s = reduce(s, { type: "DAY_UNVOTE", by: "a", now: t(s) }).state;
+    expect(viewFor(s, "a")!.phase).toMatchObject({ canVote: true, myVote: null, votedCount: 0 });
+    s = vote(s, "a", "w");
+    expect(viewFor(s, "a")!.phase).toMatchObject({ myVote: "w" });
+    expect(() => reduce(s, { type: "DAY_UNVOTE", by: "k1", now: t(s) })).toThrow();
   });
 });
