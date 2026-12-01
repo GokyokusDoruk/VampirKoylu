@@ -1,6 +1,7 @@
 // Odaya WebSocket bağlantısı: kopunca kendiliğinden yeniden bağlanır, her bağlanmada tam görünüm alır.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClientMessage, PlayerView, ServerMessage } from "@vk/engine";
+import { wsUrl } from "./config.ts";
 import { narrate } from "./narrator.ts";
 import type { Session } from "./storage.ts";
 
@@ -35,8 +36,7 @@ export function useRoom(session: Session, onEnded: (reason: string) => void) {
     const connect = () => {
       if (stopped) return;
       clearTimeout(timer);
-      const proto = location.protocol === "https:" ? "wss" : "ws";
-      const ws = new WebSocket(`${proto}://${location.host}/ws/${session.code}`);
+      const ws = new WebSocket(wsUrl(session.code));
       wsRef.current = ws;
       ws.onopen = () => {
         retry = 0;

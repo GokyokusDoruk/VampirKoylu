@@ -1,10 +1,11 @@
 import type { ErrorResponse, JoinResponse } from "@vk/engine";
+import { API_ORIGIN } from "./config.ts";
 import type { Profile } from "./storage.ts";
 
 async function post(path: string, body: unknown): Promise<JoinResponse> {
   let res: Response;
   try {
-    res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    res = await fetch(API_ORIGIN + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   } catch {
     throw new Error("Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.");
   }

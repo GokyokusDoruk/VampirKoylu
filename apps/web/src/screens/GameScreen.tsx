@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Capacitor } from "@capacitor/core";
+import { KeepAwake } from "@capacitor-community/keep-awake";
 import { REVEAL_LABELS, ROLES, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
 import { music } from "../music.ts";
@@ -392,6 +394,11 @@ function useNow(offset: number) {
 /** Oyun boyunca ekranı açık tut (docs/01 §8): kilitlenen telefon bağlantıyı koparır. */
 function useWakeLock() {
   useEffect(() => {
+    // Mobil uygulamada yerel eklenti; tarayıcıda Screen Wake Lock API.
+    if (Capacitor.isNativePlatform()) {
+      void KeepAwake.keepAwake().catch(() => undefined);
+      return () => void KeepAwake.allowSleep().catch(() => undefined);
+    }
     let lock: WakeLockSentinel | null = null;
     const request = async () => {
       try {

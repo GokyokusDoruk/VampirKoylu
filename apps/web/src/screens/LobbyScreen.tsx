@@ -12,6 +12,7 @@ import {
 import { Avatar } from "../Avatar.tsx";
 import { unlockNarration } from "../narrator.ts";
 import { SoundsScreen } from "./SoundsScreen.tsx";
+import { PUBLIC_ORIGIN } from "../config.ts";
 import type { RoomState } from "../useRoom.ts";
 
 /** Kopan oyuncu bu süreden sonra host'a "geç kaldı" olarak gösterilir (docs/01 §8, S9). */
@@ -71,7 +72,7 @@ export function LobbyScreen({ room, onLeave }: Props) {
   if (showSounds) return <SoundsScreen onClose={() => setShowSounds(false)} />;
   const count = view.players.length;
   const share = async () => {
-    const url = `${location.origin}/?kod=${view.code}`;
+    const url = `${PUBLIC_ORIGIN}/?kod=${view.code}`;
     try {
       if (navigator.share) await navigator.share({ title: "Vampir Köylü", text: `Oda kodu: ${view.code}`, url });
       else await navigator.clipboard.writeText(url);

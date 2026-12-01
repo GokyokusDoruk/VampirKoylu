@@ -6,17 +6,29 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "build:app": "vite build --mode app --outDir dist-app",
+    "cap:sync": "pnpm build:app && cap sync",
+    "android": "pnpm cap:sync && cap open android",
+    "ios": "pnpm cap:sync && cap open ios",
+    "icons": "node scripts/make-icons.cjs"
   },
   "dependencies": {
+    "@capacitor-community/keep-awake": "^8.0.1",
+    "@capacitor-community/text-to-speech": "^8.0.2",
+    "@capacitor/core": "^8.6.3",
     "@vk/engine": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "sharp": "0.34.4",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
   }

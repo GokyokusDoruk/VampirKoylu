@@ -1,7 +1,12 @@
-// Anlatıcı telefon: anonsları sırayla Türkçe TTS ile okur; okurken müziği kısar.
+// Anlatıcı telefon: anonsları sırayla Türkçe okur; okurken müziği kısar.
+// Tarayıcıda Web Speech API, mobil uygulamada (Capacitor) yerel TTS eklentisi kullanılır:
+// Android WebView'da Web Speech API yoktur.
+import { Capacitor } from "@capacitor/core";
+import { QueueStrategy, TextToSpeech } from "@capacitor-community/text-to-speech";
 import { NARRATION_TEXT, type ClipId } from "@vk/engine";
 import { music } from "./music.ts";
 
+const native = Capacitor.isNativePlatform();
 let unlocked = false;
 let speaking = 0;
 const listeners = new Set<(on: boolean) => void>();
@@ -11,12 +16,12 @@ function turkishVoice(): SpeechSynthesisVoice | null {
   return voices.find((v) => v.lang.toLowerCase().startsWith("tr")) ?? null;
 }
 
-export const ttsSupported = () => typeof window !== "undefined" && "speechSynthesis" in window;
+export const ttsSupported = () => native || (typeof window !== "undefined" && "speechSynthesis" in window);
 
 /** Tarayıcılar sesi ancak bir dokunuştan sonra açar: "Oyunu Başlat" ya da "Sesi aç" bunu çağırır. */
 export function unlockNarration(): void {
   music.unlock();
-  if (ttsSupported()) {
+  if (!native && ttsSupported()) {
     const u = new SpeechSynthesisUtterance(" ");
     u.volume = 0;
     speechSynthesis.speak(u);
@@ -32,21 +37,40 @@ export function onNarrationUnlock(fn: (on: boolean) => void): () => void {
   return () => listeners.delete(fn);
 }
 
-/** Anonsu kuyruğa ekler (tarayıcı sırayla okur). */
+function begin(): () => void {
+  speaking++;
+  music.setDucked(true);
+  return () => {
+    speaking = Math.max(0, speaking - 1);
+    if (speaking === 0) music.setDucked(false);
+  };
+}
+
+/** Anonsu kuyruğa ekler (sırayla okunur). */
 export function narrate(clip: ClipId): void {
   if (!ttsSupported() || !unlocked) return;
-  const u = new SpeechSynthesisUtterance(NARRATION_TEXT[clip]);
+  const text = NARRATION_TEXT[clip];
+
+  if (native) {
+    const done = begin();
+    TextToSpeech.speak({ text, lang: "tr-TR", rate: 1, queueStrategy: QueueStrategy.Add }).then(done, done);
+    return;
+  }
+
+  const u = new SpeechSynthesisUtterance(text);
   u.lang = "tr-TR";
   const voice = turkishVoice();
   if (voice) u.voice = voice;
   u.rate = 1;
-  const done = () => {
-    speaking = Math.max(0, speaking - 1);
-    if (speaking === 0) music.setDucked(false);
+  let done: (() => void) | null = null;
+  u.onstart = () => {
+    done ??= begin();
   };
-  u.onstart = () => music.setDucked(true);
-  u.onend = done;
-  u.onerror = done;
-  speaking++;
+  const finish = () => {
+    done?.();
+    done = null;
+  };
+  u.onend = finish;
+  u.onerror = finish;
   speechSynthesis.speak(u);
 }
