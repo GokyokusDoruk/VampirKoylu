@@ -256,7 +256,7 @@ function narrationDone(state: GameState, clip: ClipId, now: Millis): void {
   };
   switch (p.kind) {
     case "NIGHT":
-      if (p.stage === "ANNOUNCE" && p.turn !== "SARHOS") finish(`TURN_WAKE_${p.turn}`);
+      if (p.stage === "ANNOUNCE") finish(`TURN_WAKE_${p.turn}`);
       else if (p.stage === "CLOSE") finish(`TURN_SLEEP_${p.turn}`);
       return;
     case "SETUP":
@@ -486,12 +486,8 @@ function enterTurn(
 ): void {
   const round = state.round;
   if (stage === "ANNOUNCE") {
-    // Sarhoş'un uyanış anonsu yok: kısa bir yazı ekranından sonra şarkısı çalar.
-    let wait: Millis = READ_MS;
-    if (turn !== "SARHOS") {
-      narrate(effects, `TURN_WAKE_${turn}`);
-      wait = announceTimeoutMs(state, `TURN_WAKE_${turn}`);
-    }
+    narrate(effects, `TURN_WAKE_${turn}`);
+    const wait = announceTimeoutMs(state, `TURN_WAKE_${turn}`);
     setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + leadMs + wait }, now);
     return;
   }

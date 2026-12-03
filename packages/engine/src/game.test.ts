@@ -418,7 +418,7 @@ describe("anons bitince sayaç ve şarkı", () => {
       "TURN_WAKE_VAMPIR", "TURN_SLEEP_VAMPIR",
       "TURN_WAKE_DUKTUR", "TURN_SLEEP_DUKTUR",
       "TURN_WAKE_POLIS", "TURN_SLEEP_POLIS",
-      "TURN_SLEEP_SARHOS", // Sarhoş'un uyanış anonsu yok
+      "TURN_WAKE_SARHOS", "TURN_SLEEP_SARHOS",
       "TURN_WAKE_BEKCI", "TURN_SLEEP_BEKCI",
       "NIGHT_END",
       "DAY_START",

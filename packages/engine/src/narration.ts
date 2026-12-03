@@ -2,9 +2,9 @@ import type { NightTurnKind } from "./types.ts";
 
 /**
  * Anlatıcı telefonun sesli okuduğu anonslar. Bunların dışındaki her şey yalnızca ekran yazısıdır.
- * Sarhoş'un uyanış anonsu yoktur: işareti kendi tur şarkısıdır.
+ * Her gece rolü için "gözünü açsın" ve "gözünü kapatsın" anonsu vardır.
  */
-export type SpokenTurn = Exclude<NightTurnKind, "SARHOS">;
+export type SpokenTurn = NightTurnKind;
 
 export type ClipId =
   | "DAY_START" //          "Gündüz tartışmalar başladı"
@@ -93,6 +93,7 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   TURN_WAKE_VAMPIR: "Vampirler gözünü açsın.",
   TURN_WAKE_DUKTUR: "Duktuuuuur gözünü açsın.",
   TURN_WAKE_POLIS: "Polis gözünü açsın.",
+  TURN_WAKE_SARHOS: "Sarhoş gözünü açsın.",
   TURN_WAKE_BEKCI: "Bekçi gözünü açsın.",
   TURN_SLEEP_VAMPIR: CLOSE_EYES,
   TURN_SLEEP_DUKTUR: CLOSE_EYES,

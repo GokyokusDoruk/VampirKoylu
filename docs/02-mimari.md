@@ -153,7 +153,7 @@ iOS Safari'de `<audio>.volume` salt okunurdur. Bu yüzden tüm sesler Web Audio 
 
 ## 11. Anons listesi ve "Kimse ölmesin" (en güncel)
 
-Sesli okunan yalnızca şunlar: "Gündüz tartışmalar başladı" · "Gündüz oylama bitti" · "Gece başlıyor. Gözleri kapatalım." · "Vampirler / Duktuur / Polis / Bekçi gözünü açsın" · "Herkes gözünü kapatsın" · "Herkes gözünü açsın. Gece bitti." Sarhoş'un uyanış anonsu yoktur (işareti tur şarkısı). Geri kalan her şey ekran yazısıdır ve 2–3 sn görünür (istisna: sarhoş duyurusu şarkı süresince, linç gerilimi 8 sn, alkışlı sabah 4,5 sn).
+Sesli okunan yalnızca şunlar: "Gündüz tartışmalar başladı" · "Gündüz oylama bitti" · "Gece başlıyor. Gözleri kapatalım." · "Vampirler / Duktuur / Polis / Sarhoş / Bekçi gözünü açsın" · "Herkes gözünü kapatsın" · "Herkes gözünü açsın. Gece bitti." Geri kalan her şey ekran yazısıdır ve 2–3 sn görünür (istisna: sarhoş duyurusu şarkı süresince, linç gerilimi 8 sn, alkışlı sabah 4,5 sn).
 
 Sevgililer için ayrı tanışma adımı yoktur; partner, rol kartı açıkken (ve basılı tutunca) görünür.
 
