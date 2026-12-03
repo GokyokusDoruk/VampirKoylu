@@ -30,7 +30,7 @@ export function viewFor(state: GameState, playerId: PlayerId): GameView | null {
   return {
     round: state.round,
     phase: phaseView(state, playerId),
-    me: { role: me.role, alive: me.alive, knownAllies: knownAllies(state, playerId) },
+    me: { role: me.role, alive: me.alive, knownAllies: knownAllies(state, playerId), note: state.notes?.[playerId] ?? null },
     allRoles,
   };
 }
