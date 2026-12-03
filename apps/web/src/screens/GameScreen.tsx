@@ -4,6 +4,7 @@ import { KeepAwake } from "@capacitor-community/keep-awake";
 import { MUSIC_CUES, REVEAL_LABELS, ROLES, SKIP_VOTE, type InfoNote, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
 import { Snake } from "../Snake.tsx";
+import { BigFace, Mystery } from "../Mystery.tsx";
 import { music } from "../music.ts";
 import { isNarrationUnlocked, onNarrationUnlock, ttsSupported, unlockNarration } from "../narrator.ts";
 import { ROLE_INFO, TURN_PROMPT } from "../roleInfo.ts";
@@ -353,10 +354,9 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
       if (r.kind === "ELIMINATED" && phase.stage === "SUSPENSE") {
         return (
           <Center>
-            <p className="lead">Köy kararını verdi…</p>
-            <Avatar name={name(r.target)} src={avatarOf(r.target)} size={150} />
-            <h1 className="title big-title">{name(r.target)}</h1>
-            {Object.keys(r.counts).length > 0 && <p className="muted">{r.counts[r.target]} oy</p>}
+            <Mystery name={name(r.target)} src={avatarOf(r.target)} label="KÖY KARARINI VERDİ…">
+              {Object.keys(r.counts).length > 0 && <p className="muted">{r.counts[r.target]} oy</p>}
+            </Mystery>
           </Center>
         );
       }
@@ -679,9 +679,9 @@ function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null;
     case "VICTIM":
       return (
         <Center>
-          <p className="label-lg">ÖLDÜRÜLEN OYUNCU</p>
-          <Avatar name={name(frame.playerId)} src={avatarOf(frame.playerId)} size={150} />
-          <h1 className="title big-title">{name(frame.playerId)}</h1>
+          <Mystery name={name(frame.playerId)} src={avatarOf(frame.playerId)} label="BİR OYUNCU ÖLDÜ…">
+            <div className="big-banner bad">BU OYUNCU ÖLDÜ</div>
+          </Mystery>
         </Center>
       );
     case "DOTS":
@@ -695,17 +695,18 @@ function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null;
     case "ROLE":
       return (
         <Center>
-          <Avatar name={name(frame.playerId)} src={avatarOf(frame.playerId)} size={110} />
-          <h1 className="title">{name(frame.playerId)}</h1>
-          <div className={`big-banner ${frame.category === "VAMPIR" ? "bad" : ""}`}>{ROLE_WAS[frame.category]}</div>
+          <p className="label-lg">BU OYUNCU ÖLDÜ</p>
+          <BigFace name={name(frame.playerId)} src={avatarOf(frame.playerId)} />
+          <h1 className="title big-title">{name(frame.playerId)}</h1>
+          <div className={`big-banner role-pop ${frame.category === "VAMPIR" ? "bad" : ""}`}>{ROLE_WAS[frame.category]}</div>
         </Center>
       );
     case "LOVER":
       return (
         <Center>
-          <p className="label-lg">SEVGİLİSİ DE</p>
-          <Avatar name={name(frame.playerId)} src={avatarOf(frame.playerId)} size={130} />
-          <h1 className="title big-title">{name(frame.playerId)}</h1>
+          <Mystery name={name(frame.playerId)} src={avatarOf(frame.playerId)} label="SEVGİLİSİ DE…">
+            <div className="big-banner bad">BU OYUNCU DA ÖLDÜ</div>
+          </Mystery>
         </Center>
       );
     case "REVENGE":
@@ -726,9 +727,9 @@ function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null;
     case "TOOK":
       return (
         <Center>
-          <Avatar name={name(frame.playerId)} src={avatarOf(frame.playerId)} size={130} />
-          <h1 className="title big-title">{name(frame.playerId)}</h1>
-          <p className="label-lg">GÖTÜRDÜ</p>
+          <Mystery name={name(frame.playerId)} src={avatarOf(frame.playerId)} label="YANINDA GÖTÜRDÜ…">
+            <div className="big-banner bad">BU OYUNCU DA ÖLDÜ</div>
+          </Mystery>
         </Center>
       );
     case "FAREWELL":

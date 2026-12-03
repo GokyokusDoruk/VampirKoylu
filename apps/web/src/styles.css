@@ -369,3 +369,14 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 @media (orientation: landscape) and (max-height: 520px) {
   .snake-body { flex-direction: row; gap: 18px; }
 }
+
+/* Esrarengiz ölüm açıklaması */
+.mystery-face { transition: filter 1.1s ease, transform 1.1s ease, box-shadow 1.1s ease; border-radius: 50%; line-height: 0; }
+.mystery-face.hidden { filter: blur(26px) brightness(.25) grayscale(1); transform: scale(.93); }
+.mystery-face.shown { filter: none; transform: none; box-shadow: 0 0 60px rgba(224, 56, 79, .35); }
+.mystery-name { min-height: 1.2em; }
+.mystery-name .ghost { visibility: hidden; }
+.mystery-after { display: flex; flex-direction: column; align-items: center; gap: 10px; animation: phaseIn .6s ease both; }
+.role-pop { animation: phaseIn .7s ease .6s both; }
+.mystery-after { min-height: 72px; justify-content: flex-start; }
+.mystery-after.waiting { visibility: hidden; animation: none; }

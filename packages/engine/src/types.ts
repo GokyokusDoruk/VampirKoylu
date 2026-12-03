@@ -67,7 +67,7 @@ export interface GameConfig extends Omit<RoomSettings, "customRoles"> {
   loversSongMs: Millis;
   voteRevealMs: Millis;
   dayIntroMs: Millis; //             3 000 — DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"
-  lynchSuspenseMs: Millis; //       8 000 — ölmeden önce gerilim şarkısı
+  lynchSuspenseMs: Millis; //       6 000 — ölmeden önce gerilim şarkısı
   roleLookMaxMs: Millis; //         30 000 — "Rolüne bak" üst sınırı
   dawnMessageMs: Millis; //          5 000 — sabah mesajı
   /** Anons süreleri; gece turu sayacı anons bittikten sonra başlar (S11). */

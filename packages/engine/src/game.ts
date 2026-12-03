@@ -39,7 +39,7 @@ export const GAME_TIMINGS = {
   // Ses dosyalarının süreleri: bu sesler bitmeden ilgili adım kapanmaz.
   drunkDayMs: 11_300,
   loversSongMs: 20_000,
-  lynchSuspenseMs: 4_000,
+  lynchSuspenseMs: 6_000,
   /** "Rolüne bak" adımının üst sınırı (herkes "Gördüm" derse erken biter). */
   roleLookMaxMs: 90_000,
   /** Sabah "DOKTOR KURTARDI" yazısı (alkış sesi iki kez sığsın diye biraz uzun). */
@@ -709,13 +709,13 @@ type ChainReturn = Extract<Phase, { kind: "DEATH_CHAIN" }>["chain"]["returnTo"];
 
 /** Sahne süreleri (ms). REVENGE süresi config.revengeMs'tir. */
 export const FRAME_MS: Record<Exclude<RevealFrame["kind"], "REVENGE">, Millis> = {
-  VICTIM: 3_000,
+  VICTIM: 5_000,
   DOTS: 2_000,
-  ROLE: 3_000,
-  LOVER: 3_000,
+  ROLE: 4_000,
+  LOVER: 5_000,
   NO_REVENGE: 3_000,
   ENISTE_TAKES: 3_000,
-  TOOK: 3_000,
+  TOOK: 5_000,
   FAREWELL: 3_000,
   VAMPIRES_LEFT: 3_000,
 };

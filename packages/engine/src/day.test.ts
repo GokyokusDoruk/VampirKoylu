@@ -46,7 +46,7 @@ describe("gündüz oylaması", () => {
     expect(viewFor(s, "k1")!.phase).toMatchObject({ result: { kind: "NO_VOTES" } }); // sonuç henüz sızmaz
     s = until(s, (x) => x.phase.kind === "VOTE_REVEAL" && x.phase.stage !== "CLOSED");
     expect(s.phase).toMatchObject({ stage: "SUSPENSE", result: { kind: "ELIMINATED", target: "v" } });
-    expect(musicFor(s)).toMatchObject({ bed: null, fx: { cue: "DOCTOR_THEME", loop: false, maxMs: 4_000 } });
+    expect(musicFor(s)).toMatchObject({ bed: null, fx: { cue: "DOCTOR_THEME", loop: false, maxMs: 6_000 } });
     expect(s.players.v!.alive).toBe(true); // gerilim sürerken henüz ölmedi
     s = until(s, (x) => x.phase.kind === "DEATH_CHAIN");
     // Linçte "Öldürülen oyuncu" gerilim adımında gösterildi; zincir "…" ile başlar.
