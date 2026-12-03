@@ -350,3 +350,22 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .btn.sticky-bottom:disabled { opacity: 1; background: #3a1620; border-color: var(--line); color: #b9a9ad; }
 .btn.sticky-bottom { z-index: 2; }
 .role-only-note { margin: 4px auto 0; max-width: 320px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); color: var(--moon); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+
+/* Vefat ve yılan oyunu */
+.banner.dead { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.dead-title { font-weight: 800; letter-spacing: .14em; font-size: 18px; color: #fff; }
+.dead-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+.snake { position: fixed; inset: 0; z-index: 20; background: #05030a; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)); overflow: auto; -webkit-user-select: none; user-select: none; touch-action: none; }
+.snake-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; max-width: 480px; }
+.snake-best { margin: 0; text-align: center; }
+.snake-body { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.snake-board { position: relative; border: 2px solid var(--line); border-radius: 8px; overflow: hidden; }
+.snake-board canvas { display: block; touch-action: none; image-rendering: pixelated; }
+.snake-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; background: rgba(5, 3, 10, .72); text-align: center; padding: 8px; }
+.snake-overlay p { margin: 0; font-weight: 700; }
+.snake-pad { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.snake-pad > div { display: flex; gap: 6px; }
+.snake-pad .btn { min-width: 58px; min-height: 46px; padding: 8px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .snake-body { flex-direction: row; gap: 18px; }
+}

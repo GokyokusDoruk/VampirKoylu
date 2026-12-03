@@ -3,6 +3,7 @@ import { Capacitor } from "@capacitor/core";
 import { KeepAwake } from "@capacitor-community/keep-awake";
 import { MUSIC_CUES, REVEAL_LABELS, ROLES, SKIP_VOTE, type InfoNote, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
+import { Snake } from "../Snake.tsx";
 import { music } from "../music.ts";
 import { isNarrationUnlocked, onNarrationUnlock, ttsSupported, unlockNarration } from "../narrator.ts";
 import { ROLE_INFO, TURN_PROMPT } from "../roleInfo.ts";
@@ -36,6 +37,7 @@ export function GameScreen({ room, view }: Props) {
   const dark = phase.kind === "NIGHT" || (phase.kind === "SETUP" && phase.step !== "LOOK_ROLE" && phase.step !== "WAKE");
 
   const hold = useHoldToReveal();
+  const [snakeOpen, setSnakeOpen] = useState(false);
 
   if (hold.open) {
     return (
@@ -55,10 +57,18 @@ export function GameScreen({ room, view }: Props) {
       {view.me.isNarrator && <NarratorBar />}
       {!game.me.alive && phase.kind !== "GAME_OVER" && (
         <div className="banner dead">
+          <div className="dead-title">☠ VEFAT ETTİN</div>
           {view.me.isNarrator
-            ? "Öldün. Anlatıcı sensin: anonslar ve müzik bu telefondan çaldığı için telefonunu açık tut."
-            : "Öldün. Artık oy veremezsin; istersen telefonunu kapatabilirsin."}
+            ? "Anlatıcı sensin: anonslar ve müzik bu telefondan çaldığı için telefonunu açık tut."
+            : "Artık oy veremezsin; istersen telefonunu kapatabilirsin."}
+          <div className="dead-actions">
+            <button className="btn small-btn" onClick={() => setSnakeOpen(true)}>🐍 Yılan oyna</button>
+            {view.snakeBest && <span className="muted">En yüksek: {view.snakeBest.name} — {view.snakeBest.score}</span>}
+          </div>
         </div>
+      )}
+      {snakeOpen && !game.me.alive && (
+        <Snake best={view.snakeBest} onScore={(score) => score > 0 && room.send({ t: "SNAKE_SCORE", score })} onClose={() => setSnakeOpen(false)} />
       )}
 
       <div className="phase-fade" key={phaseKey(phase)}>

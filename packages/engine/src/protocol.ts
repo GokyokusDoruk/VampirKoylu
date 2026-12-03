@@ -57,6 +57,7 @@ export type ClientMessage =
   | { t: "KICK"; playerId: PlayerId }
   | { t: "LEAVE" }
   | { t: "NARRATION_DONE"; clip: ClipId }
+  | { t: "SNAKE_SCORE"; score: number }
   | { t: "GAME"; action: GameAction };
 
 /** Oyuncunun oyun içi niyeti; sunucu `by` ve `now` ekleyip GameEvent'e çevirir. */
@@ -114,6 +115,8 @@ export interface PlayerView {
   game: GameView | null;
   /** Yalnızca anlatıcı telefonda dolu: şu an çalması gereken müzik (yeniden bağlanınca da doğru parça). */
   music: MusicPlan | null;
+  /** Ölülerin yılan oyunundaki en yüksek skor (bu oyun için). */
+  snakeBest: { name: string; score: number } | null;
 }
 
 export interface GameView {
