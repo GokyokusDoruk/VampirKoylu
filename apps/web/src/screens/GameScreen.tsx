@@ -127,6 +127,18 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
           </Center>
         );
       }
+      if (phase.step === "LOVERS_LOOK" && phase.reveal) {
+        return (
+          <Center>
+            <h1 className="title">Sevgilinle tanış</h1>
+            <PeopleRow ids={phase.reveal} name={name} avatarOf={avatarOf} />
+            <button className="btn primary big" disabled={phase.acknowledged} onClick={() => act({ type: "ACK_ROLE" })}>
+              {phase.acknowledged ? "Diğerleri bekleniyor…" : "Gördüm"}
+            </button>
+            <Countdown ms={left} />
+          </Center>
+        );
+      }
       if (phase.step === "WAKE") return <Center><h1 className="title">Gözlerini aç</h1></Center>;
       return <EyesClosed />;
     }

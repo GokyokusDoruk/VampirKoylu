@@ -60,7 +60,7 @@ describe("tanışma gecesi", () => {
     expect(isDay(1)(s)).toBe(true);
   });
 
-  it("Sevgililer için sesli adım yok; partnerlerini rol kartlarında görürler", () => {
+  it("Sevgililer vampirlerden sonra gözünü açıp birbirini tanır; Sevgili yoksa adım atlanır", () => {
     let s = newGame({ v: "VAMPIR", a: "SEVGILI", b: "SEVGILI", k: "KOYLU", d: "DUKTUR" });
     expect(viewFor(s, "a")!.me.knownAllies).toEqual(["b"]);
     expect(viewFor(s, "k")!.me.knownAllies).toEqual([]);
@@ -69,7 +69,14 @@ describe("tanışma gecesi", () => {
       steps.push(s.phase.step);
       s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state;
     }
-    expect(steps).toEqual(["LOOK_ROLE", "EYES_CLOSE", "VAMPIRES_LOOK", "VAMPIRES_SLEEP", "WAKE"]);
+    expect(steps).toEqual(["LOOK_ROLE", "EYES_CLOSE", "VAMPIRES_LOOK", "VAMPIRES_SLEEP", "LOVERS_LOOK", "LOVERS_SLEEP", "WAKE"]);
+  });
+
+  it("Sevgililer bakış adımında birbirini görür, diğerleri görmez", () => {
+    let s = newGame({ v: "VAMPIR", a: "SEVGILI", b: "SEVGILI", k: "KOYLU", d: "DUKTUR" });
+    s = until(s, (x) => x.phase.kind === "SETUP" && x.phase.step === "LOVERS_LOOK");
+    expect(viewFor(s, "a")!.phase).toMatchObject({ reveal: ["b"] });
+    expect(viewFor(s, "v")!.phase).toMatchObject({ reveal: null });
   });
 
   it("vampirler bakış adımında birbirini görür", () => {

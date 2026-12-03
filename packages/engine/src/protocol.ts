@@ -138,7 +138,7 @@ export type PhaseView =
       endsAt: Millis;
       /** LOOK_ROLE'de rol onayı; bakış adımlarında o adımın "Gördüm"ü. */
       acknowledged: boolean;
-      /** VAMPIRES_LOOK sırasında yalnızca vampirlere. */
+      /** VAMPIRES_LOOK sırasında yalnızca vampirlere, LOVERS_LOOK sırasında yalnızca Sevgililere. */
       reveal: PlayerId[] | null;
     }
   | {

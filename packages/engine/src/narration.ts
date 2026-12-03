@@ -11,6 +11,7 @@ export type ClipId =
   | "VOTE_CLOSED" //        "Gündüz oylama bitti"
   | "NIGHT_START" //        "Gece başlıyor. Gözleri kapatalım."
   | "VAMPIRES_WAKE" //      tanışma gecesi
+  | "LOVERS_WAKE" //        tanışma gecesi (Sevgili varsa)
   | "EYES_CLOSE" //         "Herkes gözünü kapatsın" (tanışma gecesi)
   | "SETUP_WAKE" //         "Herkes gözünü açsın" (tanışma gecesi sonu)
   | "NIGHT_END" //          "Herkes gözünü açsın. Gece bitti."
@@ -87,6 +88,7 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   VOTE_CLOSED: "Gündüz oylama bitti.",
   NIGHT_START: "Gece başlıyor. Gözleri kapatalım.",
   VAMPIRES_WAKE: "Vampirler gözünü açsın.",
+  LOVERS_WAKE: "Sevgililer gözünü açsın.",
   EYES_CLOSE: CLOSE_EYES,
   SETUP_WAKE: "Herkes gözünü açsın.",
   NIGHT_END: "Herkes gözünü açsın. Gece bitti.",

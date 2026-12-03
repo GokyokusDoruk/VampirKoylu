@@ -260,7 +260,7 @@ function narrationDone(state: GameState, clip: ClipId, now: Millis): void {
       else if (p.stage === "CLOSE") finish(`TURN_SLEEP_${p.turn}`);
       return;
     case "SETUP":
-      if (p.step === "EYES_CLOSE" || p.step === "VAMPIRES_SLEEP" || p.step === "WAKE") finish(SETUP_CLIP[p.step], MIN_SCREEN_MS);
+      if (p.step === "EYES_CLOSE" || p.step === "VAMPIRES_SLEEP" || p.step === "LOVERS_SLEEP" || p.step === "WAKE") finish(SETUP_CLIP[p.step], MIN_SCREEN_MS);
       return;
     case "DAY":
       if (p.stage === "INTRO") finish("DAY_START", READ_MS);
@@ -281,16 +281,19 @@ const SETUP_CLIP: Record<SetupStep, ClipId | null> = {
   EYES_CLOSE: "NIGHT_START",
   VAMPIRES_LOOK: "VAMPIRES_WAKE",
   VAMPIRES_SLEEP: "EYES_CLOSE",
+  LOVERS_LOOK: "LOVERS_WAKE",
+  LOVERS_SLEEP: "EYES_CLOSE",
   WAKE: "SETUP_WAKE",
 };
 
-const SETUP_ORDER: readonly SetupStep[] = ["LOOK_ROLE", "EYES_CLOSE", "VAMPIRES_LOOK", "VAMPIRES_SLEEP", "WAKE"];
+const SETUP_ORDER: readonly SetupStep[] = ["LOOK_ROLE", "EYES_CLOSE", "VAMPIRES_LOOK", "VAMPIRES_SLEEP", "LOVERS_LOOK", "LOVERS_SLEEP", "WAKE"];
 
 function enterSetup(state: GameState, step: SetupStep, now: Millis, effects: Effect[]): void {
   const clip = SETUP_CLIP[step];
   let duration: Millis;
   if (step === "LOOK_ROLE") duration = state.config.roleLookMaxMs;
   else if (step === "VAMPIRES_LOOK") duration = clipMs(state, "VAMPIRES_WAKE") + state.config.setupLookMs;
+  else if (step === "LOVERS_LOOK") duration = clipMs(state, "LOVERS_WAKE") + state.config.setupLookMs;
   else duration = announceTimeoutMs(state, clip!);
   state.lookAcks = [];
   setPhase(state, { kind: "SETUP", step, endsAt: now + duration }, now);
@@ -298,14 +301,17 @@ function enterSetup(state: GameState, step: SetupStep, now: Millis, effects: Eff
 }
 
 function advanceSetup(state: GameState, step: SetupStep, now: Millis, effects: Effect[]): void {
-  const next = SETUP_ORDER[SETUP_ORDER.indexOf(step) + 1];
+  let next = SETUP_ORDER[SETUP_ORDER.indexOf(step) + 1];
+  // Sevgili yoksa sevgililer adımları atlanır.
+  const hasLovers = Object.values(state.players).some((pl) => pl.role === "SEVGILI");
+  while (next && !hasLovers && (next === "LOVERS_LOOK" || next === "LOVERS_SLEEP")) next = SETUP_ORDER[SETUP_ORDER.indexOf(next) + 1];
   if (next) return enterSetup(state, next, now, effects);
   startDay(state, 1, now, effects);
 }
 
 function ackRole(state: GameState, by: PlayerId, now: Millis): void {
   const p = state.phase;
-  if (p.kind === "SETUP" && p.step === "VAMPIRES_LOOK") return ackLook(state, p, by, now);
+  if (p.kind === "SETUP" && (p.step === "VAMPIRES_LOOK" || p.step === "LOVERS_LOOK")) return ackLook(state, p, by, now);
   if (p.kind !== "SETUP" || p.step !== "LOOK_ROLE") throw new GameError("Şu an rol onayı beklenmiyor");
   requirePlayer(state, by);
   if (!state.acknowledged.includes(by)) state.acknowledged.push(by);
@@ -316,7 +322,9 @@ function ackRole(state: GameState, by: PlayerId, now: Millis): void {
 
 /** Vampirler birbirini görünce "Gördüm" der; hepsi deyince adım beklemeden biter. */
 export function lookers(state: GameState, step: SetupStep): PlayerId[] {
-  return step === "VAMPIRES_LOOK" ? state.order.filter((id) => state.players[id]!.role === "VAMPIR") : [];
+  if (step === "VAMPIRES_LOOK") return state.order.filter((id) => state.players[id]!.role === "VAMPIR");
+  if (step === "LOVERS_LOOK") return state.order.filter((id) => state.players[id]!.role === "SEVGILI");
+  return [];
 }
 
 function ackLook(state: GameState, p: Extract<Phase, { kind: "SETUP" }>, by: PlayerId, now: Millis): void {
@@ -325,7 +333,7 @@ function ackLook(state: GameState, p: Extract<Phase, { kind: "SETUP" }>, by: Pla
   state.lookAcks ??= [];
   if (!state.lookAcks.includes(by)) state.lookAcks.push(by);
   if (group.every((id) => state.lookAcks!.includes(id))) {
-    p.endsAt = Math.max(now, state.phaseStartedAt + clipMs(state, "VAMPIRES_WAKE"));
+    p.endsAt = Math.max(now, state.phaseStartedAt + clipMs(state, p.step === "LOVERS_LOOK" ? "LOVERS_WAKE" : "VAMPIRES_WAKE"));
   }
 }
 

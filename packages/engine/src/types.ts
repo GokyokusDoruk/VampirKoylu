@@ -149,6 +149,8 @@ export type SetupStep =
   | "EYES_CLOSE"
   | "VAMPIRES_LOOK"
   | "VAMPIRES_SLEEP"
+  | "LOVERS_LOOK"
+  | "LOVERS_SLEEP"
   | "WAKE";
 
 export type NightStage = "ANNOUNCE" | "ACT" | "CLOSE";

@@ -48,8 +48,8 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
   switch (p.kind) {
     case "SETUP": {
       let reveal: PlayerId[] | null = null;
-      if (p.step === "VAMPIRES_LOOK" && me.role === "VAMPIR") reveal = knownAllies(state, playerId);
-      const look = p.step === "VAMPIRES_LOOK";
+      if ((p.step === "VAMPIRES_LOOK" && me.role === "VAMPIR") || (p.step === "LOVERS_LOOK" && me.role === "SEVGILI")) reveal = knownAllies(state, playerId);
+      const look = p.step === "VAMPIRES_LOOK" || p.step === "LOVERS_LOOK";
       const acknowledged = look ? (state.lookAcks ?? []).includes(playerId) : state.acknowledged.includes(playerId);
       return { kind: "SETUP", step: p.step, endsAt: p.endsAt, acknowledged, reveal };
     }
