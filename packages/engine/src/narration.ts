@@ -26,13 +26,11 @@ export type MusicCue =
   | "DAY_INTRO"
   | "DAY_LOOP"
   | "DOCTOR_THEME"
-  | "POLICE_THEME"
   | "ENISTE_DEATH"
   | "NIGHT_KILL" //       vampirler gece birini öldürmeyi başardı (sabah)
   | "VAMPIRE_DEATH" //    vampir öldü ("VAMPİRDİ" yazısıyla, 15 sn)
   | "APPLAUSE" //         Duktur hayat kurtardı (sabah, yüksek ses)
   | "DRUNK_TURN" //       Sarhoş'un gece turu (1 kez)
-  | "WATCHMAN_THEME" //   Bekçi'nin gece turu (1 kez)
   | "DRUNK_DAY" //        gündüz sarhoş duyurulurken
   | "LOVERS_DEATH" //     "SEVGİLİYDİ" yazısıyla (20 sn)
   | "SURPRISE"; //        Avcı ya da Küçük Enişte vampir olmayan birini götürdü
@@ -42,13 +40,11 @@ export const MUSIC_CUES: readonly MusicCue[] = [
   "DAY_INTRO",
   "DAY_LOOP",
   "DOCTOR_THEME",
-  "POLICE_THEME",
   "NIGHT_KILL",
   "VAMPIRE_DEATH",
   "ENISTE_DEATH",
   "APPLAUSE",
   "DRUNK_TURN",
-  "WATCHMAN_THEME",
   "DRUNK_DAY",
   "LOVERS_DEATH",
   "SURPRISE",

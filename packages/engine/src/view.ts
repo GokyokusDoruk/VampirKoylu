@@ -178,9 +178,7 @@ export function musicFor(state: GameState): MusicPlan | null {
       if (p.stage !== "ACT") return { bed: nightBed, fx: null };
       const ending = (m: MusicState): MusicState => ({ ...m, until: p.endsAt }); // tur biterken kısılarak
       if (p.turn === "DUKTUR") return { bed: ending(loop("DOCTOR_THEME", 1, state.phaseStartedAt)), fx: null };
-      if (p.turn === "POLIS") return { bed: nightBed, fx: ending(once("POLICE_THEME", state.phaseStartedAt)) };
       if (p.turn === "SARHOS") return { bed: nightBed, fx: ending(once("DRUNK_TURN", state.phaseStartedAt)) };
-      if (p.turn === "BEKCI") return { bed: nightBed, fx: ending(once("WATCHMAN_THEME", state.phaseStartedAt)) };
       return { bed: nightBed, fx: null };
     }
     case "VOTE_REVEAL":

@@ -258,11 +258,11 @@ describe("müzik", () => {
     s = until(s, inTurn("DUKTUR", "CLOSE"));
     expect(musicFor(s)!.bed!.cue).toBe("NIGHT_AMBIENCE"); // tur bitince şarkı biter
     s = until(s, inTurn("POLIS"));
-    expect(musicFor(s)).toMatchObject({ bed: { cue: "NIGHT_AMBIENCE", since: nightStart }, fx: { cue: "POLICE_THEME", loop: false, plays: 1 } });
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "NIGHT_AMBIENCE", since: nightStart }, fx: null }); // Polis turunda yalnızca gece ambiyansı
     s = until(s, inTurn("SARHOS"));
     expect(musicFor(s)!.fx).toMatchObject({ cue: "DRUNK_TURN", loop: false, plays: 1 });
     s = until(s, inTurn("BEKCI"));
-    expect(musicFor(s)!.fx).toMatchObject({ cue: "WATCHMAN_THEME", loop: false, plays: 1 });
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "NIGHT_AMBIENCE" }, fx: null }); // Bekçi turunda yalnızca gece ambiyansı
     s = until(s, inTurn("BEKCI", "CLOSE"));
     expect(musicFor(s)!.fx).toBeNull(); // anons sırasında tur şarkısı yok
   });
