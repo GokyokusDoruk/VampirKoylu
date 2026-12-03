@@ -712,7 +712,8 @@ export const FRAME_MS: Record<Exclude<RevealFrame["kind"], "REVENGE">, Millis> =
   VICTIM: 5_000,
   DOTS: 2_000,
   ROLE: 4_000,
-  LOVER: 5_000,
+  LOVER: 6_000,
+  REMORSE: 6_000,
   NO_REVENGE: 3_000,
   ENISTE_TAKES: 3_000,
   TOOK: 5_000,
@@ -814,6 +815,8 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
 
       if (death.cause === "UZUNTU") {
         chain.frames.push({ kind: "LOVER", playerId: victim.id });
+      } else if (death.cause === "AVCI_BEDELI") {
+        chain.frames.push({ kind: "REMORSE", playerId: victim.id }, { kind: "DOTS" }, { kind: "ROLE", playerId: victim.id, category });
       } else if (death.cause === "INTIKAM") {
         chain.frames.push({ kind: "ENISTE_TAKES" }, { kind: "DOTS" }, { kind: "TOOK", playerId: victim.id });
         chain.frames.push({ kind: "ROLE", playerId: victim.id, category });

@@ -97,6 +97,20 @@ describe("ölüm zinciri senaryoları", () => {
     expect(s.players.k2!.alive).toBe(false);
   });
 
+  it("Avcı köylüyü vurursa vicdan azabı sahnesi; Sevgili eşi için kendini öldürür sahnesi", () => {
+    let s = until(newGame(CAST), dayOpen);
+    s = ev(s, { type: "HUNTER_FIRE", by: "a", now: t(s) });
+    s = ev(s, { type: "HUNTER_TARGET", by: "a", target: "k3", now: t(s) });
+    const seen: string[] = [];
+    while (s.phase.kind === "DEATH_CHAIN") {
+      if (s.phase.chain.frame) seen.push(`${s.phase.chain.frame.kind}:${"playerId" in s.phase.chain.frame ? s.phase.chain.frame.playerId : ""}`);
+      if (s.phase.chain.activeRevenge !== null) break;
+      s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state;
+    }
+    expect(seen).toContain("REMORSE:a");
+    expect(seen.indexOf("ROLE:k3")).toBeLessThan(seen.indexOf("REMORSE:a"));
+  });
+
   it("Z5: Avcı Enişte'yi vurur → Enişte ve Avcı ölür, sonra Enişte (ölü Avcı'yı değil) canlı birini seçer", () => {
     let s = until(newGame(CAST), dayOpen);
     s = ev(s, { type: "HUNTER_FIRE", by: "a", now: t(s) });

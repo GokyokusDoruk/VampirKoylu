@@ -705,7 +705,15 @@ function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null;
       return (
         <Center>
           <Mystery name={name(frame.playerId)} src={avatarOf(frame.playerId)} label="SEVGİLİSİ DE…">
-            <div className="big-banner bad">BU OYUNCU DA ÖLDÜ</div>
+            <div className="big-banner bad">EŞİNİ ÇOK SEVERDİ<br />KENDİNİ ÖLDÜRDÜ</div>
+          </Mystery>
+        </Center>
+      );
+    case "REMORSE":
+      return (
+        <Center>
+          <Mystery name={name(frame.playerId)} src={avatarOf(frame.playerId)} label="AVCI…">
+            <div className="big-banner bad">VİCDAN AZABI YÜZÜNDEN<br />KENDİNİ ÖLDÜRDÜ</div>
           </Mystery>
         </Center>
       );

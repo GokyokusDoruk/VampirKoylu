@@ -172,7 +172,8 @@ export type RevealFrame =
   | { kind: "VICTIM"; playerId: PlayerId } //              Öldürülen oyuncu
   | { kind: "DOTS" } //                                    …
   | { kind: "ROLE"; playerId: PlayerId; category: RevealCategory } // "X KÖYLÜYDÜ"
-  | { kind: "LOVER"; playerId: PlayerId } //               "SEVGİLİSİ DE Y"
+  | { kind: "LOVER"; playerId: PlayerId } //               "SEVGİLİSİ DE Y" — eşini çok severdi, kendini öldürdü
+  | { kind: "REMORSE"; playerId: PlayerId } //             vampir olmayanı vuran Avcı: vicdan azabıyla kendini öldürdü
   | { kind: "REVENGE"; enisteId: PlayerId } //             10 sn geri sayım, Enişte seçer
   | { kind: "NO_REVENGE"; enisteId: PlayerId } //          kimseyi götürmedi
   | { kind: "ENISTE_TAKES" } //                            "Küçük Enişte yanında"
