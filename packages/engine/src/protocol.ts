@@ -1,7 +1,7 @@
 // İstemci ↔ sunucu mesajları ve oyuncuya özel görünüm (docs/02 §4).
 import type { ClipId, MusicPlan } from "./narration.ts";
 import type {
-  GameResult, Millis, NightTurnKind, PlayerId, RevealCategory, RoleId,
+  GameResult, InfoNote, Millis, NightTurnKind, PlayerId, RevealCategory, RoleId,
   RevealFrame, RoomSettings, SeerResult, SetupStep, VoteResult,
 } from "./types.ts";
 
@@ -124,6 +124,8 @@ export interface GameView {
     alive: boolean;
     /** Vampirse diğer vampirler, Sevgiliyse partner. */
     knownAllies: PlayerId[];
+    /** Rolün en son bilgisi (öldürdüğü / kurtardığı / sorguladığı / izlediği). */
+    note: InfoNote | null;
   };
   /** Ölüyse veya oyun bittiyse tüm roller (S6). */
   allRoles: Record<PlayerId, RoleId> | null;

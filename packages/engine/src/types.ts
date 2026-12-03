@@ -25,6 +25,13 @@ export type Team = "VAMPIR" | "KOYLU";
 export type RevealCategory = "VAMPIR" | "KOYLU" | "SEVGILI" | "KUCUK_ENISTE";
 
 /** Polis'in gördüğü sonuç. */
+/** Rolün son bilgisi (basılı tutunca rolün altında görünür); kişiye özeldir. */
+export type InfoNote =
+  | { kind: "KILL"; round: number; target: PlayerId }
+  | { kind: "SAVE"; round: number; target: PlayerId }
+  | { kind: "SEER"; round: number; target: PlayerId; result: "VAMPIR" | "KOYLU" }
+  | { kind: "WATCH"; round: number; target: PlayerId; seen: PlayerId | null };
+
 export type SeerResult = "VAMPIR" | "KOYLU";
 
 /** Gece sırası (docs/01 §3.6). Bekçi sonuçları diğer ziyaretlere bağlı olduğu için en sonda. */
@@ -251,6 +258,8 @@ export interface GameState {
   round: number;
   day: DayState | null;
   night: NightRecord | null;
+  /** Her oyuncunun en son aldığı rol bilgisi (eski kayıtlarda yok). */
+  notes?: Record<PlayerId, InfoNote>;
   /** "Üst üste aynı kişi" kısıtları için önceki gecenin hedefleri. */
   lastProtected: PlayerId | null;
   lastDrunk: PlayerId | null;

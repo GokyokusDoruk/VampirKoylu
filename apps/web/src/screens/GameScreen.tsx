@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
 import { KeepAwake } from "@capacitor-community/keep-awake";
-import { MUSIC_CUES, REVEAL_LABELS, ROLES, SKIP_VOTE, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
+import { MUSIC_CUES, REVEAL_LABELS, ROLES, SKIP_VOTE, type InfoNote, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
 import { music } from "../music.ts";
 import { isNarrationUnlocked, onNarrationUnlock, ttsSupported, unlockNarration } from "../narrator.ts";
@@ -42,6 +42,7 @@ export function GameScreen({ room, view }: Props) {
       <main className="screen center role-only" {...hold.handlers}>
         <div className={`role-only-name${ROLES[game.me.role].team === "VAMPIR" ? " vamp" : ""}`}>{ROLES[game.me.role].label}</div>
         <p className="role-only-desc">{ROLE_INFO[game.me.role]}</p>
+        {game.me.note && <p className="role-only-note">{noteText(game.me.note, (id) => byId(id)?.name ?? "?")}</p>}
         {game.me.role === "SEVGILI" &&
           game.me.knownAllies.map((id) => <PartnerLine key={id} name={byId(id)?.name ?? "?"} avatar={avatarOf(id)} />)}
       </main>
@@ -737,6 +738,23 @@ function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null;
  * Ekranda boş bir yere basılı tutunca (düğme, seçim kartı vb. dışında) yalnızca oyuncunun rolü görünür;
  * parmak kalkınca ekran geri gelir.
  */
+/** Rolün son bilgisi, rolün altında tek satır. */
+function noteText(n: InfoNote, name: (id: PlayerId) => string): string {
+  const head = `Gece ${n.round}: `;
+  switch (n.kind) {
+    case "KILL":
+      return `${head}${name(n.target)} adlı oyuncuyu hedef aldın`;
+    case "SAVE":
+      return `${head}${name(n.target)} adlı oyuncuyu kurtardın`;
+    case "SEER":
+      return `${head}${name(n.target)} ${n.result === "VAMPIR" ? "vampirdi" : "köylüydü"}`;
+    case "WATCH":
+      return n.seen
+        ? `${head}${name(n.target)} adlı oyuncuya ${name(n.seen)} uğradı`
+        : `${head}${name(n.target)} adlı oyuncuya kimse uğramadı`;
+  }
+}
+
 function useHoldToReveal() {
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);

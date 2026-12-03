@@ -469,3 +469,23 @@ describe("ölü rolün turu canlı gibi görünür", () => {
     expect(new Set(lengths).size).toBeGreaterThan(5);
   });
 });
+
+describe("rol notu (basılı tutunca görünen son bilgi)", () => {
+  it("Polis, Duktur, Bekçi ve Vampir son bilgisini sonraki turlarda da görür", () => {
+    let s = toFirstNight(newGame(BASIC));
+    s = pickConfirm(s, "v", "k");
+    s = until(s, inTurn("DUKTUR"));
+    s = pickConfirm(s, "d", "e");
+    s = until(s, inTurn("POLIS"));
+    s = pickConfirm(s, "p", "v");
+    s = until(s, inTurn("BEKCI"));
+    s = pickConfirm(s, "b", "k");
+    s = until(s, isDay(2));
+    const note = (id: string) => viewFor(s, id)!.me.note;
+    expect(note("v")).toMatchObject({ kind: "KILL", target: "k" });
+    expect(note("d")).toMatchObject({ kind: "SAVE", target: "e" });
+    expect(note("p")).toMatchObject({ kind: "SEER", target: "v", result: "VAMPIR" });
+    expect(note("b")).toMatchObject({ kind: "WATCH", target: "k", seen: "v" });
+    expect(note("k")).toBeNull();
+  });
+});

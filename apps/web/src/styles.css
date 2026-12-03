@@ -349,3 +349,4 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 /* Sabit alt düğme: pasifken de opak kalsın, arkasındaki liste yazıları sızmasın */
 .btn.sticky-bottom:disabled { opacity: 1; background: #3a1620; border-color: var(--line); color: #b9a9ad; }
 .btn.sticky-bottom { z-index: 2; }
+.role-only-note { margin: 4px auto 0; max-width: 320px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); color: var(--moon); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }

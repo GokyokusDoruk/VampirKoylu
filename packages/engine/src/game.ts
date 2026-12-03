@@ -600,10 +600,20 @@ function nightConfirm(state: GameState, by: PlayerId, now: Millis): void {
     if (turnActors(state, "VAMPIR").every((v) => night.confirmed!.includes(v))) startLastCall(p, now, state.config.lastCallMs);
     return;
   }
-  if (p.turn === "DUKTUR") night.protect = target;
-  if (p.turn === "POLIS") night.seer = { target, result: ROLES[state.players[target]!.role].seer };
+  state.notes ??= {};
+  if (p.turn === "DUKTUR") {
+    night.protect = target;
+    state.notes[by] = { kind: "SAVE", round: night.round, target };
+  }
+  if (p.turn === "POLIS") {
+    night.seer = { target, result: ROLES[state.players[target]!.role].seer };
+    state.notes[by] = { kind: "SEER", round: night.round, target, result: night.seer.result };
+  }
   if (p.turn === "SARHOS") night.drunk = target;
-  if (p.turn === "BEKCI") night.watch = { target, seen: pickVisitor(state, night, target, by) };
+  if (p.turn === "BEKCI") {
+    night.watch = { target, seen: pickVisitor(state, night, target, by) };
+    state.notes[by] = { kind: "WATCH", round: night.round, target, seen: night.watch.seen };
+  }
   startLastCall(p, now, state.config.roleLastCallMs);
 }
 
@@ -628,6 +638,7 @@ function finalizeVampires(state: GameState): void {
     night.vampireTarget = rng.pick(options);
     night.attackingVampire = rng.pick(voters);
     state.rng = rng.state;
+    noteKill(state, night, voters);
     return;
   }
   const best = Math.max(...[...tally.values()].map((vs) => vs.length));
@@ -636,6 +647,13 @@ function finalizeVampires(state: GameState): void {
   night.vampireTarget = target;
   night.attackingVampire = rng.pick(tally.get(target)!);
   state.rng = rng.state;
+  noteKill(state, night, voters);
+}
+
+function noteKill(state: GameState, night: NightRecord, voters: PlayerId[]): void {
+  if (!night.vampireTarget) return;
+  state.notes ??= {};
+  for (const v of voters) state.notes[v] = { kind: "KILL", round: night.round, target: night.vampireTarget };
 }
 
 /** Bekçi: hedefe bu gece gelenlerden rastgele biri (Bekçi turu en sonda olduğu için tüm ziyaretler bellidir). */
