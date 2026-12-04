@@ -62,6 +62,9 @@ export function LobbyScreen({ room, onLeave }: Props) {
     return (
       <main className="screen center">
         <p className="muted pulse">Odaya bağlanılıyor…</p>
+        <button className="btn" onClick={onLeave}>
+          Vazgeç
+        </button>
       </main>
     );
   }
