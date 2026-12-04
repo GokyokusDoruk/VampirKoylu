@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { Intro } from "./Intro.tsx";
 import { HomeScreen } from "./screens/HomeScreen.tsx";
 import { GameScreen } from "./screens/GameScreen.tsx";
 import { LobbyScreen } from "./screens/LobbyScreen.tsx";
@@ -13,6 +14,8 @@ export function App() {
   const [editing, setEditing] = useState(false);
   const [session, setSession] = useState<Session | null>(loadSession);
   const [notice, setNotice] = useState<string | null>(null);
+  const [intro, setIntro] = useState(true);
+  const endIntro = useCallback(() => setIntro(false), []);
 
   const startSession = (s: Session) => {
     saveSession(s);
@@ -26,6 +29,7 @@ export function App() {
     if (location.search) history.replaceState(null, "", "/");
   }, []);
 
+  if (intro) return <Intro onDone={endIntro} />;
   if (!profile || editing) {
     return (
       <ProfileScreen
