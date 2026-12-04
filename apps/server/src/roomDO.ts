@@ -80,7 +80,8 @@ export class RoomDO extends DurableObject<Env> {
 
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get("Upgrade") !== "websocket") return new Response("WebSocket bekleniyor", { status: 426 });
-    if (!this.room) return new Response("Oda yok", { status: 404 });
+    // Oda yoksa da bağlantıyı kabul et: ilk mesajda "Oda kapandı" (4002) ile kapanır,
+    // böylece eski oturumu kayıtlı telefon sonsuza kadar yeniden bağlanmayı denemez.
     const pair = new WebSocketPair();
     const server = pair[1];
     this.ctx.acceptWebSocket(server);
