@@ -81,7 +81,6 @@ export function LobbyScreen({ room, onLeave }: Props) {
   return (
     <main className="screen lobby">
       {conn !== "open" && <div className="banner warn">Bağlantı koptu, yeniden bağlanılıyor…</div>}
-      <div className="banner test">TEST SÜRÜMÜ — sorun görürsen not al, masada konuşalım</div>
 
       <header className="room-code">
         <span className="label">ODA KODU</span>
