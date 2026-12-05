@@ -99,7 +99,7 @@ Her bakış adımı sabit süredir (öneri 10 sn) ve **erken bitmez** (§6.2).
 
 ### 3.4 DAY (gündüz)
 
-- Gündüz başında `DAY_INTRO` sesi çalar (en fazla 10 sn) → ekranlarda **GÜNDÜZ BAŞLADI** → sayaç başlar ve `DAY_LOOP` %50 seste döngüde çalar (docs/02 §8).
+- Gündüz başında ekranlarda **GÜNDÜZ BAŞLADI** → sayaç başlar. Gündüz tartışmasında müzik çalmaz (yalnızca sarhoş duyurusunda sarhoş şarkısı).
 - Sayaç **2 dakika** (host değiştirebilir). Anons: "Tartışma başlasın".
 - Sayaç boyunca her canlı ve sarhoş olmayan oyuncu **bir kez** oy verir; **oy geri alınamaz**.
 - Açık oylama: kim kime oy verdiği canlı görünür. Kapalı oylama: yalnızca "X kişi oy verdi" görünür, kimin kime verdiği hiç gösterilmez.
@@ -115,7 +115,7 @@ Her bakış adımı sabit süredir (öneri 10 sn) ve **erken bitmez** (§6.2).
 
 1. Sayaç biter → oylar sayılır.
 2. En çok oyu alan **tek kişi** varsa: tüm ekranlarda fotoğrafı + adı, gerilim şarkısı (`DOCTOR_THEME`) ~8 sn çalar → ardından rolü (KÜÇÜK ENİŞTE / SEVGİLİ / KÖYLÜ / VAMPİR) → DEATH_CHAIN.
-3. Eşitlik veya hiç oy yok: "Kimse ölmedi".
+3. Eşitlik: eşit oyu alanlar (varsa "Kimse ölmesin" dahil) arasından tohumlu RNG ile biri seçilir, herkesin şansı eşittir; ekranda "OYLAR EŞİT — KURA ÇEKİLDİ" yazar. Hiç oy yoksa: "Kimse ölmedi".
 4. WIN_CHECK → "Geceye geçiliyor" → NIGHT.
 
 ### 3.6 NIGHT — sıralı turlar
@@ -278,6 +278,9 @@ Açık soru kalmadı — Task 1 tamamlandı.
   - Köylü / Vampir: Öldürülen oyuncu → … → "X KÖYLÜYDÜ / VAMPİRDİ" → "OYUNA VEDA ETTİ X" → "Yaşayan vampir sayısı: N"
   - Sevgili: … → "X SEVGİLİYDİ" → "SEVGİLİSİ DE Y" → "OYUNA VEDA ETTİLER X ve Y" → sayı
   - Küçük Enişte: … → "X KÜÇÜK ENİŞTEYDİ" → herkeste **10 sn** geri sayım (seçim yapılınca biter) → "Küçük Enişte yanında" → … → "Z götürdü" → "OYUNA VEDA ETTİLER X ve Z" → sayı. Seçmezse "kimseyi götürmedi".
+  - Avcı vampir olmayanı vurursa: "X KÖYLÜYDÜ" → Avcı için "VİCDAN AZABINA YENİLDİ VE O DA ÖLDÜ" → rolü → veda listesinde "Köylü = X" ve "Avcı = A".
+  - Sevgilinin biri ölünce diğeri: "Y DAYANAMADI VE KENDİNİ ÖLDÜRDÜ" → veda listesinde iki satır "Sevgili = …".
+  - Veda ekranı her ölümde "Rol = Oyuncu adı" satırlarıyla verilir; her satırın üstünde oyuncunun profil resmi durur.
   - Linçte "Öldürülen oyuncu" sahnesi gerilim adımında gösterildiği için zincir "…" ile başlar.
 - **Basılı tut:** Oyun ekranında boş bir yere basılı tutan oyuncu yalnızca kendi rolünü görür.
 - **Ölüler** telefonlarını kapatabilir (anlatıcı telefon hariç).

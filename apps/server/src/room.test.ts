@@ -113,7 +113,7 @@ describe("görünüm", () => {
   });
 });
 
-import { applyGameEvent, kickFromGame, playAgain, startGame } from "./room.ts";
+import { applyGameEvent, kickFromGame, playAgain, recordSnake, startGame } from "./room.ts";
 
 describe("oyun başlatma", () => {
   const four = () => add(add(add(lobby(), "p1", "Ece"), "p2", "Can"), "p3", "Ali");
@@ -207,5 +207,41 @@ describe("Yedek Polis devri", () => {
     const started = startGame(eleven(), "host", 0, 7, "g1");
     if (!started.ok) throw new Error(started.message);
     expect(finish(started.value.room, false).forcedPolis).toBeNull();
+  });
+});
+
+describe("ölülerin yılan oyunu", () => {
+  const started = () => {
+    const r = startGame(add(add(add(lobby(), "p1", "Ece"), "p2", "Can"), "p3", "Ali"), "host", 0, 1, "g");
+    if (!r.ok) throw new Error(r.message);
+    return r.value.room;
+  };
+  const kill = (room: RoomRecord, id: string): RoomRecord => ({
+    ...room,
+    game: { ...room.game!, players: { ...room.game!.players, [id]: { ...room.game!.players[id]!, alive: false } } },
+  });
+
+  it("canlı oyuncunun skoru kabul edilmez", () => {
+    expect(recordSnake(started(), "p1", 5).ok).toBe(false);
+  });
+
+  it("ölünün skoru en yüksek skor olarak adıyla görünür; rekor düşmez", () => {
+    let room = kill(kill(started(), "p1"), "p2");
+    let r = recordSnake(room, "p1", 7);
+    if (!r.ok) throw new Error(r.message);
+    room = r.value;
+    r = recordSnake(room, "p2", 3);
+    if (!r.ok) throw new Error(r.message);
+    expect(roomView(r.value, "p3", always).snakeBest).toEqual({ name: "Ece", score: 7 });
+    r = recordSnake(r.value, "p2", 9);
+    if (!r.ok) throw new Error(r.message);
+    expect(roomView(r.value, "p3", always).snakeBest).toEqual({ name: "Can", score: 9 });
+  });
+
+  it("geçersiz skor reddedilir", () => {
+    const room = kill(started(), "p1");
+    expect(recordSnake(room, "p1", -1).ok).toBe(false);
+    expect(recordSnake(room, "p1", 1.5).ok).toBe(false);
+    expect(recordSnake(room, "p1", 99999).ok).toBe(false);
   });
 });

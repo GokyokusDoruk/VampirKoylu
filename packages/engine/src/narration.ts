@@ -11,6 +11,7 @@ export type ClipId =
   | "VOTE_CLOSED" //        "Gündüz oylama bitti"
   | "NIGHT_START" //        "Gece başlıyor. Gözleri kapatalım."
   | "VAMPIRES_WAKE" //      tanışma gecesi
+  | "LOVERS_WAKE" //        tanışma gecesi (Sevgili varsa)
   | "EYES_CLOSE" //         "Herkes gözünü kapatsın" (tanışma gecesi)
   | "SETUP_WAKE" //         "Herkes gözünü açsın" (tanışma gecesi sonu)
   | "NIGHT_END" //          "Herkes gözünü açsın. Gece bitti."
@@ -22,32 +23,24 @@ export type ClipId =
 /** Anlatıcı telefonda oda kurucusunun seçtiği dosyalarla doldurulan müzik yuvaları. */
 export type MusicCue =
   | "NIGHT_AMBIENCE"
-  | "DAY_INTRO"
-  | "DAY_LOOP"
   | "DOCTOR_THEME"
-  | "POLICE_THEME"
   | "ENISTE_DEATH"
   | "NIGHT_KILL" //       vampirler gece birini öldürmeyi başardı (sabah)
-  | "VAMPIRE_DEATH" //    vampir öldü ("VAMPİRDİ" yazısıyla, 15 sn)
+  | "VAMPIRE_DEATH" //    vampir öldü ("VAMPİRDİ" yazısıyla, 11,25 sn; son 5 sn yavaşça kısılır)
   | "APPLAUSE" //         Duktur hayat kurtardı (sabah, yüksek ses)
   | "DRUNK_TURN" //       Sarhoş'un gece turu (1 kez)
-  | "WATCHMAN_THEME" //   Bekçi'nin gece turu (1 kez)
   | "DRUNK_DAY" //        gündüz sarhoş duyurulurken
   | "LOVERS_DEATH" //     "SEVGİLİYDİ" yazısıyla (20 sn)
   | "SURPRISE"; //        Avcı ya da Küçük Enişte vampir olmayan birini götürdü
 
 export const MUSIC_CUES: readonly MusicCue[] = [
   "NIGHT_AMBIENCE",
-  "DAY_INTRO",
-  "DAY_LOOP",
   "DOCTOR_THEME",
-  "POLICE_THEME",
   "NIGHT_KILL",
   "VAMPIRE_DEATH",
   "ENISTE_DEATH",
   "APPLAUSE",
   "DRUNK_TURN",
-  "WATCHMAN_THEME",
   "DRUNK_DAY",
   "LOVERS_DEATH",
   "SURPRISE",
@@ -87,6 +80,7 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   VOTE_CLOSED: "Gündüz oylama bitti.",
   NIGHT_START: "Gece başlıyor. Gözleri kapatalım.",
   VAMPIRES_WAKE: "Vampirler gözünü açsın.",
+  LOVERS_WAKE: "Sevgililer gözünü açsın.",
   EYES_CLOSE: CLOSE_EYES,
   SETUP_WAKE: "Herkes gözünü açsın.",
   NIGHT_END: "Herkes gözünü açsın. Gece bitti.",

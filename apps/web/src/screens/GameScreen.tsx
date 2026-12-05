@@ -3,6 +3,8 @@ import { Capacitor } from "@capacitor/core";
 import { KeepAwake } from "@capacitor-community/keep-awake";
 import { MUSIC_CUES, REVEAL_LABELS, ROLES, SKIP_VOTE, type InfoNote, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
+import { Snake } from "../Snake.tsx";
+import { BigFace, Mystery } from "../Mystery.tsx";
 import { music } from "../music.ts";
 import { isNarrationUnlocked, onNarrationUnlock, ttsSupported, unlockNarration } from "../narrator.ts";
 import { ROLE_INFO, TURN_PROMPT } from "../roleInfo.ts";
@@ -36,6 +38,7 @@ export function GameScreen({ room, view }: Props) {
   const dark = phase.kind === "NIGHT" || (phase.kind === "SETUP" && phase.step !== "LOOK_ROLE" && phase.step !== "WAKE");
 
   const hold = useHoldToReveal();
+  const [snakeOpen, setSnakeOpen] = useState(false);
 
   if (hold.open) {
     return (
@@ -55,10 +58,18 @@ export function GameScreen({ room, view }: Props) {
       {view.me.isNarrator && <NarratorBar />}
       {!game.me.alive && phase.kind !== "GAME_OVER" && (
         <div className="banner dead">
+          <div className="dead-title">☠ VEFAT ETTİN</div>
           {view.me.isNarrator
-            ? "Öldün. Anlatıcı sensin: anonslar ve müzik bu telefondan çaldığı için telefonunu açık tut."
-            : "Öldün. Artık oy veremezsin; istersen telefonunu kapatabilirsin."}
+            ? "Anlatıcı sensin: anonslar ve müzik bu telefondan çaldığı için telefonunu açık tut."
+            : "Artık oy veremezsin; istersen telefonunu kapatabilirsin."}
+          <div className="dead-actions">
+            <button className="btn small-btn" onClick={() => setSnakeOpen(true)}>🐍 Yılan oyna</button>
+            {view.snakeBest && <span className="muted">En yüksek: {view.snakeBest.name} — {view.snakeBest.score}</span>}
+          </div>
         </div>
+      )}
+      {snakeOpen && !game.me.alive && (
+        <Snake best={view.snakeBest} onScore={(score) => score > 0 && room.send({ t: "SNAKE_SCORE", score })} onClose={() => setSnakeOpen(false)} />
       )}
 
       <div className="phase-fade" key={phaseKey(phase)}>
@@ -120,6 +131,18 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
             <h1 className="title">Diğer vampirlerle tanış</h1>
             <PeopleRow ids={phase.reveal} name={name} avatarOf={avatarOf} />
             {phase.reveal.length === 0 && <p className="muted">Bu oyunda tek vampir sensin.</p>}
+            <button className="btn primary big" disabled={phase.acknowledged} onClick={() => act({ type: "ACK_ROLE" })}>
+              {phase.acknowledged ? "Diğerleri bekleniyor…" : "Gördüm"}
+            </button>
+            <Countdown ms={left} />
+          </Center>
+        );
+      }
+      if (phase.step === "LOVERS_LOOK" && phase.reveal) {
+        return (
+          <Center>
+            <h1 className="title">Sevgilinle tanış</h1>
+            <PeopleRow ids={phase.reveal} name={name} avatarOf={avatarOf} />
             <button className="btn primary big" disabled={phase.acknowledged} onClick={() => act({ type: "ACK_ROLE" })}>
               {phase.acknowledged ? "Diğerleri bekleniyor…" : "Gördüm"}
             </button>
@@ -331,17 +354,16 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
       if (r.kind === "ELIMINATED" && phase.stage === "SUSPENSE") {
         return (
           <Center>
-            <p className="lead">Köy kararını verdi…</p>
-            <Avatar name={name(r.target)} src={avatarOf(r.target)} size={150} />
-            <h1 className="title big-title">{name(r.target)}</h1>
-            {Object.keys(r.counts).length > 0 && <p className="muted">{r.counts[r.target]} oy</p>}
+            <Mystery name={name(r.target)} src={avatarOf(r.target)} label={r.drawn ? "OYLAR EŞİT — KURA ÇEKİLDİ…" : "KÖY KARARINI VERDİ…"}>
+              {Object.keys(r.counts).length > 0 && <p className="muted">{r.counts[r.target]} oy</p>}
+            </Mystery>
           </Center>
         );
       }
       return (
         <Center>
           <h1 className="title">
-            {r.kind === "TIE" ? "Oylar eşit" : r.kind === "NO_VOTES" ? "Kimse oy vermedi" : r.kind === "SKIPPED" ? "Köy kimse ölmesin dedi" : "Karar verildi"}
+            {r.kind === "TIE" ? "Oylar eşit" : r.kind === "NO_VOTES" ? "Kimse oy vermedi" : r.kind === "SKIPPED" ? (r.drawn ? "Oylar eşitti, kura: kimse ölmesin" : "Köy kimse ölmesin dedi") : "Karar verildi"}
           </h1>
           <p className="lead">Bugün kimse ölmedi.</p>
           {(r.kind === "TIE" || r.kind === "SKIPPED") && Object.keys(r.counts).length > 0 && (
@@ -554,7 +576,7 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
         })}
         <li className={`skip-row${selected === SKIP_VOTE ? " selected" : ""}${phase.myVote === SKIP_VOTE ? " voted" : ""}`}>
           <button className="row-btn" disabled={!phase.canVote} onClick={() => setSelected((cur) => (cur === SKIP_VOTE ? null : SKIP_VOTE))}>
-            <span className="skip-icon" aria-hidden="true">🕊️</span>
+            <span className="skip-icon" aria-hidden="true" />
             <span className="pname">
               Gündüz kimse ölmesin
               {votersFor(SKIP_VOTE).length > 0 && <small className="voters">← {votersFor(SKIP_VOTE).join(", ")}</small>}
@@ -650,6 +672,15 @@ export const ROLE_WAS: Record<RevealCategory, string> = {
 };
 
 
+/** Veda listesinde "Köylü = Ad" biçimindeki rol adı. */
+const FAREWELL_LABEL: Record<RevealCategory | "AVCI", string> = {
+  VAMPIR: "Vampir",
+  KOYLU: "Köylü",
+  SEVGILI: "Sevgili",
+  KUCUK_ENISTE: "Küçük Enişte",
+  AVCI: "Avcı",
+};
+
 /** Ölüm açıklamasının bir sahnesi (herkesin ekranında aynı). */
 function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null; name: (id: PlayerId) => string; avatarOf: (id: PlayerId) => string | null | undefined }) {
   if (!frame) return <Center><p className="muted pulse">…</p></Center>;
@@ -657,9 +688,9 @@ function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null;
     case "VICTIM":
       return (
         <Center>
-          <p className="label-lg">ÖLDÜRÜLEN OYUNCU</p>
-          <Avatar name={name(frame.playerId)} src={avatarOf(frame.playerId)} size={150} />
-          <h1 className="title big-title">{name(frame.playerId)}</h1>
+          <Mystery name={name(frame.playerId)} src={avatarOf(frame.playerId)} label="BİR OYUNCU ÖLDÜ…">
+            <div className="big-banner bad">BU OYUNCU ÖLDÜ</div>
+          </Mystery>
         </Center>
       );
     case "DOTS":
@@ -673,17 +704,26 @@ function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null;
     case "ROLE":
       return (
         <Center>
-          <Avatar name={name(frame.playerId)} src={avatarOf(frame.playerId)} size={110} />
-          <h1 className="title">{name(frame.playerId)}</h1>
-          <div className={`big-banner ${frame.category === "VAMPIR" ? "bad" : ""}`}>{ROLE_WAS[frame.category]}</div>
+          <p className="label-lg">BU OYUNCU ÖLDÜ</p>
+          <BigFace name={name(frame.playerId)} src={avatarOf(frame.playerId)} />
+          <h1 className="title big-title">{name(frame.playerId)}</h1>
+          <div className={`big-banner role-pop ${frame.category === "VAMPIR" ? "bad" : ""}`}>{ROLE_WAS[frame.category]}</div>
         </Center>
       );
     case "LOVER":
       return (
         <Center>
-          <p className="label-lg">SEVGİLİSİ DE</p>
-          <Avatar name={name(frame.playerId)} src={avatarOf(frame.playerId)} size={130} />
-          <h1 className="title big-title">{name(frame.playerId)}</h1>
+          <Mystery name={name(frame.playerId)} src={avatarOf(frame.playerId)} label="SEVGİLİSİ DE…">
+            <div className="big-banner bad">{name(frame.playerId).toLocaleUpperCase("tr")}<br />DAYANAMADI VE<br />KENDİNİ ÖLDÜRDÜ</div>
+          </Mystery>
+        </Center>
+      );
+    case "REMORSE":
+      return (
+        <Center>
+          <Mystery name={name(frame.playerId)} src={avatarOf(frame.playerId)} label="AVCI…">
+            <div className="big-banner bad">VİCDAN AZABINA YENİLDİ<br />VE O DA ÖLDÜ</div>
+          </Mystery>
         </Center>
       );
     case "REVENGE":
@@ -704,20 +744,22 @@ function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null;
     case "TOOK":
       return (
         <Center>
-          <Avatar name={name(frame.playerId)} src={avatarOf(frame.playerId)} size={130} />
-          <h1 className="title big-title">{name(frame.playerId)}</h1>
-          <p className="label-lg">GÖTÜRDÜ</p>
+          <Mystery name={name(frame.playerId)} src={avatarOf(frame.playerId)} label="YANINDA GÖTÜRDÜ…">
+            <div className="big-banner bad">BU OYUNCU DA ÖLDÜ</div>
+          </Mystery>
         </Center>
       );
     case "FAREWELL":
       return (
         <Center>
           <p className="label-lg">{frame.playerIds.length > 1 ? "OYUNA VEDA ETTİLER" : "OYUNA VEDA ETTİ"}</p>
-          <ul className="people-row">
+          <ul className="people-row farewell">
             {frame.playerIds.map((id) => (
               <li key={id}>
-                <Avatar name={name(id)} src={avatarOf(id)} size={80} dim />
-                <span>{name(id)}</span>
+                <Avatar name={name(id)} src={avatarOf(id)} size={frame.playerIds.length <= 2 ? 120 : frame.playerIds.length <= 4 ? 96 : 76} />
+                <span className="farewell-line">
+                  <b>{FAREWELL_LABEL[frame.labels[id] ?? "KOYLU"]}</b> = {name(id)}
+                </span>
               </li>
             ))}
           </ul>

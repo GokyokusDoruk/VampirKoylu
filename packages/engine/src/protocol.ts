@@ -57,6 +57,7 @@ export type ClientMessage =
   | { t: "KICK"; playerId: PlayerId }
   | { t: "LEAVE" }
   | { t: "NARRATION_DONE"; clip: ClipId }
+  | { t: "SNAKE_SCORE"; score: number }
   | { t: "GAME"; action: GameAction };
 
 /** Oyuncunun oyun içi niyeti; sunucu `by` ve `now` ekleyip GameEvent'e çevirir. */
@@ -114,6 +115,8 @@ export interface PlayerView {
   game: GameView | null;
   /** Yalnızca anlatıcı telefonda dolu: şu an çalması gereken müzik (yeniden bağlanınca da doğru parça). */
   music: MusicPlan | null;
+  /** Ölülerin yılan oyunundaki en yüksek skor (bu oyun için). */
+  snakeBest: { name: string; score: number } | null;
 }
 
 export interface GameView {
@@ -138,7 +141,7 @@ export type PhaseView =
       endsAt: Millis;
       /** LOOK_ROLE'de rol onayı; bakış adımlarında o adımın "Gördüm"ü. */
       acknowledged: boolean;
-      /** VAMPIRES_LOOK sırasında yalnızca vampirlere. */
+      /** VAMPIRES_LOOK sırasında yalnızca vampirlere, LOVERS_LOOK sırasında yalnızca Sevgililere. */
       reveal: PlayerId[] | null;
     }
   | {

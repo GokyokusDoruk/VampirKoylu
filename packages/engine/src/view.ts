@@ -48,8 +48,8 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
   switch (p.kind) {
     case "SETUP": {
       let reveal: PlayerId[] | null = null;
-      if (p.step === "VAMPIRES_LOOK" && me.role === "VAMPIR") reveal = knownAllies(state, playerId);
-      const look = p.step === "VAMPIRES_LOOK";
+      if ((p.step === "VAMPIRES_LOOK" && me.role === "VAMPIR") || (p.step === "LOVERS_LOOK" && me.role === "SEVGILI")) reveal = knownAllies(state, playerId);
+      const look = p.step === "VAMPIRES_LOOK" || p.step === "LOVERS_LOOK";
       const acknowledged = look ? (state.lookAcks ?? []).includes(playerId) : state.acknowledged.includes(playerId);
       return { kind: "SETUP", step: p.step, endsAt: p.endsAt, acknowledged, reveal };
     }
@@ -164,13 +164,9 @@ export function musicFor(state: GameState): MusicPlan | null {
   });
   switch (p.kind) {
     case "DAY": {
-      // Anons sırasında müzik yok; sarhoş duyurusunda onun şarkısı; sayaç açılınca gündüz sesi (1 tekrar).
-      if (p.stage === "INTRO") return null;
+      // Gündüz müziği yok: yalnızca sarhoş duyurusunda onun şarkısı çalar; tartışma sessizdir.
       if (p.stage === "DRUNK") return { bed: null, fx: once("DRUNK_DAY", state.phaseStartedAt) };
-      return {
-        bed: loop("DAY_LOOP", 0.5, state.phaseStartedAt),
-        fx: once("DAY_INTRO", state.day?.openedAt ?? state.phaseStartedAt),
-      };
+      return null;
     }
     case "NIGHT": {
       // Gece arka fonu %75 kısık.
@@ -178,9 +174,9 @@ export function musicFor(state: GameState): MusicPlan | null {
       if (p.stage !== "ACT") return { bed: nightBed, fx: null };
       const ending = (m: MusicState): MusicState => ({ ...m, until: p.endsAt }); // tur biterken kısılarak
       if (p.turn === "DUKTUR") return { bed: ending(loop("DOCTOR_THEME", 1, state.phaseStartedAt)), fx: null };
-      if (p.turn === "POLIS") return { bed: nightBed, fx: ending(once("POLICE_THEME", state.phaseStartedAt)) };
+      // Polis turunda hiç ses yok (gece arka fonu da susar); yalnızca anons okunur.
+      if (p.turn === "POLIS") return { bed: null, fx: null };
       if (p.turn === "SARHOS") return { bed: nightBed, fx: ending(once("DRUNK_TURN", state.phaseStartedAt)) };
-      if (p.turn === "BEKCI") return { bed: nightBed, fx: ending(once("WATCHMAN_THEME", state.phaseStartedAt)) };
       return { bed: nightBed, fx: null };
     }
     case "VOTE_REVEAL":

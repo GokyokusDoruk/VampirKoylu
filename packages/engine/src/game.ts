@@ -37,9 +37,9 @@ export const GAME_TIMINGS = {
   deadTurnMinMs: 5_000,
   deadTurnMaxMs: 20_000,
   // Ses dosyalarının süreleri: bu sesler bitmeden ilgili adım kapanmaz.
-  drunkDayMs: 11_300,
+  drunkDayMs: 5_650,
   loversSongMs: 20_000,
-  lynchSuspenseMs: 4_000,
+  lynchSuspenseMs: 6_000,
   /** "Rolüne bak" adımının üst sınırı (herkes "Gördüm" derse erken biter). */
   roleLookMaxMs: 90_000,
   /** Sabah "DOKTOR KURTARDI" yazısı (alkış sesi iki kez sığsın diye biraz uzun). */
@@ -260,7 +260,7 @@ function narrationDone(state: GameState, clip: ClipId, now: Millis): void {
       else if (p.stage === "CLOSE") finish(`TURN_SLEEP_${p.turn}`);
       return;
     case "SETUP":
-      if (p.step === "EYES_CLOSE" || p.step === "VAMPIRES_SLEEP" || p.step === "WAKE") finish(SETUP_CLIP[p.step], MIN_SCREEN_MS);
+      if (p.step === "EYES_CLOSE" || p.step === "VAMPIRES_SLEEP" || p.step === "LOVERS_SLEEP" || p.step === "WAKE") finish(SETUP_CLIP[p.step], MIN_SCREEN_MS);
       return;
     case "DAY":
       if (p.stage === "INTRO") finish("DAY_START", READ_MS);
@@ -281,16 +281,19 @@ const SETUP_CLIP: Record<SetupStep, ClipId | null> = {
   EYES_CLOSE: "NIGHT_START",
   VAMPIRES_LOOK: "VAMPIRES_WAKE",
   VAMPIRES_SLEEP: "EYES_CLOSE",
+  LOVERS_LOOK: "LOVERS_WAKE",
+  LOVERS_SLEEP: "EYES_CLOSE",
   WAKE: "SETUP_WAKE",
 };
 
-const SETUP_ORDER: readonly SetupStep[] = ["LOOK_ROLE", "EYES_CLOSE", "VAMPIRES_LOOK", "VAMPIRES_SLEEP", "WAKE"];
+const SETUP_ORDER: readonly SetupStep[] = ["LOOK_ROLE", "EYES_CLOSE", "VAMPIRES_LOOK", "VAMPIRES_SLEEP", "LOVERS_LOOK", "LOVERS_SLEEP", "WAKE"];
 
 function enterSetup(state: GameState, step: SetupStep, now: Millis, effects: Effect[]): void {
   const clip = SETUP_CLIP[step];
   let duration: Millis;
   if (step === "LOOK_ROLE") duration = state.config.roleLookMaxMs;
   else if (step === "VAMPIRES_LOOK") duration = clipMs(state, "VAMPIRES_WAKE") + state.config.setupLookMs;
+  else if (step === "LOVERS_LOOK") duration = clipMs(state, "LOVERS_WAKE") + state.config.setupLookMs;
   else duration = announceTimeoutMs(state, clip!);
   state.lookAcks = [];
   setPhase(state, { kind: "SETUP", step, endsAt: now + duration }, now);
@@ -298,14 +301,17 @@ function enterSetup(state: GameState, step: SetupStep, now: Millis, effects: Eff
 }
 
 function advanceSetup(state: GameState, step: SetupStep, now: Millis, effects: Effect[]): void {
-  const next = SETUP_ORDER[SETUP_ORDER.indexOf(step) + 1];
+  let next = SETUP_ORDER[SETUP_ORDER.indexOf(step) + 1];
+  // Sevgili yoksa sevgililer adımları atlanır.
+  const hasLovers = Object.values(state.players).some((pl) => pl.role === "SEVGILI");
+  while (next && !hasLovers && (next === "LOVERS_LOOK" || next === "LOVERS_SLEEP")) next = SETUP_ORDER[SETUP_ORDER.indexOf(next) + 1];
   if (next) return enterSetup(state, next, now, effects);
   startDay(state, 1, now, effects);
 }
 
 function ackRole(state: GameState, by: PlayerId, now: Millis): void {
   const p = state.phase;
-  if (p.kind === "SETUP" && p.step === "VAMPIRES_LOOK") return ackLook(state, p, by, now);
+  if (p.kind === "SETUP" && (p.step === "VAMPIRES_LOOK" || p.step === "LOVERS_LOOK")) return ackLook(state, p, by, now);
   if (p.kind !== "SETUP" || p.step !== "LOOK_ROLE") throw new GameError("Şu an rol onayı beklenmiyor");
   requirePlayer(state, by);
   if (!state.acknowledged.includes(by)) state.acknowledged.push(by);
@@ -316,7 +322,9 @@ function ackRole(state: GameState, by: PlayerId, now: Millis): void {
 
 /** Vampirler birbirini görünce "Gördüm" der; hepsi deyince adım beklemeden biter. */
 export function lookers(state: GameState, step: SetupStep): PlayerId[] {
-  return step === "VAMPIRES_LOOK" ? state.order.filter((id) => state.players[id]!.role === "VAMPIR") : [];
+  if (step === "VAMPIRES_LOOK") return state.order.filter((id) => state.players[id]!.role === "VAMPIR");
+  if (step === "LOVERS_LOOK") return state.order.filter((id) => state.players[id]!.role === "SEVGILI");
+  return [];
 }
 
 function ackLook(state: GameState, p: Extract<Phase, { kind: "SETUP" }>, by: PlayerId, now: Millis): void {
@@ -325,7 +333,7 @@ function ackLook(state: GameState, p: Extract<Phase, { kind: "SETUP" }>, by: Pla
   state.lookAcks ??= [];
   if (!state.lookAcks.includes(by)) state.lookAcks.push(by);
   if (group.every((id) => state.lookAcks!.includes(id))) {
-    p.endsAt = Math.max(now, state.phaseStartedAt + clipMs(state, "VAMPIRES_WAKE"));
+    p.endsAt = Math.max(now, state.phaseStartedAt + clipMs(state, p.step === "LOVERS_LOOK" ? "LOVERS_WAKE" : "VAMPIRES_WAKE"));
   }
 }
 
@@ -389,15 +397,20 @@ function tallyVotes(state: GameState, now: Millis, effects: Effect[]): void {
   }
   const best = Math.max(0, ...Object.values(counts));
   const top = [...state.order, SKIP_VOTE].filter((id) => best > 0 && counts[id] === best);
-  // Eşitlikte (Kimse ölmesin ile eşitlik dahil) kimse ölmez.
+  // Eşitlikte eşit oyu alanlar (Kimse ölmesin dahil) arasından rastgele biri çıkar; herkesin şansı eşittir.
+  let chosen: PlayerId | undefined = top[0];
+  const drawn = top.length > 1;
+  if (drawn) {
+    const rng = createRng(state.rng);
+    chosen = rng.pick(top);
+    state.rng = rng.state;
+  }
   const result: VoteResult =
     best === 0
       ? { kind: "NO_VOTES" }
-      : top.length > 1
-        ? { kind: "TIE", counts }
-        : top[0] === SKIP_VOTE
-          ? { kind: "SKIPPED", counts }
-          : { kind: "ELIMINATED", target: top[0]!, counts };
+      : chosen === SKIP_VOTE
+        ? { kind: "SKIPPED", counts, ...(drawn ? { drawn: true } : {}) }
+        : { kind: "ELIMINATED", target: chosen!, counts, ...(drawn ? { drawn: true } : {}) };
 
   setPhase(state, { kind: "VOTE_REVEAL", round: state.round, stage: "CLOSED", endsAt: now + announceTimeoutMs(state, "VOTE_CLOSED"), result }, now);
   narrate(effects, "VOTE_CLOSED");
@@ -701,14 +714,15 @@ type ChainReturn = Extract<Phase, { kind: "DEATH_CHAIN" }>["chain"]["returnTo"];
 
 /** Sahne süreleri (ms). REVENGE süresi config.revengeMs'tir. */
 export const FRAME_MS: Record<Exclude<RevealFrame["kind"], "REVENGE">, Millis> = {
-  VICTIM: 3_000,
+  VICTIM: 5_000,
   DOTS: 2_000,
-  ROLE: 3_000,
-  LOVER: 3_000,
+  ROLE: 4_000,
+  LOVER: 6_000,
+  REMORSE: 6_000,
   NO_REVENGE: 3_000,
   ENISTE_TAKES: 3_000,
-  TOOK: 3_000,
-  FAREWELL: 3_000,
+  TOOK: 5_000,
+  FAREWELL: 5_000,
   VAMPIRES_LEFT: 3_000,
 };
 
@@ -779,7 +793,7 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       if (frame.kind === "ROLE") {
         if (chain.surprised?.includes(frame.playerId)) chain.sound = { cue: "SURPRISE", since: now, plays: 1, maxMs: null };
         else if (frame.category === "SEVGILI") chain.sound = { cue: "LOVERS_DEATH", since: now, plays: 1, maxMs: null };
-        else if (frame.category === "VAMPIR") chain.sound = { cue: "VAMPIRE_DEATH", since: now, plays: 1, maxMs: 15_000 };
+        else if (frame.category === "VAMPIR") chain.sound = { cue: "VAMPIRE_DEATH", since: now, plays: 1, maxMs: 11_250 };
       }
       // Sevgili şarkısı yarıda kesilmesin: zincirin son ekranı şarkı bitene kadar kalır.
       if (frame.kind === "VAMPIRES_LEFT" && chain.sound?.cue === "LOVERS_DEATH") {
@@ -796,6 +810,7 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       kill(state, victim, death.cause);
       chain.died.push(victim.id);
       const category = ROLES[victim.role].reveal;
+      (chain.labels ??= {})[victim.id] = death.cause === "AVCI_BEDELI" ? "AVCI" : category;
       // Avcı ya da Küçük Enişte vampir olmayan birini götürdü: rolü açıklanırken şaşırma şarkısı.
       // Sevgili'de onun kendi şarkısı çalar.
       // Linçte de köylü çıkarsa köy şaşırır.
@@ -806,6 +821,8 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
 
       if (death.cause === "UZUNTU") {
         chain.frames.push({ kind: "LOVER", playerId: victim.id });
+      } else if (death.cause === "AVCI_BEDELI") {
+        chain.frames.push({ kind: "REMORSE", playerId: victim.id }, { kind: "DOTS" }, { kind: "ROLE", playerId: victim.id, category });
       } else if (death.cause === "INTIKAM") {
         chain.frames.push({ kind: "ENISTE_TAKES" }, { kind: "DOTS" }, { kind: "TOOK", playerId: victim.id });
         chain.frames.push({ kind: "ROLE", playerId: victim.id, category });
@@ -834,7 +851,7 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
     if (!chain.farewellDone && chain.died.length > 0) {
       chain.farewellDone = true;
       const vampires = Object.values(state.players).filter((x) => x.alive && ROLES[x.role].team === "VAMPIR").length;
-      chain.frames.push({ kind: "FAREWELL", playerIds: [...chain.died] }, { kind: "VAMPIRES_LEFT", count: vampires });
+      chain.frames.push({ kind: "FAREWELL", playerIds: [...chain.died], labels: { ...chain.labels } }, { kind: "VAMPIRES_LEFT", count: vampires });
       continue;
     }
 

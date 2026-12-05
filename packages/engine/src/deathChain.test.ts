@@ -97,6 +97,23 @@ describe("ölüm zinciri senaryoları", () => {
     expect(s.players.k2!.alive).toBe(false);
   });
 
+  it("Avcı köylüyü vurursa vicdan azabı sahnesi; Sevgili eşi için kendini öldürür sahnesi", () => {
+    let s = until(newGame(CAST), dayOpen);
+    s = ev(s, { type: "HUNTER_FIRE", by: "a", now: t(s) });
+    s = ev(s, { type: "HUNTER_TARGET", by: "a", target: "k3", now: t(s) });
+    const seen: string[] = [];
+    let farewell: unknown;
+    while (s.phase.kind === "DEATH_CHAIN") {
+      if (s.phase.chain.frame?.kind === "FAREWELL") farewell = s.phase.chain.frame;
+      if (s.phase.chain.frame) seen.push(`${s.phase.chain.frame.kind}:${"playerId" in s.phase.chain.frame ? s.phase.chain.frame.playerId : ""}`);
+      if (s.phase.chain.activeRevenge !== null) break;
+      s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state;
+    }
+    expect(seen).toContain("REMORSE:a");
+    expect(seen.indexOf("ROLE:k3")).toBeLessThan(seen.indexOf("REMORSE:a"));
+    expect(farewell).toMatchObject({ labels: { k3: "KOYLU", a: "AVCI" } });
+  });
+
   it("Z5: Avcı Enişte'yi vurur → Enişte ve Avcı ölür, sonra Enişte (ölü Avcı'yı değil) canlı birini seçer", () => {
     let s = until(newGame(CAST), dayOpen);
     s = ev(s, { type: "HUNTER_FIRE", by: "a", now: t(s) });
@@ -222,7 +239,7 @@ describe("ölüm açıklaması sahne sırası (masadaki akış)", () => {
       { kind: "VICTIM", playerId: "k1" },
       { kind: "DOTS" },
       { kind: "ROLE", playerId: "k1", category: "KOYLU" },
-      { kind: "FAREWELL", playerIds: ["k1"] },
+      expect.objectContaining({ kind: "FAREWELL", playerIds: ["k1"] }),
       { kind: "VAMPIRES_LEFT", count: 1 },
     ]);
   });
@@ -234,7 +251,7 @@ describe("ölüm açıklaması sahne sırası (masadaki akış)", () => {
       { kind: "DOTS" },
       { kind: "ROLE", playerId: "l1", category: "SEVGILI" },
       { kind: "LOVER", playerId: "l2" },
-      { kind: "FAREWELL", playerIds: ["l1", "l2"] },
+      expect.objectContaining({ kind: "FAREWELL", playerIds: ["l1", "l2"] }),
       { kind: "VAMPIRES_LEFT", count: 1 },
     ]);
   });
@@ -251,7 +268,7 @@ describe("ölüm açıklaması sahne sırası (masadaki akış)", () => {
       { kind: "DOTS" },
       { kind: "TOOK", playerId: "k2" },
       { kind: "ROLE", playerId: "k2", category: "KOYLU" },
-      { kind: "FAREWELL", playerIds: ["e", "k2"] },
+      expect.objectContaining({ kind: "FAREWELL", playerIds: ["e", "k2"] }),
       { kind: "VAMPIRES_LEFT", count: 1 },
     ]);
     // geri sayım 30 saniye
@@ -264,7 +281,7 @@ describe("ölüm açıklaması sahne sırası (masadaki akış)", () => {
     expect(took.frames.at(-1)).toEqual({ kind: "VAMPIRES_LEFT", count: 0 });
     const none = playChain(nightKill(newGame(CAST), "e"));
     expect(none.frames).toContainEqual({ kind: "NO_REVENGE", enisteId: "e" });
-    expect(none.frames).toContainEqual({ kind: "FAREWELL", playerIds: ["e"] });
+    expect(none.frames).toContainEqual(expect.objectContaining({ kind: "FAREWELL", playerIds: ["e"] }));
   });
 
   it("Enişte Sevgili'yi götürürse götürülenin Sevgili olduğu ve partneri de gösterilir", () => {
@@ -273,7 +290,7 @@ describe("ölüm açıklaması sahne sırası (masadaki akış)", () => {
       { kind: "TOOK", playerId: "l1" },
       { kind: "ROLE", playerId: "l1", category: "SEVGILI" },
       { kind: "LOVER", playerId: "l2" },
-      { kind: "FAREWELL", playerIds: ["e", "l1", "l2"] },
+      expect.objectContaining({ kind: "FAREWELL", playerIds: ["e", "l1", "l2"] }),
       { kind: "VAMPIRES_LEFT", count: 1 },
     ]);
   });

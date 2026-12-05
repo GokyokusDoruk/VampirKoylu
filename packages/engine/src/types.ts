@@ -67,7 +67,7 @@ export interface GameConfig extends Omit<RoomSettings, "customRoles"> {
   loversSongMs: Millis;
   voteRevealMs: Millis;
   dayIntroMs: Millis; //             3 000 — DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"
-  lynchSuspenseMs: Millis; //       8 000 — ölmeden önce gerilim şarkısı
+  lynchSuspenseMs: Millis; //       6 000 — ölmeden önce gerilim şarkısı
   roleLookMaxMs: Millis; //         30 000 — "Rolüne bak" üst sınırı
   dawnMessageMs: Millis; //          5 000 — sabah mesajı
   /** Anons süreleri; gece turu sayacı anons bittikten sonra başlar (S11). */
@@ -118,8 +118,8 @@ export interface DayState {
 }
 
 export type VoteResult =
-  | { kind: "ELIMINATED"; target: PlayerId; counts: Record<PlayerId, number> }
-  | { kind: "SKIPPED"; counts: Record<PlayerId, number> } // çoğunluk "kimse ölmesin" dedi
+  | { kind: "ELIMINATED"; target: PlayerId; counts: Record<PlayerId, number>; /** eşitlikte kura çekildi */ drawn?: boolean }
+  | { kind: "SKIPPED"; counts: Record<PlayerId, number>; drawn?: boolean } // çoğunluk "kimse ölmesin" dedi
   | { kind: "TIE"; counts: Record<PlayerId, number> }
   | { kind: "NO_VOTES" };
 
@@ -149,6 +149,8 @@ export type SetupStep =
   | "EYES_CLOSE"
   | "VAMPIRES_LOOK"
   | "VAMPIRES_SLEEP"
+  | "LOVERS_LOOK"
+  | "LOVERS_SLEEP"
   | "WAKE";
 
 export type NightStage = "ANNOUNCE" | "ACT" | "CLOSE";
@@ -166,16 +168,20 @@ export type ChainReturn =
   | { kind: "AFTER_REMOVAL"; resume: Phase };
 
 /** Ölüm açıklamasının bir sahnesi; herkesin ekranında sırayla oynar. */
+/** Veda listesinde ad önünde yazan rol: açıklanan kategori; vicdan azabıyla ölen Avcı kendi rolüyle anılır. */
+export type FarewellLabel = RevealCategory | "AVCI";
+
 export type RevealFrame =
   | { kind: "VICTIM"; playerId: PlayerId } //              Öldürülen oyuncu
   | { kind: "DOTS" } //                                    …
   | { kind: "ROLE"; playerId: PlayerId; category: RevealCategory } // "X KÖYLÜYDÜ"
-  | { kind: "LOVER"; playerId: PlayerId } //               "SEVGİLİSİ DE Y"
+  | { kind: "LOVER"; playerId: PlayerId } //               "SEVGİLİSİ DE Y" — eşini çok severdi, kendini öldürdü
+  | { kind: "REMORSE"; playerId: PlayerId } //             vampir olmayanı vuran Avcı: vicdan azabıyla kendini öldürdü
   | { kind: "REVENGE"; enisteId: PlayerId } //             10 sn geri sayım, Enişte seçer
   | { kind: "NO_REVENGE"; enisteId: PlayerId } //          kimseyi götürmedi
   | { kind: "ENISTE_TAKES" } //                            "Küçük Enişte yanında"
   | { kind: "TOOK"; playerId: PlayerId } //                "Z götürdü"
-  | { kind: "FAREWELL"; playerIds: PlayerId[] } //         "OYUNA VEDA ETTİ(LER)"
+  | { kind: "FAREWELL"; playerIds: PlayerId[]; labels: Record<PlayerId, FarewellLabel> } // "OYUNA VEDA ETTİ(LER)": "Köylü = Ad"
   | { kind: "VAMPIRES_LEFT"; count: number }; //          "Yaşayan vampir sayısı: N"
 
 export interface DeathChainState {
@@ -186,6 +192,8 @@ export interface DeathChainState {
   frame: RevealFrame | null;
   /** Bu zincirde ölenler (veda sahnesi için). */
   died: PlayerId[];
+  /** Ölenlerin veda listesindeki rol etiketi. */
+  labels?: Record<PlayerId, FarewellLabel>;
   farewellDone: boolean;
   /** Sıradaki ölümün "Öldürülen oyuncu" sahnesi atlanır (linçte gerilim adımı onu zaten gösterdi). */
   skipNextVictim: boolean;

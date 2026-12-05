@@ -104,9 +104,6 @@ viewFor(state: GameState, playerId: PlayerId): GameView
 |---|---|---|---|
 | `NIGHT_AMBIENCE` | "Geceye geçiliyor"dan sabah "Herkes gözlerini açsın"a kadar | Döngü | %50 |
 | `DOCTOR_THEME` | Gece: Duktur sırasının anonsu bitince → "Duktur gözlerini kapatsın" anonsuna kadar. Bu sürede gece ambiyansı duraklar. Duktur ölmüş olsa bile çalar, yoksa ses ölümü ele verir. | Döngü | %100 |
-| `POLICE_THEME` | Gece: Polis sırasının anonsu bitince → "Polis gözlerini kapatsın" anonsuna kadar. Gece ambiyansı duraklar. Polis ölmüş olsa bile çalar. | Döngü | %100 |
-| `DAY_INTRO` | Her gündüzün başında bir kez → sonra ekranda **GÜNDÜZ BAŞLADI** yazar | Tek sefer, en fazla 10 sn, sonra kısılarak susar | %100 |
-| `DAY_LOOP` | Gündüz 2 dk sayacı başlayınca; Avcı nişan alırken duraklar | Döngü | %50 |
 | `DOCTOR_THEME` (gerilim) | Oylama bitti, biri ölecek: fotoğrafı + adı görünür, şarkı ~8 sn çalar, **sonra** rolü açıklanır. Eşitlikte çalmaz. | Tek sefer | %100 |
 
 Müzik yalnızca anlatıcı telefonda çalar. Motor hangi parçanın çalacağını durumdan türetir (`musicFor(state)`), yani anlatıcı telefon yeniden bağlanınca doğru parçaya döner. Tek seferlik efektler `Effect` olarak gider.
@@ -118,7 +115,7 @@ Verilen beş bağlantı da başkalarına ait içerik: iki TV dizisi/programı m�
 - **Siteye gömülüp herkese açık bir domainden yayınlanamaz:** telif hakkı sahiplerine ait.
 - **YouTube oynatıcısıyla da çalınamaz:** oyunun ortasında reklam girebilir. iOS'ta YouTube oynatıcısının sesi koddan kısılamaz, yani %50 kısıklık uygulanamaz. YouTube kuralları da oynatıcının gizlenmesine izin vermez.
 
-**Çözüm:** Lobide oda kurucusunun telefonunda **"Sesler"** ekranı olur. Her yuva (`NIGHT_AMBIENCE`, `DAY_INTRO`, `DAY_LOOP`, `DOCTOR_THEME`, `POLICE_THEME`) için kurucu kendi telefonundan bir ses dosyası seçer. Dosyalar yalnızca o telefonun tarayıcı deposunda (IndexedDB) kalır, sunucuya yüklenmez, domainde yayınlanmaz. Bir sonraki oyunlarda yeniden seçmek gerekmez. Yuvası boş kalan efekt sessiz geçer. İstenirse gece ambiyansı için telifsiz (CC0) bir cırcır böceği/kurt sesi varsayılan olarak pakete eklenebilir.
+**Çözüm:** Lobide oda kurucusunun telefonunda **"Sesler"** ekranı olur. Her yuva (`NIGHT_AMBIENCE`, `DOCTOR_THEME`) için kurucu kendi telefonundan bir ses dosyası seçer. Dosyalar yalnızca o telefonun tarayıcı deposunda (IndexedDB) kalır, sunucuya yüklenmez, domainde yayınlanmaz. Bir sonraki oyunlarda yeniden seçmek gerekmez. Yuvası boş kalan efekt sessiz geçer. İstenirse gece ambiyansı için telifsiz (CC0) bir cırcır böceği/kurt sesi varsayılan olarak pakete eklenebilir.
 
 ### 8.3 Ses seviyesi
 iOS Safari'de `<audio>.volume` salt okunurdur. Bu yüzden tüm sesler Web Audio API üzerinden çalınır. İki kanal vardır: **müzik** (parça başına kazanç: %50 / %100) ve **anons** (%100). Anons çalarken müzik kısa süreliğine kısılır (ducking).
@@ -130,15 +127,12 @@ iOS Safari'de `<audio>.volume` salt okunurdur. Bu yüzden tüm sesler Web Audio 
 | Dosya | Yuva | Ne zaman |
 |---|---|---|
 | `night_ambience.mp3` (1 saatlik kaydın ilk 6 dk'sı) | NIGHT_AMBIENCE | Gece arka fonu, %50, döngü |
-| `day_intro.mp3` | DAY_INTRO | GÜNDÜZ BAŞLADI, 2 kez |
-| `police_theme.mp3` | POLICE_THEME | Polis hamle yaparken, arka fon kısılır |
 | `night_kill.mp3` | NIGHT_KILL | Vampirler gece öldürdüyse sabah, 2 kez |
 | `villager_death.mp3` | VILLAGER_DEATH | Köylü gündüz ölünce, 2 kez |
-| `vampire_death.mp3` | VAMPIRE_DEATH | VAMPİRDİ yazısıyla, 15 sn |
+| `vampire_death.mp3` | VAMPIRE_DEATH | VAMPİRDİ yazısıyla, 11,25 sn (son %25 atıldı), yavaşça kısılarak biter |
 | `eniste_death.mp3` | ENISTE_DEATH | KÜÇÜK ENİŞTEYDİ yazısıyla, 2 kez |
 | `applause.mp3` | APPLAUSE | Duktur kurtardıysa sabah, yükseltilmiş, 2 kez |
 | *(yok)* | DOCTOR_THEME | Duktur turunda 0:56–1:12 döngü; linçten önce gerilim. Dosya yokken gece fonu sürer |
-| *(yok)* | DAY_LOOP | Gündüz sayacı boyunca; dosya yokken sessiz |
 
 **Güncelleme:** Lobideki Sesler ekranı kaldırıldı; artık yeni dosya seçilemez. Bir telefonda daha önce seçilmiş dosya varsa o telefonda çalmaya devam eder.
 
@@ -146,14 +140,14 @@ iOS Safari'de `<audio>.volume` salt okunurdur. Bu yüzden tüm sesler Web Audio 
 
 - Gece arka fonu %25 seviyede. Gündüz sesli anons yok; yalnızca ekran yazısı ve müzik.
 - Anlatıcı telefon anons bitince `NARRATION_DONE` gönderir; sayaç ve tur şarkısı o an başlar (haber gelmezse süre sonunda ilerler).
-- Yeni sesler: `drunk_turn.mp3` (Sarhoş turu, 1 kez), `watchman.mp3` (Bekçi turu, 12–28 sn, 1 kez), `drunk_day.mp3` (gündüz sarhoş duyurusu; bitince tartışma başlar). `day_intro.mp3` son 5 sn'si kesilmiş hâli (7,4 sn × 2). Enişte şarkısı "KÜÇÜK ENİŞTE YANINDA" ile başlar.
+- Yeni sesler: `drunk_turn.mp3` (Sarhoş turu, 1 kez), `drunk_day.mp3` (gündüz sarhoş duyurusu; bitince tartışma başlar). Enişte şarkısı "KÜÇÜK ENİŞTE YANINDA" ile başlar.
 - `apps/web/private-audio/doctor.mp3` (0:56–1:12 döngü) **yalnızca yerel APK'ye** girer; sitede ve repoda yoktur. Bu APK paylaşılmamalı ve mağazaya yüklenmemelidir.
 - Süreler: gündüz 6 dk, gece turu 90 sn, Enişte 30 sn, Avcı 45 sn, tanışma bakışı 30 sn. Hamle onaylanınca / herkes oy verince son 10 sn (Sarhoş ve Bekçi turu şarkı bitmeden kapanmaz). Sahibi ölü rolün turu 17–45 sn rastgele.
 - Tüm seçimlerde seçili kişiye tekrar dokunmak seçimi kaldırır; Sarhoş, Bekçi, Küçük Enişte ve Avcı da onayla kesinleşir.
 
 ## 11. Anons listesi ve "Kimse ölmesin" (en güncel)
 
-Sesli okunan yalnızca şunlar: "Gündüz tartışmalar başladı" · "Gündüz oylama bitti" · "Gece başlıyor. Gözleri kapatalım." · "Vampirler / Duktuur / Polis / Sarhoş / Bekçi gözünü açsın" · "Herkes gözünü kapatsın" · "Herkes gözünü açsın. Gece bitti." Geri kalan her şey ekran yazısıdır ve 2–3 sn görünür (istisna: sarhoş duyurusu şarkı süresince, linç gerilimi 8 sn, alkışlı sabah 4,5 sn).
+Sesli okunan yalnızca şunlar: "Gündüz tartışmalar başladı" · "Gündüz oylama bitti" · "Gece başlıyor. Gözleri kapatalım." · "Vampirler / Duktuur / Polis / Sarhoş / Bekçi gözünü açsın" · "Herkes gözünü kapatsın" · "Sevgililer gözünü açsın" (tanışma gecesi, Sevgili varsa) · "Herkes gözünü açsın. Gece bitti." Geri kalan her şey ekran yazısıdır ve 2–3 sn görünür (istisna: sarhoş duyurusu şarkı süresince, linç gerilimi 8 sn, alkışlı sabah 4,5 sn).
 
 Sevgililer için ayrı tanışma adımı yoktur; partner, rol kartı açıkken (ve basılı tutunca) görünür.
 
@@ -164,7 +158,7 @@ Gündüz oylamasında herkes **"Gündüz kimse ölmesin"** oyu verebilir; diğer
 ## 12. Masa geri bildirimi (en güncel; §8–§11 ile çelişirse bu geçerli)
 
 - Her ses son 5 sn'de kısılarak biter (kısa seslerde sürenin %70'i). Tur sesleri tur sonuna göre kısılır; gece fonu kısılmaz.
-- Gündüz giriş sesi tek kez (7,4 sn). Sarhoş duyurusu 11,3 sn. Alkış 3 kez. Sevgili şarkısı 20 sn (kaynağın 5:15'inden). Gündüz ölen köylü için ses yok.
+- Gündüz giriş sesi tek kez (7,4 sn). Sarhoş duyurusu 5,65 sn (şarkının ilk yarısı). Alkış 3 kez. Sevgili şarkısı 20 sn (kaynağın 5:15'inden). Gündüz ölen köylü için ses yok.
 - `surprise.mp3`: Avcı ya da Küçük Enişte vampir olmayan birini götürünce, rolü açıklanırken 1 kez (Sevgili'de Sevgili şarkısı çalar). Enişte'nin götürdüğünün rolü her zaman yazılır.
 - Oylamada hedef başına toplam oy iki oylama tipinde de görünür (kimin verdiği yalnızca açık oylamada).
 - Vampir onayladıktan sonra da tur bitene kadar seçimini değiştirebilir.
@@ -174,6 +168,6 @@ Gündüz oylamasında herkes **"Gündüz kimse ölmesin"** oyu verebilir; diğer
 ## 13. Süre ve ses düzeltmeleri (§12'nin üzerine)
 
 - Duktur, Polis, Sarhoş ve Bekçi onaylayınca 5 sn sayılır (vampirler ve gündüz 10 sn). Tur şarkısı için ek bekleme yoktur; şarkı tur sonuyla kısılarak biter. Ölü rol: 5–20 sn düşünme + 5 sn.
-- Polis şarkısı bir kez çalar. Linç öncesi "Köy kararını verdi" ekranı 4 sn. Linçte "KÖYLÜYDÜ" çıkarsa şaşırma şarkısı.
+- Polis turunda hiç müzik çalmaz, gece arka fonu da susar; yalnızca "Polis gözünü açsın / kapatsın" anonsu okunur. Linç öncesi "Köy kararını verdi" ekranı 4 sn. Linçte "KÖYLÜYDÜ" çıkarsa şaşırma şarkısı.
 - Gündüz listesinde oyuncu kendini de görür (seçemez); aldığı oy ve oy verenler diğerleri gibi görünür.
 

@@ -57,6 +57,8 @@ export interface RoomRecord {
   /** Önceki oyunda Polis öldüyse sonraki oyunda Polis olacak Yedek Polis. */
   forcedPolis: PlayerId | null;
   game: GameState | null;
+  /** Ölülerin yılan oyunu rekoru (oyun başında sıfırlanır). */
+  snakeBest?: { playerId: PlayerId; score: number } | null;
   /** Son bağlantı / mesaj anı; kimse yokken oda bu kadar sonra silinir. */
   lastActivityAt: Millis;
 }
@@ -218,7 +220,25 @@ export function roomView(room: RoomRecord, playerId: PlayerId, isConnected: (id:
     settings: room.settings,
     game: game ? viewFor(game, playerId) : null,
     music: game && isNarrator ? musicFor(game) : null,
+    snakeBest: snakeBestView(room),
   };
+}
+
+export const MAX_SNAKE_SCORE = 400;
+
+function snakeBestView(room: RoomRecord): PlayerView["snakeBest"] {
+  const b = room.snakeBest;
+  const m = b && room.members.find((x) => x.id === b.playerId);
+  return b && m ? { name: m.name, score: b.score } : null;
+}
+
+/** Yalnızca ölü oyuncuların yılan skoru geçerlidir; rekor yalnızca yükselir. */
+export function recordSnake(room: RoomRecord, by: PlayerId, score: unknown): Result<RoomRecord> {
+  const me = room.game?.players[by];
+  if (room.status !== "IN_GAME" || !me || me.alive) return fail("GECERSIZ_HAMLE", "Yılan oyunu yalnızca ölenler içindir");
+  if (typeof score !== "number" || !Number.isInteger(score) || score < 0 || score > MAX_SNAKE_SCORE) return fail("GECERSIZ_HAMLE", "Skor geçersiz");
+  if (room.snakeBest && room.snakeBest.score >= score) return ok(room);
+  return ok({ ...room, snakeBest: { playerId: by, score } });
 }
 
 // ── Oyun ────────────────────────────────────────────────────────────────
@@ -239,7 +259,7 @@ export function startGame(room: RoomRecord, by: PlayerId, now: Millis, seed: num
 
   const assignment = assignRoles(ids, counts, seed, room.forcedPolis);
   const { state, effects } = createGame({ id: gameId, playerIds: ids, assignment, config: makeConfig(room.settings), now });
-  return ok({ room: { ...room, status: "IN_GAME", game: state, forcedPolis: null, lastActivityAt: now }, effects });
+  return ok({ room: { ...room, status: "IN_GAME", game: state, forcedPolis: null, snakeBest: null, lastActivityAt: now }, effects });
 }
 
 /** Motor olayını uygular; oyun biterse oda POST_GAME olur ve Yedek Polis devri hazırlanır. */
