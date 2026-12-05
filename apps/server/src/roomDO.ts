@@ -31,8 +31,12 @@ interface Attachment {
   playerId: PlayerId | null;
 }
 
-/** Hiç bağlantı yokken oda bu kadar sonra silinir. */
-const IDLE_TTL_MS = 6 * 60 * 60_000;
+/** Odada kimse bağlı değilken oda bu kadar sonra kapanır (son kişinin çıkışından itibaren). */
+const EMPTY_TTL_MS = 30 * 60_000;
+/** Bağlı telefon olsa da hiçbir hareket olmazsa (unutulmuş ekran) oda bu kadar sonra kapanır. */
+const STALE_TTL_MS = 3 * 60 * 60_000;
+/** Oda kapanınca açık telefonlara gösterilen neden. */
+const CLOSED_REASON = "Oda uzun süre kullanılmadığı için kapandı";
 
 /** Kapatma kodları (istemci yeniden bağlanmayı denememeli). */
 export const CLOSE_KICKED = 4000;
@@ -81,7 +85,8 @@ export class RoomDO extends DurableObject<Env> {
 
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get("Upgrade") !== "websocket") return new Response("WebSocket bekleniyor", { status: 426 });
-    if (!this.room) return new Response("Oda yok", { status: 404 });
+    // Oda yoksa da bağlantıyı kabul et: ilk mesajda "Oda kapandı" (4002) ile kapanır,
+    // böylece eski oturumu kayıtlı telefon sonsuza kadar yeniden bağlanmayı denemez.
     const pair = new WebSocketPair();
     const server = pair[1];
     this.ctx.acceptWebSocket(server);
@@ -160,9 +165,9 @@ export class RoomDO extends DurableObject<Env> {
     if (!room) return;
     const now = Date.now();
     const deadline = room.game && room.status === "IN_GAME" ? nextDeadline(room.game) : null;
-    const anyone = this.sockets().length > 0;
-    if (!anyone && now - (room.lastActivityAt ?? room.createdAt) >= IDLE_TTL_MS) {
+    if (now >= this.expiresAt(room)) {
       this.room = null;
+      for (const ws of this.ctx.getWebSockets()) ws.close(CLOSE_BAD_SESSION, CLOSED_REASON);
       await this.ctx.storage.deleteAll();
       return;
     }
@@ -195,7 +200,9 @@ export class RoomDO extends DurableObject<Env> {
     const playerId = (ws.deserializeAttachment() as Attachment | null)?.playerId ?? null;
     if (!this.room || playerId === null) return;
     if (this.isConnected(playerId, ws)) return; // başka sekmesi hâlâ açık
-    await this.save(markDisconnected(this.room, playerId, Date.now()));
+    const room = markDisconnected(this.room, playerId, Date.now());
+    // Son kişi de çıktıysa boş kalma süresi şimdi başlar.
+    await this.save(this.sockets().some((s) => s.ws !== ws) ? room : { ...room, lastActivityAt: Date.now() });
     this.broadcastViews();
   }
 
@@ -231,11 +238,17 @@ export class RoomDO extends DurableObject<Env> {
     await this.scheduleAlarm();
   }
 
-  /** Alarm: oyunun bir sonraki son tarihi ya da boşta kalma temizliği, hangisi önceyse. */
+  /** Odanın kendiliğinden kapanacağı an: boşsa 30 dk, bağlı ama hareketsizse 3 sa sonra. */
+  private expiresAt(room: RoomRecord): number {
+    const last = room.lastActivityAt ?? room.createdAt; // eski kayıtlarda alan yok
+    return last + (this.sockets().length > 0 ? STALE_TTL_MS : EMPTY_TTL_MS);
+  }
+
+  /** Alarm: oyunun bir sonraki son tarihi ya da odanın kapanma anı, hangisi önceyse. */
   private async scheduleAlarm(): Promise<void> {
     const room = this.room;
     if (!room) return;
-    const idleAt = (room.lastActivityAt ?? room.createdAt) + IDLE_TTL_MS; // eski kayıtlarda alan yok
+    const idleAt = this.expiresAt(room);
     const deadline = room.game && room.status === "IN_GAME" ? nextDeadline(room.game) : null;
     await this.ctx.storage.setAlarm(Math.max(Date.now() + 10, deadline === null ? idleAt : Math.min(deadline, idleAt)));
   }
