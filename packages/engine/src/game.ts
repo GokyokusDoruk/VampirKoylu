@@ -751,7 +751,7 @@ function startDeathChain(
         activeRevenge: null,
         returnTo,
         // Vampirler gece birini öldürdüyse sabahki ses zincir boyunca sürer.
-        ...(returnTo.kind === "AFTER_DAWN" ? { sound: { cue: "NIGHT_KILL" as const, since: dawnSince(state, now), plays: 2, maxMs: null } } : {}),
+        ...(returnTo.kind === "AFTER_DAWN" ? { sound: { cue: "NIGHT_KILL" as const, since: dawnSince(state, now), plays: 1, maxMs: null } } : {}),
       },
     },
     now,
@@ -880,7 +880,9 @@ function revengePick(state: GameState, by: PlayerId, target: PlayerId, now: Mill
 }
 
 function afterChain(state: GameState, returnTo: ChainReturn, now: Millis, effects: Effect[]): void {
-  const result = checkWin(state, now);
+  // Sabah: ertesi gündüz sarhoş olacak kişi; gündüz ortası (Avcı): o günün sarhoşu; linçten sonra gündüz bitti.
+  const drunk = returnTo.kind === "AFTER_DAWN" ? state.lastDrunk : returnTo.kind === "DAY_RESUME" ? (state.day?.drunk ?? null) : null;
+  const result = checkWin(state, now, drunk ?? null);
   if (result) return endGame(state, result, now, effects);
   switch (returnTo.kind) {
     case "AFTER_DAWN":
@@ -907,7 +909,11 @@ function removePlayer(state: GameState, playerId: PlayerId, now: Millis, effects
 // ── Kazanma ──────────────────────────────────────────────────────────────
 
 /** docs/01 §7 — yalnızca zincir tamamen çözüldükten sonra çağrılır. */
-export function checkWin(state: GameState, now: Millis): GameResult | null {
+/**
+ * @param drunk Bir sonraki (ya da süren) gündüz oy veremeyecek oyuncu. Bu bir vampirse eşitlik
+ * hesabında sayılmaz: köylüler o gündüz oy çokluğuyla vampiri asabilir, oyun sürer.
+ */
+export function checkWin(state: GameState, now: Millis, drunk: PlayerId | null = null): GameResult | null {
   const all = Object.values(state.players);
   const alive = all.filter((p) => p.alive);
   const seerDied = all.some((p) => p.role === "POLIS" && !p.alive);
@@ -920,7 +926,8 @@ export function checkWin(state: GameState, now: Millis): GameResult | null {
   }
   const vampires = alive.filter((p) => ROLES[p.role].team === "VAMPIR").length;
   if (vampires === 0) return result("KOYLU", all.filter((p) => ROLES[p.role].team === "KOYLU").map((p) => p.id));
-  if (vampires >= alive.length - vampires) return result("VAMPIR", all.filter((p) => ROLES[p.role].team === "VAMPIR").map((p) => p.id));
+  const drunkVampire = drunk !== null && alive.some((p) => p.id === drunk && ROLES[p.role].team === "VAMPIR") ? 1 : 0;
+  if (vampires - drunkVampire >= alive.length - vampires) return result("VAMPIR", all.filter((p) => ROLES[p.role].team === "VAMPIR").map((p) => p.id));
   return null;
 }
 

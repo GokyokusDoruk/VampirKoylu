@@ -231,7 +231,7 @@ Yalnızca zincir tamamen çözüldükten sonra kontrol edilir. Öncelik:
 1. Herkes ölü → **Berabere**
 2. İki Sevgili de canlı **ve** canlı sayısı ≤ eşik → **Sevgililer** (tek başına)
 3. Canlı vampir yok → **Köylüler** (Sevgililer dahil)
-4. Canlı vampir ≥ canlı vampir-olmayan → **Vampirler**
+4. Canlı vampir ≥ canlı vampir-olmayan → **Vampirler**. İstisna: sabah kontrolünde ertesi gündüz sarhoş olacak (ya da gündüz ortasında o gün sarhoş olan) bir vampir sayılmaz; o oy veremeyeceği için köylüler gündüz onu asabilir. Örn. 1–1, 2–2, 3–3'te vampirlerden biri sarhoşsa oyun gündüz oylamasıyla sürer; 2 vampir – 1 köylüde yine biter. Gündüz o vampir asılmazsa bir sonraki kontrolde eşitlik kuralı normal işler.
 
 ---
 
@@ -284,4 +284,4 @@ Açık soru kalmadı — Task 1 tamamlandı.
   - Linçte "Öldürülen oyuncu" sahnesi gerilim adımında gösterildiği için zincir "…" ile başlar.
 - **Basılı tut:** Oyun ekranında boş bir yere basılı tutan oyuncu yalnızca kendi rolünü görür.
 - **Ölüler** telefonlarını kapatabilir (anlatıcı telefon hariç).
-- **Sesler:** Köylü ve Küçük Enişte ölüm sesleri için yuvalar; her yuvada başlangıç saniyesi ayarı; ölüm sesleri iki kez çalar.
+- **Sesler:** Köylü ve Küçük Enişte ölüm sesleri için yuvalar; her yuvada başlangıç saniyesi ayarı; Köylü ölüm sesi bir kez, Küçük Enişte ölüm sesi iki kez çalar.

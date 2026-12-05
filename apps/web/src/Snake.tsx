@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const N = 18;
-const TICK_MS = 130;
+const TICK_MS = 104; // 130 ms idi: %25 daha hızlı (130 / 1,25)
 type Dir = "U" | "D" | "L" | "R";
 type Cell = [number, number];
 const DELTA: Record<Dir, Cell> = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] };

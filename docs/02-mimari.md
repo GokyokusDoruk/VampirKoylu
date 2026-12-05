@@ -127,7 +127,7 @@ iOS Safari'de `<audio>.volume` salt okunurdur. Bu yüzden tüm sesler Web Audio 
 | Dosya | Yuva | Ne zaman |
 |---|---|---|
 | `night_ambience.mp3` (1 saatlik kaydın ilk 6 dk'sı) | NIGHT_AMBIENCE | Gece arka fonu, %50, döngü |
-| `night_kill.mp3` | NIGHT_KILL | Vampirler gece öldürdüyse sabah, 2 kez |
+| `night_kill.mp3` | NIGHT_KILL | Vampirler gece öldürdüyse sabah, 1 kez |
 | `villager_death.mp3` | VILLAGER_DEATH | Köylü gündüz ölünce, 2 kez |
 | `vampire_death.mp3` | VAMPIRE_DEATH | VAMPİRDİ yazısıyla, 11,25 sn (son %25 atıldı), yavaşça kısılarak biter |
 | `eniste_death.mp3` | ENISTE_DEATH | KÜÇÜK ENİŞTEYDİ yazısıyla, 2 kez |
@@ -168,6 +168,6 @@ Gündüz oylamasında herkes **"Gündüz kimse ölmesin"** oyu verebilir; diğer
 ## 13. Süre ve ses düzeltmeleri (§12'nin üzerine)
 
 - Duktur, Polis, Sarhoş ve Bekçi onaylayınca 5 sn sayılır (vampirler ve gündüz 10 sn). Tur şarkısı için ek bekleme yoktur; şarkı tur sonuyla kısılarak biter. Ölü rol: 5–20 sn düşünme + 5 sn.
-- Polis turunda hiç müzik çalmaz, gece arka fonu da susar; yalnızca "Polis gözünü açsın / kapatsın" anonsu okunur. Linç öncesi "Köy kararını verdi" ekranı 4 sn. Linçte "KÖYLÜYDÜ" çıkarsa şaşırma şarkısı.
+- Polis turunda ayrı müzik yoktur; gece arka fonu sürer. Linç öncesi "Köy kararını verdi" ekranı 4 sn. Linçte "KÖYLÜYDÜ" çıkarsa şaşırma şarkısı.
 - Gündüz listesinde oyuncu kendini de görür (seçemez); aldığı oy ve oy verenler diğerleri gibi görünür.
 

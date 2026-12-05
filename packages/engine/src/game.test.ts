@@ -258,9 +258,7 @@ describe("müzik", () => {
     s = until(s, inTurn("DUKTUR", "CLOSE"));
     expect(musicFor(s)!.bed!.cue).toBe("NIGHT_AMBIENCE"); // tur bitince şarkı biter
     s = until(s, inTurn("POLIS"));
-    expect(musicFor(s)).toEqual({ bed: null, fx: null }); // Polis turunda hiç ses yok
-    s = until(s, inTurn("POLIS", "CLOSE"));
-    expect(musicFor(s)).toMatchObject({ bed: { cue: "NIGHT_AMBIENCE", since: nightStart }, fx: null }); // tur bitince gece fonu kaldığı yerden döner
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "NIGHT_AMBIENCE", since: nightStart }, fx: null }); // Polis turunda gece sesi sürer
     s = until(s, inTurn("SARHOS"));
     expect(musicFor(s)!.fx).toMatchObject({ cue: "DRUNK_TURN", loop: false, plays: 1 });
     s = until(s, inTurn("BEKCI"));
@@ -286,7 +284,7 @@ describe("müzik", () => {
     expect(musicFor(s)).toBeNull();
     s = until(s, result);
     const dawn = musicFor(s)!.fx!;
-    expect(dawn).toMatchObject({ cue: "NIGHT_KILL", plays: 2 });
+    expect(dawn).toMatchObject({ cue: "NIGHT_KILL", plays: 1 });
     s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "ROLE");
     expect(musicFor(s)!.fx).toMatchObject({ cue: "NIGHT_KILL", since: dawn.since }); // köylü: aynı ses kesilmez
 
@@ -392,6 +390,33 @@ describe("gündüz sarhoş duyurusu", () => {
   it("sarhoş yoksa duyuru adımı olmaz", () => {
     const s = until(newGame(BASIC), isDay(1));
     expect(until(s, (x) => x.phase.kind === "DAY" && x.phase.stage !== "INTRO").phase).toMatchObject({ stage: "OPEN" });
+  });
+});
+
+describe("sarhoş vampir eşitliği", () => {
+  const CAST5: Record<PlayerId, RoleId> = { v: "VAMPIR", w: "VAMPIR", s: "SARHOS", k: "KOYLU", k2: "KOYLU" };
+  /** Gece: vampirler k'yi öldürür (2–2 kalır), Sarhoş `drunk`'ı seçer. */
+  const nightWith = (drunk: string) => {
+    let s = toFirstNight(newGame(CAST5));
+    s = send(s, { type: "NIGHT_PICK", by: "v", target: "k", now: now(s) }).state;
+    s = until(s, inTurn("SARHOS"));
+    s = pickConfirm(s, "s", drunk);
+    return until(s, (x) => x.phase.kind === "GAME_OVER" || isDay(2)(x));
+  };
+
+  it("2 vampir – 2 köylüde vampirlerden biri sarhoşsa oyun bitmez, gündüz oylanır ve vampir asılabilir", () => {
+    let s = nightWith("w");
+    expect(s.phase).toMatchObject({ kind: "DAY", round: 2 });
+    s = until(s, isDay(2, "OPEN"));
+    expect(viewFor(s, "w")!.phase).toMatchObject({ canVote: false });
+    for (const by of ["s", "k2", "v"]) s = send(s, { type: "DAY_VOTE", by, target: by === "v" ? "k2" : "w", now: now(s) }).state;
+    s = until(s, (x) => x.phase.kind === "NIGHT" || x.phase.kind === "GAME_OVER");
+    expect(s.players.w!.alive).toBe(false);
+    expect(s.phase.kind).toBe("NIGHT"); // 1 vampir – 2 köylü: oyun sürer
+  });
+
+  it("sarhoş köylüyse eşitlikte vampirler kazanır", () => {
+    expect(nightWith("k2").phase).toMatchObject({ kind: "GAME_OVER", result: { winner: "VAMPIR" } });
   });
 });
 
