@@ -258,7 +258,9 @@ describe("müzik", () => {
     s = until(s, inTurn("DUKTUR", "CLOSE"));
     expect(musicFor(s)!.bed!.cue).toBe("NIGHT_AMBIENCE"); // tur bitince şarkı biter
     s = until(s, inTurn("POLIS"));
-    expect(musicFor(s)).toMatchObject({ bed: { cue: "NIGHT_AMBIENCE", since: nightStart }, fx: null }); // Polis turunda yalnızca gece ambiyansı
+    expect(musicFor(s)).toEqual({ bed: null, fx: null }); // Polis turunda hiç ses yok
+    s = until(s, inTurn("POLIS", "CLOSE"));
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "NIGHT_AMBIENCE", since: nightStart }, fx: null }); // tur bitince gece fonu kaldığı yerden döner
     s = until(s, inTurn("SARHOS"));
     expect(musicFor(s)!.fx).toMatchObject({ cue: "DRUNK_TURN", loop: false, plays: 1 });
     s = until(s, inTurn("BEKCI"));

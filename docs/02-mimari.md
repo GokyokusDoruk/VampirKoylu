@@ -168,6 +168,6 @@ Gündüz oylamasında herkes **"Gündüz kimse ölmesin"** oyu verebilir; diğer
 ## 13. Süre ve ses düzeltmeleri (§12'nin üzerine)
 
 - Duktur, Polis, Sarhoş ve Bekçi onaylayınca 5 sn sayılır (vampirler ve gündüz 10 sn). Tur şarkısı için ek bekleme yoktur; şarkı tur sonuyla kısılarak biter. Ölü rol: 5–20 sn düşünme + 5 sn.
-- Polis şarkısı bir kez çalar. Linç öncesi "Köy kararını verdi" ekranı 4 sn. Linçte "KÖYLÜYDÜ" çıkarsa şaşırma şarkısı.
+- Polis turunda hiç müzik çalmaz, gece arka fonu da susar; yalnızca "Polis gözünü açsın / kapatsın" anonsu okunur. Linç öncesi "Köy kararını verdi" ekranı 4 sn. Linçte "KÖYLÜYDÜ" çıkarsa şaşırma şarkısı.
 - Gündüz listesinde oyuncu kendini de görür (seçemez); aldığı oy ve oy verenler diğerleri gibi görünür.
 
