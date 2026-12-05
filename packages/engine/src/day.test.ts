@@ -58,7 +58,7 @@ describe("gündüz oylaması", () => {
     expect(frames).toEqual([
       { kind: "DOTS" },
       { kind: "ROLE", playerId: "v", category: "VAMPIR" },
-      { kind: "FAREWELL", playerIds: ["v"] },
+      expect.objectContaining({ kind: "FAREWELL", playerIds: ["v"] }),
       { kind: "VAMPIRES_LEFT", count: 1 },
     ]);
     s = until(s, (x) => x.phase.kind === "NIGHT");

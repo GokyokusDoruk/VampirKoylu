@@ -168,6 +168,9 @@ export type ChainReturn =
   | { kind: "AFTER_REMOVAL"; resume: Phase };
 
 /** Ölüm açıklamasının bir sahnesi; herkesin ekranında sırayla oynar. */
+/** Veda listesinde ad önünde yazan rol: açıklanan kategori; vicdan azabıyla ölen Avcı kendi rolüyle anılır. */
+export type FarewellLabel = RevealCategory | "AVCI";
+
 export type RevealFrame =
   | { kind: "VICTIM"; playerId: PlayerId } //              Öldürülen oyuncu
   | { kind: "DOTS" } //                                    …
@@ -178,7 +181,7 @@ export type RevealFrame =
   | { kind: "NO_REVENGE"; enisteId: PlayerId } //          kimseyi götürmedi
   | { kind: "ENISTE_TAKES" } //                            "Küçük Enişte yanında"
   | { kind: "TOOK"; playerId: PlayerId } //                "Z götürdü"
-  | { kind: "FAREWELL"; playerIds: PlayerId[] } //         "OYUNA VEDA ETTİ(LER)"
+  | { kind: "FAREWELL"; playerIds: PlayerId[]; labels: Record<PlayerId, FarewellLabel> } // "OYUNA VEDA ETTİ(LER)": "Köylü = Ad"
   | { kind: "VAMPIRES_LEFT"; count: number }; //          "Yaşayan vampir sayısı: N"
 
 export interface DeathChainState {
@@ -189,6 +192,8 @@ export interface DeathChainState {
   frame: RevealFrame | null;
   /** Bu zincirde ölenler (veda sahnesi için). */
   died: PlayerId[];
+  /** Ölenlerin veda listesindeki rol etiketi. */
+  labels?: Record<PlayerId, FarewellLabel>;
   farewellDone: boolean;
   /** Sıradaki ölümün "Öldürülen oyuncu" sahnesi atlanır (linçte gerilim adımı onu zaten gösterdi). */
   skipNextVictim: boolean;

@@ -576,7 +576,7 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
         })}
         <li className={`skip-row${selected === SKIP_VOTE ? " selected" : ""}${phase.myVote === SKIP_VOTE ? " voted" : ""}`}>
           <button className="row-btn" disabled={!phase.canVote} onClick={() => setSelected((cur) => (cur === SKIP_VOTE ? null : SKIP_VOTE))}>
-            <span className="skip-icon" aria-hidden="true">🕊️</span>
+            <span className="skip-icon" aria-hidden="true" />
             <span className="pname">
               Gündüz kimse ölmesin
               {votersFor(SKIP_VOTE).length > 0 && <small className="voters">← {votersFor(SKIP_VOTE).join(", ")}</small>}
@@ -672,6 +672,15 @@ export const ROLE_WAS: Record<RevealCategory, string> = {
 };
 
 
+/** Veda listesinde "Köylü = Ad" biçimindeki rol adı. */
+const FAREWELL_LABEL: Record<RevealCategory | "AVCI", string> = {
+  VAMPIR: "Vampir",
+  KOYLU: "Köylü",
+  SEVGILI: "Sevgili",
+  KUCUK_ENISTE: "Küçük Enişte",
+  AVCI: "Avcı",
+};
+
 /** Ölüm açıklamasının bir sahnesi (herkesin ekranında aynı). */
 function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null; name: (id: PlayerId) => string; avatarOf: (id: PlayerId) => string | null | undefined }) {
   if (!frame) return <Center><p className="muted pulse">…</p></Center>;
@@ -705,7 +714,7 @@ function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null;
       return (
         <Center>
           <Mystery name={name(frame.playerId)} src={avatarOf(frame.playerId)} label="SEVGİLİSİ DE…">
-            <div className="big-banner bad">EŞİNİ ÇOK SEVERDİ<br />KENDİNİ ÖLDÜRDÜ</div>
+            <div className="big-banner bad">{name(frame.playerId).toLocaleUpperCase("tr")}<br />DAYANAMADI VE<br />KENDİNİ ÖLDÜRDÜ</div>
           </Mystery>
         </Center>
       );
@@ -713,7 +722,7 @@ function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null;
       return (
         <Center>
           <Mystery name={name(frame.playerId)} src={avatarOf(frame.playerId)} label="AVCI…">
-            <div className="big-banner bad">VİCDAN AZABI YÜZÜNDEN<br />KENDİNİ ÖLDÜRDÜ</div>
+            <div className="big-banner bad">VİCDAN AZABINA YENİLDİ<br />VE O DA ÖLDÜ</div>
           </Mystery>
         </Center>
       );
@@ -744,11 +753,13 @@ function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null;
       return (
         <Center>
           <p className="label-lg">{frame.playerIds.length > 1 ? "OYUNA VEDA ETTİLER" : "OYUNA VEDA ETTİ"}</p>
-          <ul className="people-row">
+          <ul className="people-row farewell">
             {frame.playerIds.map((id) => (
               <li key={id}>
-                <Avatar name={name(id)} src={avatarOf(id)} size={80} dim />
-                <span>{name(id)}</span>
+                <Avatar name={name(id)} src={avatarOf(id)} size={frame.playerIds.length <= 2 ? 120 : frame.playerIds.length <= 4 ? 96 : 76} />
+                <span className="farewell-line">
+                  <b>{FAREWELL_LABEL[frame.labels[id] ?? "KOYLU"]}</b> = {name(id)}
+                </span>
               </li>
             ))}
           </ul>

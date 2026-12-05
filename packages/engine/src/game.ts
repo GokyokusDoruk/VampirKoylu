@@ -722,7 +722,7 @@ export const FRAME_MS: Record<Exclude<RevealFrame["kind"], "REVENGE">, Millis> =
   NO_REVENGE: 3_000,
   ENISTE_TAKES: 3_000,
   TOOK: 5_000,
-  FAREWELL: 3_000,
+  FAREWELL: 5_000,
   VAMPIRES_LEFT: 3_000,
 };
 
@@ -810,6 +810,7 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       kill(state, victim, death.cause);
       chain.died.push(victim.id);
       const category = ROLES[victim.role].reveal;
+      (chain.labels ??= {})[victim.id] = death.cause === "AVCI_BEDELI" ? "AVCI" : category;
       // Avcı ya da Küçük Enişte vampir olmayan birini götürdü: rolü açıklanırken şaşırma şarkısı.
       // Sevgili'de onun kendi şarkısı çalar.
       // Linçte de köylü çıkarsa köy şaşırır.
@@ -850,7 +851,7 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
     if (!chain.farewellDone && chain.died.length > 0) {
       chain.farewellDone = true;
       const vampires = Object.values(state.players).filter((x) => x.alive && ROLES[x.role].team === "VAMPIR").length;
-      chain.frames.push({ kind: "FAREWELL", playerIds: [...chain.died] }, { kind: "VAMPIRES_LEFT", count: vampires });
+      chain.frames.push({ kind: "FAREWELL", playerIds: [...chain.died], labels: { ...chain.labels } }, { kind: "VAMPIRES_LEFT", count: vampires });
       continue;
     }
 

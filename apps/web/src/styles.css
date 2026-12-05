@@ -380,3 +380,6 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .role-pop { animation: phaseIn .7s ease .6s both; }
 .mystery-after { min-height: 72px; justify-content: flex-start; }
 .mystery-after.waiting { visibility: hidden; animation: none; }
+.people-row.farewell li { max-width: 46vw; text-align: center; }
+.farewell-line { font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; }
+.farewell-line b { color: var(--blood2); }

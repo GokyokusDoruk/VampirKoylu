@@ -278,6 +278,9 @@ Açık soru kalmadı — Task 1 tamamlandı.
   - Köylü / Vampir: Öldürülen oyuncu → … → "X KÖYLÜYDÜ / VAMPİRDİ" → "OYUNA VEDA ETTİ X" → "Yaşayan vampir sayısı: N"
   - Sevgili: … → "X SEVGİLİYDİ" → "SEVGİLİSİ DE Y" → "OYUNA VEDA ETTİLER X ve Y" → sayı
   - Küçük Enişte: … → "X KÜÇÜK ENİŞTEYDİ" → herkeste **10 sn** geri sayım (seçim yapılınca biter) → "Küçük Enişte yanında" → … → "Z götürdü" → "OYUNA VEDA ETTİLER X ve Z" → sayı. Seçmezse "kimseyi götürmedi".
+  - Avcı vampir olmayanı vurursa: "X KÖYLÜYDÜ" → Avcı için "VİCDAN AZABINA YENİLDİ VE O DA ÖLDÜ" → rolü → veda listesinde "Köylü = X" ve "Avcı = A".
+  - Sevgilinin biri ölünce diğeri: "Y DAYANAMADI VE KENDİNİ ÖLDÜRDÜ" → veda listesinde iki satır "Sevgili = …".
+  - Veda ekranı her ölümde "Rol = Oyuncu adı" satırlarıyla verilir; her satırın üstünde oyuncunun profil resmi durur.
   - Linçte "Öldürülen oyuncu" sahnesi gerilim adımında gösterildiği için zincir "…" ile başlar.
 - **Basılı tut:** Oyun ekranında boş bir yere basılı tutan oyuncu yalnızca kendi rolünü görür.
 - **Ölüler** telefonlarını kapatabilir (anlatıcı telefon hariç).
