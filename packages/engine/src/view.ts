@@ -164,13 +164,9 @@ export function musicFor(state: GameState): MusicPlan | null {
   });
   switch (p.kind) {
     case "DAY": {
-      // Anons sırasında müzik yok; sarhoş duyurusunda onun şarkısı; sayaç açılınca gündüz sesi (1 tekrar).
-      if (p.stage === "INTRO") return null;
+      // Gündüz müziği yok: yalnızca sarhoş duyurusunda onun şarkısı çalar; tartışma sessizdir.
       if (p.stage === "DRUNK") return { bed: null, fx: once("DRUNK_DAY", state.phaseStartedAt) };
-      return {
-        bed: loop("DAY_LOOP", 0.5, state.phaseStartedAt),
-        fx: once("DAY_INTRO", state.day?.openedAt ?? state.phaseStartedAt),
-      };
+      return null;
     }
     case "NIGHT": {
       // Gece arka fonu %75 kısık.

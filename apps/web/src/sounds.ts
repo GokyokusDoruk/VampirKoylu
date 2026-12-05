@@ -5,7 +5,6 @@ import type { StoredTrack } from "./audioStore.ts";
 
 const BUNDLED: Partial<Record<MusicCue, string>> = {
   NIGHT_AMBIENCE: "night_ambience.mp3",
-  DAY_INTRO: "day_intro.mp3",
   NIGHT_KILL: "night_kill.mp3",
   VAMPIRE_DEATH: "vampire_death.mp3",
   ENISTE_DEATH: "eniste_death.mp3",

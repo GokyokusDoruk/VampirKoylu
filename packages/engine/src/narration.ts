@@ -23,8 +23,6 @@ export type ClipId =
 /** Anlatıcı telefonda oda kurucusunun seçtiği dosyalarla doldurulan müzik yuvaları. */
 export type MusicCue =
   | "NIGHT_AMBIENCE"
-  | "DAY_INTRO"
-  | "DAY_LOOP"
   | "DOCTOR_THEME"
   | "ENISTE_DEATH"
   | "NIGHT_KILL" //       vampirler gece birini öldürmeyi başardı (sabah)
@@ -37,8 +35,6 @@ export type MusicCue =
 
 export const MUSIC_CUES: readonly MusicCue[] = [
   "NIGHT_AMBIENCE",
-  "DAY_INTRO",
-  "DAY_LOOP",
   "DOCTOR_THEME",
   "NIGHT_KILL",
   "VAMPIRE_DEATH",

@@ -99,7 +99,7 @@ Her bakış adımı sabit süredir (öneri 10 sn) ve **erken bitmez** (§6.2).
 
 ### 3.4 DAY (gündüz)
 
-- Gündüz başında `DAY_INTRO` sesi çalar (en fazla 10 sn) → ekranlarda **GÜNDÜZ BAŞLADI** → sayaç başlar ve `DAY_LOOP` %50 seste döngüde çalar (docs/02 §8).
+- Gündüz başında ekranlarda **GÜNDÜZ BAŞLADI** → sayaç başlar. Gündüz tartışmasında müzik çalmaz (yalnızca sarhoş duyurusunda sarhoş şarkısı).
 - Sayaç **2 dakika** (host değiştirebilir). Anons: "Tartışma başlasın".
 - Sayaç boyunca her canlı ve sarhoş olmayan oyuncu **bir kez** oy verir; **oy geri alınamaz**.
 - Açık oylama: kim kime oy verdiği canlı görünür. Kapalı oylama: yalnızca "X kişi oy verdi" görünür, kimin kime verdiği hiç gösterilmez.

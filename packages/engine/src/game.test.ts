@@ -267,14 +267,13 @@ describe("müzik", () => {
     expect(musicFor(s)!.fx).toBeNull(); // anons sırasında tur şarkısı yok
   });
 
-  it("gündüz anonsu sırasında müzik yok; sayaç açılınca giriş sesi bir kez çalar", () => {
+  it("gündüz anonsu sırasında da, tartışma açılınca da müzik yok", () => {
     let s = toFirstNight(newGame(BASIC));
     s = send(s, { type: "NIGHT_PICK", by: "v", target: "k", now: now(s) }).state;
     s = until(s, isDay(2));
     expect(musicFor(s)).toBeNull();
     s = until(s, isDay(2, "OPEN"));
-    const open = now(s);
-    expect(musicFor(s)).toMatchObject({ bed: { cue: "DAY_LOOP", volume: 0.5 }, fx: { cue: "DAY_INTRO", plays: 1, since: open } });
+    expect(musicFor(s)).toBeNull();
   });
 
   it("sabah: önce anons (sessiz), sonra gece ölüm sesi zincir boyunca; Duktur kurtardıysa yüksek alkış", () => {
@@ -385,7 +384,7 @@ describe("gündüz sarhoş duyurusu", () => {
     expect(musicFor(s)).toMatchObject({ bed: null, fx: { cue: "DRUNK_DAY", plays: 1 } });
     expect(nextDeadline(s)! - now(s)).toBe(11_300);
     s = until(s, isDay(2, "OPEN"));
-    expect(musicFor(s)!.fx!.cue).toBe("DAY_INTRO");
+    expect(musicFor(s)).toBeNull(); // sarhoş şarkısı bitince tartışma sessiz
   });
 
   it("sarhoş yoksa duyuru adımı olmaz", () => {
