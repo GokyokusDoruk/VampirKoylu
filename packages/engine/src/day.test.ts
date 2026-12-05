@@ -65,14 +65,29 @@ describe("gündüz oylaması", () => {
     expect(s.players.v!.death?.cause).toBe("LINC");
   });
 
-  it("eşitlikte kimse ölmez ve geceye geçilir", () => {
+  it("eşitlikte eşit oyu alanlar arasından biri kurayla seçilir ve ölür", () => {
     let s = until(newGame(ROLES8), dayOpen());
     s = vote(s, "a", "v");
     s = vote(s, "d", "k1");
     s = until(s, (x) => x.phase.kind === "VOTE_REVEAL" && x.phase.stage !== "CLOSED");
-    expect(s.phase).toMatchObject({ stage: "RESULT", result: { kind: "TIE" } });
+    expect(s.phase).toMatchObject({ stage: "SUSPENSE", result: { kind: "ELIMINATED", drawn: true } });
+    const target = (s.phase as { result: { target: string } }).result.target;
+    expect(["v", "k1"]).toContain(target);
     s = until(s, (x) => x.phase.kind === "NIGHT");
-    expect(Object.values(s.players).every((p) => p.alive)).toBe(true);
+    expect(s.players[target]!.alive).toBe(false);
+  });
+
+  it("eşitlikte kura herkese eşit şans verir", () => {
+    const hits: Record<string, number> = { v: 0, k1: 0 };
+    for (let i = 0; i < 200; i++) {
+      let s = until({ ...newGame(ROLES8), rng: i * 7919 + 1 }, dayOpen());
+      s = vote(s, "a", "v");
+      s = vote(s, "d", "k1");
+      s = until(s, (x) => x.phase.kind === "VOTE_REVEAL" && x.phase.stage !== "CLOSED");
+      hits[(s.phase as { result: { target: string } }).result.target]!++;
+    }
+    expect(hits.v!).toBeGreaterThan(60);
+    expect(hits.k1!).toBeGreaterThan(60);
   });
 
   it("oy geri alınamaz, kendine oy verilemez, ölüler oy veremez", () => {
@@ -127,7 +142,7 @@ describe("gündüz oylaması", () => {
     expect(viewFor(closed, "k1")!.phase).toMatchObject({ votes: null, votedCount: 1 });
     closed = vote(closed, "d", "k1");
     closed = until(closed, (x) => x.phase.kind === "VOTE_REVEAL" && x.phase.stage !== "CLOSED");
-    expect(viewFor(closed, "k1")!.phase).toMatchObject({ result: { kind: "TIE", counts: {} } });
+    expect(viewFor(closed, "k1")!.phase).toMatchObject({ result: { kind: "ELIMINATED", drawn: true, counts: {} } });
   });
 });
 
@@ -222,7 +237,7 @@ describe("Kimse ölmesin oyu", () => {
     expect(Object.values(s.players).every((p) => p.alive)).toBe(true);
   });
 
-  it("bir oyuncu daha çok oy alırsa o ölür; kimse ölmesin ile eşitlikte kimse ölmez", () => {
+  it("bir oyuncu daha çok oy alırsa o ölür; kimse ölmesin ile eşitlikte kura çekilir", () => {
     let s = until(newGame(ROLES8), dayOpen());
     s = vote(s, "a", SKIP);
     s = vote(s, "d", "v");
@@ -231,7 +246,7 @@ describe("Kimse ölmesin oyu", () => {
     let t2 = until(newGame(ROLES8), dayOpen());
     t2 = vote(t2, "a", SKIP);
     t2 = vote(t2, "d", "v");
-    expect(reveal(t2).phase).toMatchObject({ result: { kind: "TIE" } });
+    expect(reveal(t2).phase).toMatchObject({ result: { drawn: true } });
   });
 
   it("diğer oylar gibi geri alınabilir; sarhoş ve ölü kullanamaz", () => {

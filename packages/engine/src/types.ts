@@ -118,8 +118,8 @@ export interface DayState {
 }
 
 export type VoteResult =
-  | { kind: "ELIMINATED"; target: PlayerId; counts: Record<PlayerId, number> }
-  | { kind: "SKIPPED"; counts: Record<PlayerId, number> } // çoğunluk "kimse ölmesin" dedi
+  | { kind: "ELIMINATED"; target: PlayerId; counts: Record<PlayerId, number>; /** eşitlikte kura çekildi */ drawn?: boolean }
+  | { kind: "SKIPPED"; counts: Record<PlayerId, number>; drawn?: boolean } // çoğunluk "kimse ölmesin" dedi
   | { kind: "TIE"; counts: Record<PlayerId, number> }
   | { kind: "NO_VOTES" };
 

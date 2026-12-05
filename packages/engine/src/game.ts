@@ -397,15 +397,20 @@ function tallyVotes(state: GameState, now: Millis, effects: Effect[]): void {
   }
   const best = Math.max(0, ...Object.values(counts));
   const top = [...state.order, SKIP_VOTE].filter((id) => best > 0 && counts[id] === best);
-  // Eşitlikte (Kimse ölmesin ile eşitlik dahil) kimse ölmez.
+  // Eşitlikte eşit oyu alanlar (Kimse ölmesin dahil) arasından rastgele biri çıkar; herkesin şansı eşittir.
+  let chosen: PlayerId | undefined = top[0];
+  const drawn = top.length > 1;
+  if (drawn) {
+    const rng = createRng(state.rng);
+    chosen = rng.pick(top);
+    state.rng = rng.state;
+  }
   const result: VoteResult =
     best === 0
       ? { kind: "NO_VOTES" }
-      : top.length > 1
-        ? { kind: "TIE", counts }
-        : top[0] === SKIP_VOTE
-          ? { kind: "SKIPPED", counts }
-          : { kind: "ELIMINATED", target: top[0]!, counts };
+      : chosen === SKIP_VOTE
+        ? { kind: "SKIPPED", counts, ...(drawn ? { drawn: true } : {}) }
+        : { kind: "ELIMINATED", target: chosen!, counts, ...(drawn ? { drawn: true } : {}) };
 
   setPhase(state, { kind: "VOTE_REVEAL", round: state.round, stage: "CLOSED", endsAt: now + announceTimeoutMs(state, "VOTE_CLOSED"), result }, now);
   narrate(effects, "VOTE_CLOSED");

@@ -354,7 +354,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
       if (r.kind === "ELIMINATED" && phase.stage === "SUSPENSE") {
         return (
           <Center>
-            <Mystery name={name(r.target)} src={avatarOf(r.target)} label="KÖY KARARINI VERDİ…">
+            <Mystery name={name(r.target)} src={avatarOf(r.target)} label={r.drawn ? "OYLAR EŞİT — KURA ÇEKİLDİ…" : "KÖY KARARINI VERDİ…"}>
               {Object.keys(r.counts).length > 0 && <p className="muted">{r.counts[r.target]} oy</p>}
             </Mystery>
           </Center>
@@ -363,7 +363,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
       return (
         <Center>
           <h1 className="title">
-            {r.kind === "TIE" ? "Oylar eşit" : r.kind === "NO_VOTES" ? "Kimse oy vermedi" : r.kind === "SKIPPED" ? "Köy kimse ölmesin dedi" : "Karar verildi"}
+            {r.kind === "TIE" ? "Oylar eşit" : r.kind === "NO_VOTES" ? "Kimse oy vermedi" : r.kind === "SKIPPED" ? (r.drawn ? "Oylar eşitti, kura: kimse ölmesin" : "Köy kimse ölmesin dedi") : "Karar verildi"}
           </h1>
           <p className="lead">Bugün kimse ölmedi.</p>
           {(r.kind === "TIE" || r.kind === "SKIPPED") && Object.keys(r.counts).length > 0 && (

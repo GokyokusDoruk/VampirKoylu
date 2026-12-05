@@ -115,7 +115,7 @@ Her bakış adımı sabit süredir (öneri 10 sn) ve **erken bitmez** (§6.2).
 
 1. Sayaç biter → oylar sayılır.
 2. En çok oyu alan **tek kişi** varsa: tüm ekranlarda fotoğrafı + adı, gerilim şarkısı (`DOCTOR_THEME`) ~8 sn çalar → ardından rolü (KÜÇÜK ENİŞTE / SEVGİLİ / KÖYLÜ / VAMPİR) → DEATH_CHAIN.
-3. Eşitlik veya hiç oy yok: "Kimse ölmedi".
+3. Eşitlik: eşit oyu alanlar (varsa "Kimse ölmesin" dahil) arasından tohumlu RNG ile biri seçilir, herkesin şansı eşittir; ekranda "OYLAR EŞİT — KURA ÇEKİLDİ" yazar. Hiç oy yoksa: "Kimse ölmedi".
 4. WIN_CHECK → "Geceye geçiliyor" → NIGHT.
 
 ### 3.6 NIGHT — sıralı turlar
