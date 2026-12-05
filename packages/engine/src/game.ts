@@ -37,7 +37,7 @@ export const GAME_TIMINGS = {
   deadTurnMinMs: 5_000,
   deadTurnMaxMs: 20_000,
   // Ses dosyalarının süreleri: bu sesler bitmeden ilgili adım kapanmaz.
-  drunkDayMs: 11_300,
+  drunkDayMs: 5_650,
   loversSongMs: 20_000,
   lynchSuspenseMs: 6_000,
   /** "Rolüne bak" adımının üst sınırı (herkes "Gördüm" derse erken biter). */

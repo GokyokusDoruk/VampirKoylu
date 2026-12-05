@@ -158,7 +158,7 @@ Gündüz oylamasında herkes **"Gündüz kimse ölmesin"** oyu verebilir; diğer
 ## 12. Masa geri bildirimi (en güncel; §8–§11 ile çelişirse bu geçerli)
 
 - Her ses son 5 sn'de kısılarak biter (kısa seslerde sürenin %70'i). Tur sesleri tur sonuna göre kısılır; gece fonu kısılmaz.
-- Gündüz giriş sesi tek kez (7,4 sn). Sarhoş duyurusu 11,3 sn. Alkış 3 kez. Sevgili şarkısı 20 sn (kaynağın 5:15'inden). Gündüz ölen köylü için ses yok.
+- Gündüz giriş sesi tek kez (7,4 sn). Sarhoş duyurusu 5,65 sn (şarkının ilk yarısı). Alkış 3 kez. Sevgili şarkısı 20 sn (kaynağın 5:15'inden). Gündüz ölen köylü için ses yok.
 - `surprise.mp3`: Avcı ya da Küçük Enişte vampir olmayan birini götürünce, rolü açıklanırken 1 kez (Sevgili'de Sevgili şarkısı çalar). Enişte'nin götürdüğünün rolü her zaman yazılır.
 - Oylamada hedef başına toplam oy iki oylama tipinde de görünür (kimin verdiği yalnızca açık oylamada).
 - Vampir onayladıktan sonra da tur bitene kadar seçimini değiştirebilir.

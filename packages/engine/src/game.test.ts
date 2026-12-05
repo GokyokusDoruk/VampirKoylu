@@ -382,7 +382,7 @@ describe("gündüz sarhoş duyurusu", () => {
     s = until(s, isDay(2, "DRUNK"));
     expect(viewFor(s, "b")!.phase).toMatchObject({ stage: "DRUNK", drunkId: "e", canVote: false });
     expect(musicFor(s)).toMatchObject({ bed: null, fx: { cue: "DRUNK_DAY", plays: 1 } });
-    expect(nextDeadline(s)! - now(s)).toBe(11_300);
+    expect(nextDeadline(s)! - now(s)).toBe(5_650);
     s = until(s, isDay(2, "OPEN"));
     expect(musicFor(s)).toBeNull(); // sarhoş şarkısı bitince tartışma sessiz
   });

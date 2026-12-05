@@ -19,7 +19,7 @@ const BUNDLED: Partial<Record<MusicCue, string>> = {
 
 /** Hazır seslerden yalnızca bir bölümü çalınacak olanlar (saniye). */
 const BUNDLED_RANGE: Partial<Record<MusicCue, { start: number; end: number }>> = {
-  DRUNK_DAY: { start: 0, end: 11.3 },
+  DRUNK_DAY: { start: 0, end: 5.65 },
   DOCTOR_THEME: { start: 56, end: 72 },
 };
 
