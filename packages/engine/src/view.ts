@@ -174,8 +174,6 @@ export function musicFor(state: GameState): MusicPlan | null {
       if (p.stage !== "ACT") return { bed: nightBed, fx: null };
       const ending = (m: MusicState): MusicState => ({ ...m, until: p.endsAt }); // tur biterken kısılarak
       if (p.turn === "DUKTUR") return { bed: ending(loop("DOCTOR_THEME", 1, state.phaseStartedAt)), fx: null };
-      // Polis turunda hiç ses yok (gece arka fonu da susar); yalnızca anons okunur.
-      if (p.turn === "POLIS") return { bed: null, fx: null };
       if (p.turn === "SARHOS") return { bed: nightBed, fx: ending(once("DRUNK_TURN", state.phaseStartedAt)) };
       return { bed: nightBed, fx: null };
     }
