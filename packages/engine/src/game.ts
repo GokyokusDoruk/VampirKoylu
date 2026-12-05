@@ -751,7 +751,7 @@ function startDeathChain(
         activeRevenge: null,
         returnTo,
         // Vampirler gece birini öldürdüyse sabahki ses zincir boyunca sürer.
-        ...(returnTo.kind === "AFTER_DAWN" ? { sound: { cue: "NIGHT_KILL" as const, since: dawnSince(state, now), plays: 2, maxMs: null } } : {}),
+        ...(returnTo.kind === "AFTER_DAWN" ? { sound: { cue: "NIGHT_KILL" as const, since: dawnSince(state, now), plays: 1, maxMs: null } } : {}),
       },
     },
     now,

@@ -127,7 +127,7 @@ iOS Safari'de `<audio>.volume` salt okunurdur. Bu yüzden tüm sesler Web Audio 
 | Dosya | Yuva | Ne zaman |
 |---|---|---|
 | `night_ambience.mp3` (1 saatlik kaydın ilk 6 dk'sı) | NIGHT_AMBIENCE | Gece arka fonu, %50, döngü |
-| `night_kill.mp3` | NIGHT_KILL | Vampirler gece öldürdüyse sabah, 2 kez |
+| `night_kill.mp3` | NIGHT_KILL | Vampirler gece öldürdüyse sabah, 1 kez |
 | `villager_death.mp3` | VILLAGER_DEATH | Köylü gündüz ölünce, 2 kez |
 | `vampire_death.mp3` | VAMPIRE_DEATH | VAMPİRDİ yazısıyla, 11,25 sn (son %25 atıldı), yavaşça kısılarak biter |
 | `eniste_death.mp3` | ENISTE_DEATH | KÜÇÜK ENİŞTEYDİ yazısıyla, 2 kez |

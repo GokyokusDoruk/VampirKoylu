@@ -185,7 +185,7 @@ export function musicFor(state: GameState): MusicPlan | null {
       if (p.stage === "WAKE") return null; // "gece bitti" anonsu
       // Duktur hayat kurtardıysa yüksek sesle alkış; vampirler öldürdüyse "gece ölünce" sesi.
       if (p.doctorSaved) return { bed: null, fx: once("APPLAUSE", state.phaseStartedAt, 3, 1.6) };
-      if (p.deaths.length > 0) return { bed: null, fx: once("NIGHT_KILL", state.phaseStartedAt, 2) };
+      if (p.deaths.length > 0) return { bed: null, fx: once("NIGHT_KILL", state.phaseStartedAt, 1) };
       return null;
     }
     case "DEATH_CHAIN": {

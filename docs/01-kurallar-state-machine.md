@@ -284,4 +284,4 @@ Açık soru kalmadı — Task 1 tamamlandı.
   - Linçte "Öldürülen oyuncu" sahnesi gerilim adımında gösterildiği için zincir "…" ile başlar.
 - **Basılı tut:** Oyun ekranında boş bir yere basılı tutan oyuncu yalnızca kendi rolünü görür.
 - **Ölüler** telefonlarını kapatabilir (anlatıcı telefon hariç).
-- **Sesler:** Köylü ve Küçük Enişte ölüm sesleri için yuvalar; her yuvada başlangıç saniyesi ayarı; ölüm sesleri iki kez çalar.
+- **Sesler:** Köylü ve Küçük Enişte ölüm sesleri için yuvalar; her yuvada başlangıç saniyesi ayarı; Köylü ölüm sesi bir kez, Küçük Enişte ölüm sesi iki kez çalar.

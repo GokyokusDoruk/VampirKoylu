@@ -286,7 +286,7 @@ describe("müzik", () => {
     expect(musicFor(s)).toBeNull();
     s = until(s, result);
     const dawn = musicFor(s)!.fx!;
-    expect(dawn).toMatchObject({ cue: "NIGHT_KILL", plays: 2 });
+    expect(dawn).toMatchObject({ cue: "NIGHT_KILL", plays: 1 });
     s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "ROLE");
     expect(musicFor(s)!.fx).toMatchObject({ cue: "NIGHT_KILL", since: dawn.since }); // köylü: aynı ses kesilmez
 
