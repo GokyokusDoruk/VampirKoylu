@@ -297,12 +297,12 @@ describe("müzik", () => {
     expect(musicFor(d)!.fx!.volume).toBeGreaterThan(1);
   });
 
-  it("vampir ölünce 'VAMPİRDİ' ile 15 sn'lik ses; Enişte sesi 1 tekrar", () => {
+  it("vampir ölünce 'VAMPİRDİ' ile 11,25 sn'lik ses; Enişte sesi 1 tekrar", () => {
     let s = until(newGame({ v: "VAMPIR", w: "VAMPIR", a: "AVCI", d: "DUKTUR", p: "POLIS", k: "KOYLU", m: "KOYLU", n: "KOYLU" }), isDay(1, "OPEN"));
     s = reduce(s, { type: "HUNTER_FIRE", by: "a", now: now(s) }).state;
     s = reduce(s, { type: "HUNTER_TARGET", by: "a", target: "w", now: now(s) }).state;
     s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "ROLE");
-    expect(musicFor(s)!.fx).toMatchObject({ cue: "VAMPIRE_DEATH", maxMs: 15_000, plays: 1 });
+    expect(musicFor(s)!.fx).toMatchObject({ cue: "VAMPIRE_DEATH", maxMs: 11_250, plays: 1 });
 
     let e = until(newGame({ v: "VAMPIR", a: "AVCI", e: "KUCUK_ENISTE", d: "DUKTUR", k: "KOYLU", m: "KOYLU" }), isDay(1, "OPEN"));
     e = reduce(e, { type: "HUNTER_FIRE", by: "a", now: now(e) }).state;

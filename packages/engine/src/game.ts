@@ -788,7 +788,7 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       if (frame.kind === "ROLE") {
         if (chain.surprised?.includes(frame.playerId)) chain.sound = { cue: "SURPRISE", since: now, plays: 1, maxMs: null };
         else if (frame.category === "SEVGILI") chain.sound = { cue: "LOVERS_DEATH", since: now, plays: 1, maxMs: null };
-        else if (frame.category === "VAMPIR") chain.sound = { cue: "VAMPIRE_DEATH", since: now, plays: 1, maxMs: 15_000 };
+        else if (frame.category === "VAMPIR") chain.sound = { cue: "VAMPIRE_DEATH", since: now, plays: 1, maxMs: 11_250 };
       }
       // Sevgili şarkısı yarıda kesilmesin: zincirin son ekranı şarkı bitene kadar kalır.
       if (frame.kind === "VAMPIRES_LEFT" && chain.sound?.cue === "LOVERS_DEATH") {
