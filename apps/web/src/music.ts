@@ -41,6 +41,8 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("zaman aşımı")), ms))]);
 }
 
+let voiceCount = 0;
+
 const keyOf = (s: MusicState) => `${s.cue}|${s.since}`;
 
 class MusicPlayer {
@@ -57,7 +59,7 @@ class MusicPlayer {
   /** Dokunuşla çağrılmalı (tarayıcı ses kilidi). */
   unlock(): void {
     const ctx = this.context();
-    if (ctx.state !== "running") void ctx.resume().catch(() => undefined);
+    if (ctx.state !== "running") void ctx.resume().then(() => this.replay()).catch(() => undefined);
     if (!this.watching) {
       this.watching = true;
       // Telefon uyuyup uyanınca, anons (TTS) ya da başka bir uygulama sesi kesince motor durabilir: geri aç.
@@ -65,7 +67,15 @@ class MusicPlayer {
       document.addEventListener("visibilitychange", wake);
       window.addEventListener("focus", wake);
       window.addEventListener("pointerdown", wake, { passive: true });
-      ctx.addEventListener("statechange", wake);
+      // Motor durup yeniden çalışınca (telefon kilidi, anons, başka uygulama) çalan sesler kendi
+      // zaman çizelgesinde geride kalır: o anki duruma göre baştan kur.
+      let last = ctx.state;
+      ctx.addEventListener("statechange", () => {
+        const was = last;
+        last = ctx.state;
+        if (last === "running" && was !== "running") this.replay();
+        else wake();
+      });
       setInterval(wake, 2000);
     }
   }
@@ -83,6 +93,52 @@ class MusicPlayer {
     return { state: this.ctx?.state ?? "yok", failures: this.loadFailures };
   }
 
+  private voices = new Map<string, Promise<AudioBuffer | null>>();
+
+  /** Kendi kaydın varsa anonsun ses dosyasını çalar; çalındıysa true (bitince çözülür), dosya yoksa false. */
+  async playVoice(clip: string): Promise<boolean> {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running" || !this.master) return false;
+    const buf = await this.loadVoice(clip);
+    if (!buf) return false;
+    return new Promise<boolean>((resolve) => {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(this.master!);
+      const finish = () => resolve(true);
+      src.onended = finish;
+      setTimeout(finish, buf.duration * 1000 + 1500); // "bitti" olayı gelmezse
+      src.start();
+      voiceCount++;
+    });
+  }
+
+  private loadVoice(clip: string): Promise<AudioBuffer | null> {
+    let p = this.voices.get(clip);
+    if (!p) {
+      p = (async () => {
+        for (const ext of ["mp3", "wav"]) {
+          try {
+            const res = await withTimeout(fetch(`/audio/narration/${clip}.${ext}`), 15_000);
+            // Dosya yoksa site ana sayfayı döndürür; onu ses sanma.
+            if (!res.ok || res.headers.get("content-type")?.includes("text/html")) continue;
+            return await withTimeout(this.context().decodeAudioData(await res.arrayBuffer()), 15_000);
+          } catch {
+            /* sıradaki uzantı */
+          }
+        }
+        return null;
+      })();
+      this.voices.set(clip, p);
+    }
+    return p;
+  }
+
+  /** Oyun başında kayıtlı anonsları önceden indir (ilk anonsta gecikme olmasın). */
+  preloadVoices(clips: readonly string[]): void {
+    for (const c of clips) void this.loadVoice(c);
+  }
+
   /** Anons okunurken sesleri kıs. */
   setDucked(on: boolean): void {
     this.speaking = on;
@@ -95,12 +151,28 @@ class MusicPlayer {
   }
 
   /** Sunucunun istediği ses planını uygula; zaten çalan parçaya dokunma. */
-  apply(plan: MusicPlan | null, serverNow: number): void {
+  apply(plan: MusicPlan | null, serverNow: number, force = false): void {
     this.clockOffset = serverNow - Date.now();
     this.resumeIfNeeded();
+    if (force) {
+      // Yeniden bağlanma: çalanı bırak, sunucunun şimdiki planını geçen süreye göre baştan kur.
+      this.stopChannel("bed", true);
+      this.stopChannel("fx", true);
+    }
     for (const ch of ["bed", "fx"] as const) {
       this.wanted[ch] = plan?.[ch] ?? null;
       // Takılan bir adım (indirme / çözme) sonraki tüm sesleri bekletmesin.
+      this.queues[ch] = this.queues[ch]
+        .then(() => Promise.race([this.sync(ch), new Promise<void>((r) => setTimeout(r, 20_000))]))
+        .catch(() => undefined);
+    }
+  }
+
+  /** Bilinen son plana göre, geçen süreyi hesaba katarak çalmayı baştan kur. */
+  replay(): void {
+    this.stopChannel("bed", true);
+    this.stopChannel("fx", true);
+    for (const ch of ["bed", "fx"] as const) {
       this.queues[ch] = this.queues[ch]
         .then(() => Promise.race([this.sync(ch), new Promise<void>((r) => setTimeout(r, 20_000))]))
         .catch(() => undefined);
@@ -118,11 +190,20 @@ class MusicPlayer {
     this.stopChannel("fx");
   }
 
-  private stopChannel(ch: Channel): void {
+  private stopChannel(ch: Channel, hard = false): void {
     const p = this.playing[ch];
     this.playing[ch] = null;
     this.updateDucking();
     if (!p || !this.ctx) return;
+    if (hard) {
+      try {
+        p.source.stop();
+      } catch {
+        /* zaten durmuş */
+      }
+      p.gain.disconnect();
+      return;
+    }
     const t = this.ctx.currentTime;
     p.gain.gain.cancelScheduledValues(t);
     p.gain.gain.setValueAtTime(p.gain.gain.value, t);
@@ -249,6 +330,9 @@ class MusicPlayer {
 
     const { buf, startSec, endSec } = loaded;
     const ctx = this.context();
+    // Motor uykudaysa (henüz dokunulmadı / telefon kilitli) şimdi başlatma: zaman çizelgesi donuk kalır.
+    // Motor çalışınca replay() şimdiki süreye göre kurar.
+    if (ctx.state !== "running") return;
     const elapsed = Math.max(0, (Date.now() + this.clockOffset - state.since) / 1000);
     const segment = Math.max(0.1, endSec - startSec);
     const plays = Math.max(1, state.plays ?? 1);
@@ -298,5 +382,6 @@ export const music = new MusicPlayer();
 
 // Yerel denemede çalan parçaları tarayıcı konsolundan görmek için (yayında yok).
 if (typeof location !== "undefined" && location.hostname === "localhost") {
-  (globalThis as { __vkMusic?: () => unknown }).__vkMusic = () => music.currentKeys();
+  (globalThis as { __vkMusic?: () => unknown; __vkVoices?: () => number }).__vkMusic = () => music.currentKeys();
+  (globalThis as { __vkVoices?: () => number }).__vkVoices = () => voiceCount;
 }

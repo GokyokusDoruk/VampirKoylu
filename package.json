@@ -8,6 +8,7 @@
     "build": "pnpm --filter @vk/web build",
     "dev:server": "pnpm --filter @vk/server dev",
     "dev:web": "pnpm --filter @vk/web dev",
-    "deploy": "pnpm build && pnpm --filter @vk/server run deploy"
+    "deploy": "pnpm voice && pnpm build && pnpm --filter @vk/server run deploy",
+    "voice": "pnpm --filter @vk/web voice"
   }
 }

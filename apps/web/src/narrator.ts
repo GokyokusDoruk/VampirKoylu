@@ -40,6 +40,8 @@ export function onNarrationUnlock(fn: (on: boolean) => void): () => void {
 /** Kuyruktaki anons sayısı ve en son kuyruğa giren anonsun kimliği. */
 let lastClip: ClipId | null = null;
 let idleListener: ((clip: ClipId) => void) | null = null;
+/** Anonslar sırayla okunur: kayıtlı ses de robot ses de aynı zincirde bekler. */
+let tail: Promise<void> = Promise.resolve();
 
 /** Tüm anonslar bitince son anonsun kimliğiyle çağrılır (sunucu sayacı ve şarkıyı o an başlatır). */
 export function onNarrationIdle(fn: (clip: ClipId) => void): () => void {
@@ -49,48 +51,57 @@ export function onNarrationIdle(fn: (clip: ClipId) => void): () => void {
   };
 }
 
-/** Kuyruğa bir anons girdi; dönen fonksiyon bitince bir kez çağrılır. */
-function begin(text: string): () => void {
+/** Kuyruğa bir anons girdi: müziği kıs. Bitince kuyrukta başkası yoksa müzik açılır, sunucuya haber gider. */
+function enqueue(clip: ClipId, run: () => Promise<void>): void {
   speaking++;
   music.setDucked(true);
-  let finished = false;
-  const done = () => {
-    if (finished) return;
-    finished = true;
-    clearTimeout(watchdog);
-    speaking = Math.max(0, speaking - 1);
-    if (speaking > 0) return;
-    music.setDucked(false);
-    const clip = lastClip;
-    lastClip = null;
-    if (clip) idleListener?.(clip);
-  };
-  // Bazı tarayıcılar "bitti" olayını hiç göndermez; ses kısık kalmasın.
-  const watchdog = setTimeout(done, (speaking * 4_000 + text.length * 150) + 6_000);
-  return done;
+  tail = tail
+    .then(run)
+    .catch(() => undefined)
+    .then(() => {
+      speaking = Math.max(0, speaking - 1);
+      if (speaking > 0) return;
+      music.setDucked(false);
+      const last = lastClip;
+      lastClip = null;
+      if (last) idleListener?.(last);
+    });
+  void clip;
 }
 
-/** Anonsu kuyruğa ekler (sırayla okunur). */
+/** Anonsu kuyruğa ekler. Önce senin kaydın (public/audio/narration/<ANONS>.mp3 ya da .wav), yoksa robot ses. */
 export function narrate(clip: ClipId): void {
-  if (!ttsSupported() || !unlocked) return;
+  if (!unlocked) return;
   lastClip = clip;
-  say(NARRATION_TEXT[clip]);
+  enqueue(clip, async () => {
+    if (await music.playVoice(clip)) return;
+    if (ttsSupported()) await speak(NARRATION_TEXT[clip]);
+  });
 }
 
-function say(text: string): void {
-  const done = begin(text);
-
-  if (native) {
-    TextToSpeech.speak({ text, lang: "tr-TR", rate: 1, queueStrategy: QueueStrategy.Add }).then(done, done);
-    return;
-  }
-
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "tr-TR";
-  const voice = turkishVoice();
-  if (voice) u.voice = voice;
-  u.rate = 1;
-  u.onend = done;
-  u.onerror = done;
-  speechSynthesis.speak(u);
+/** Robot ses: bitince (ya da takılırsa zaman aşımında) çözülür. */
+function speak(text: string): Promise<void> {
+  return new Promise((resolve) => {
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(watchdog);
+      resolve();
+    };
+    // Bazı tarayıcılar "bitti" olayını hiç göndermez.
+    const watchdog = setTimeout(done, text.length * 150 + 6_000);
+    if (native) {
+      TextToSpeech.speak({ text, lang: "tr-TR", rate: 1, queueStrategy: QueueStrategy.Flush }).then(done, done);
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "tr-TR";
+    const voice = turkishVoice();
+    if (voice) u.voice = voice;
+    u.rate = 1;
+    u.onend = done;
+    u.onerror = done;
+    speechSynthesis.speak(u);
+  });
 }

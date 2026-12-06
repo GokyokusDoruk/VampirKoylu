@@ -1,3 +1,4 @@
+import { GENERATED_CLIP_MS } from "./clipDurations.generated.ts";
 import type { NightTurnKind } from "./types.ts";
 
 /**
@@ -97,6 +98,7 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
 };
 
 /** TTS süresi tahmini (anlatıcıdan "bitti" haberi gelmezse kullanılır). */
-export const DEFAULT_CLIP_MS = Object.fromEntries(
-  Object.entries(NARRATION_TEXT).map(([id, text]) => [id, Math.max(2500, Math.round(text.length * 80) + 900)]),
-) as Record<ClipId, number>;
+export const DEFAULT_CLIP_MS = {
+  ...Object.fromEntries(Object.entries(NARRATION_TEXT).map(([id, text]) => [id, Math.max(2500, Math.round(text.length * 80) + 900)])),
+  ...GENERATED_CLIP_MS, // kendi kayıtların varsa onların gerçek süresi
+} as Record<ClipId, number>;

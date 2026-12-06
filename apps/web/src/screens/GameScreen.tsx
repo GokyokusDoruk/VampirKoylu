@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
 import { KeepAwake } from "@capacitor-community/keep-awake";
-import { MUSIC_CUES, REVEAL_LABELS, ROLES, SKIP_VOTE, type InfoNote, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
+import { MUSIC_CUES, NARRATION_TEXT, REVEAL_LABELS, ROLES, SKIP_VOTE, type InfoNote, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
 import { Snake } from "../Snake.tsx";
 import { BigFace, Mystery } from "../Mystery.tsx";
@@ -26,7 +26,7 @@ export function GameScreen({ room, view }: Props) {
   const avatarOf = (id: PlayerId) => room.avatars[id];
   // Ölüler telefonlarını kapatabilir; anlatıcı telefon ise her zaman açık kalmalı.
   useWakeLock(game.me.alive || view.me.isNarrator);
-  useNarratorMusic(view, room.clockOffset);
+  useNarratorMusic(view, room.clockOffset, room.conn);
 
   useEffect(() => {
     if (!room.error) return;
@@ -651,11 +651,14 @@ function HunterAim({ phase, view, left, act, name, avatarOf }: { phase: Extract<
 }
 
 /** Anlatıcı telefonda, sunucunun istediği müziği çalar (yeniden bağlanınca aynı parçaya döner). */
-function useNarratorMusic(view: PlayerView, clockOffset: number) {
+function useNarratorMusic(view: PlayerView, clockOffset: number, conn: string) {
   const m = view.me.isNarrator ? view.music : null;
   const narrator = view.me.isNarrator;
   useEffect(() => {
-    if (narrator) music.preload(MUSIC_CUES);
+    if (narrator) {
+      music.preload(MUSIC_CUES);
+      music.preloadVoices(Object.keys(NARRATION_TEXT));
+    }
   }, [narrator]);
   // `until` (adımın bitişi) değişince de uygula: onayla kısalan turda ses o ana göre kısılsın.
   const key2 = m ? `${m.bed?.cue}|${m.bed?.since}|${m.bed?.until}|${m.fx?.cue}|${m.fx?.since}|${m.fx?.until}` : "";
@@ -663,6 +666,13 @@ function useNarratorMusic(view: PlayerView, clockOffset: number) {
     music.apply(m, Date.now() + clockOffset);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca parça değişince
   }, [key2]);
+  // Bağlantı kopup geri gelince: sunucunun şimdiki durumuna göre sesi baştan kur (kaldığı yerden).
+  const wasOpen = useRef(true);
+  useEffect(() => {
+    if (conn === "open" && !wasOpen.current && narrator) music.apply(view.music, Date.now() + clockOffset, true);
+    wasOpen.current = conn === "open";
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca bağlantı durumu değişince
+  }, [conn]);
   useEffect(() => () => music.stop(), []);
 }
 

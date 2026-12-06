@@ -1,0 +1,38 @@
+# Kendi sesinle anons kaydetme
+
+Anlatıcı telefonda şu anda robot ses okuyor. Aşağıdaki cümleleri **kendi sesinle** kaydedip dosyaları
+`apps/web/public/audio/narration/` klasörüne koyarsan, o anonslar senin sesinle çalar. Dosyası olmayan anons
+robot sesle okunmaya devam eder, yani hepsini kaydetmek zorunda değilsin.
+
+## Nasıl
+1. Telefonun ses kaydedicisiyle her cümleyi ayrı kaydet (sessiz bir yerde, başta ve sonda uzun boşluk bırakma).
+2. Dosyayı aşağıdaki **dosya adıyla** `mp3` ya da `wav` olarak kaydet (ör. `NIGHT_START.mp3`).
+   Telefon kaydı `m4a` ise önce mp3'e çevir (ücretsiz çevirici siteleri var).
+3. Dosyaları klasöre koy ve yayınla (`pnpm run deploy`, APK için `pnpm cap:sync`). Yayın sırasında kayıtların
+   uzunluğu otomatik ölçülür; sayaç ve şarkılar kaydın bitmesini bekler.
+
+Kayıtlar sitede herkese açık olur; kendi sesin olduğu için telif sorunu yoktur.
+
+## Cümleler
+
+| Dosya adı | Ne zaman | Söylenecek cümle |
+|---|---|---|
+| `NIGHT_START` | Gece başlarken | Gece başlıyor. Gözleri kapatalım. |
+| `VAMPIRES_WAKE` | Tanışma gecesi | Vampirler gözünü açsın. |
+| `EYES_CLOSE` | Tanışma gecesi | Herkes gözünü kapatsın. |
+| `SETUP_WAKE` | Tanışma gecesi sonu | Herkes gözünü açsın. |
+| `DAY_START` | Gündüz başlarken | Gündüz tartışmalar başladı. |
+| `VOTE_CLOSED` | Oylama bitince | Gündüz oylama bitti. |
+| `TURN_WAKE_VAMPIR` | Gece, vampirler | Vampirler gözünü açsın. |
+| `TURN_WAKE_DUKTUR` | Gece, Duktur | Duktuuuur gözünü açsın. |
+| `TURN_WAKE_POLIS` | Gece, Polis | Polis gözünü açsın. |
+| `TURN_WAKE_SARHOS` | Gece, Sarhoş | Sarhoş gözünü açsın. |
+| `TURN_WAKE_BEKCI` | Gece, Bekçi | Bekçi gözünü açsın. |
+| `TURN_SLEEP_VAMPIR` | Her turdan sonra | Herkes gözünü kapatsın. |
+| `TURN_SLEEP_DUKTUR` | Her turdan sonra | Herkes gözünü kapatsın. |
+| `TURN_SLEEP_POLIS` | Her turdan sonra | Herkes gözünü kapatsın. |
+| `TURN_SLEEP_SARHOS` | Her turdan sonra | Herkes gözünü kapatsın. |
+| `TURN_SLEEP_BEKCI` | Her turdan sonra | Herkes gözünü kapatsın. |
+| `NIGHT_END` | Sabah | Herkes gözünü açsın. Gece bitti. |
+
+`TURN_SLEEP_*` beş dosya da aynı cümledir; bir kez kaydedip beş ada kopyalayabilirsin.
