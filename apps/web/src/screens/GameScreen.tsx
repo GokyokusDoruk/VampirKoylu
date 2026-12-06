@@ -450,13 +450,33 @@ function Countdown({ ms, big = false }: { ms: number | null; big?: boolean }) {
 
 function NarratorBar() {
   const [on, setOn] = useState(isNarrationUnlocked());
+  const [audio, setAudio] = useState(music.status());
   useEffect(() => onNarrationUnlock(setOn), []);
+  useEffect(() => {
+    const id = setInterval(() => setAudio(music.status()), 1000);
+    return () => clearInterval(id);
+  }, []);
   if (!ttsSupported()) return <div className="banner warn">Bu tarayıcı sesli anonsu desteklemiyor.</div>;
-  if (on) return <div className="banner narrator">🔊 Anlatıcı sensin — telefonunun sesini aç, ekranı kapatma.</div>;
+  if (!on) {
+    return (
+      <button className="banner narrator btn-like" onClick={unlockNarration}>
+        🔇 Anlatıcı sesi kapalı — açmak için dokun
+      </button>
+    );
+  }
+  // Ses motoru uykuya geçtiyse (telefon kilidi, başka uygulama) tek dokunuşla geri açılır.
+  if (audio.state !== "running") {
+    return (
+      <button className="banner narrator stopped btn-like" onClick={unlockNarration}>
+        ⚠ Ses motoru durdu — açmak için dokun
+      </button>
+    );
+  }
   return (
-    <button className="banner narrator btn-like" onClick={unlockNarration}>
-      🔇 Anlatıcı sesi kapalı — açmak için dokun
-    </button>
+    <div className="banner narrator">
+      🔊 Anlatıcı sensin — telefonunun sesini aç, ekranı kapatma.
+      {audio.failures > 0 && <span className="muted"> · {audio.failures} ses yüklenemedi</span>}
+    </div>
   );
 }
 
@@ -637,7 +657,8 @@ function useNarratorMusic(view: PlayerView, clockOffset: number) {
   useEffect(() => {
     if (narrator) music.preload(MUSIC_CUES);
   }, [narrator]);
-  const key2 = m ? `${m.bed?.cue}|${m.bed?.since}|${m.fx?.cue}|${m.fx?.since}` : "";
+  // `until` (adımın bitişi) değişince de uygula: onayla kısalan turda ses o ana göre kısılsın.
+  const key2 = m ? `${m.bed?.cue}|${m.bed?.since}|${m.bed?.until}|${m.fx?.cue}|${m.fx?.since}|${m.fx?.until}` : "";
   useEffect(() => {
     music.apply(m, Date.now() + clockOffset);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca parça değişince

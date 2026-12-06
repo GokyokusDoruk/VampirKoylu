@@ -455,3 +455,5 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 @media (prefers-reduced-motion: reduce) {
   .intro-bat, .intro-mist, .intro-flash { display: none; }
 }
+
+.banner.narrator.stopped { background: rgba(224, 56, 79, .18); color: var(--blood2); border-color: var(--blood); font-weight: 700; }

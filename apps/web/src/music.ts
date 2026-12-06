@@ -37,6 +37,10 @@ interface Playing {
   until: number | null;
 }
 
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("zaman aşımı")), ms))]);
+}
+
 const keyOf = (s: MusicState) => `${s.cue}|${s.since}`;
 
 class MusicPlayer {
@@ -53,7 +57,30 @@ class MusicPlayer {
   /** Dokunuşla çağrılmalı (tarayıcı ses kilidi). */
   unlock(): void {
     const ctx = this.context();
-    if (ctx.state === "suspended") void ctx.resume();
+    if (ctx.state !== "running") void ctx.resume().catch(() => undefined);
+    if (!this.watching) {
+      this.watching = true;
+      // Telefon uyuyup uyanınca, anons (TTS) ya da başka bir uygulama sesi kesince motor durabilir: geri aç.
+      const wake = () => this.resumeIfNeeded();
+      document.addEventListener("visibilitychange", wake);
+      window.addEventListener("focus", wake);
+      window.addEventListener("pointerdown", wake, { passive: true });
+      ctx.addEventListener("statechange", wake);
+      setInterval(wake, 2000);
+    }
+  }
+
+  private watching = false;
+  private loadFailures = 0;
+
+  private resumeIfNeeded(): void {
+    const ctx = this.ctx;
+    if (ctx && ctx.state !== "running" && document.visibilityState === "visible") void ctx.resume().catch(() => undefined);
+  }
+
+  /** Narrator çubuğunda göstermek için: ses motoru çalışıyor mu, yüklenemeyen ses var mı. */
+  status(): { state: AudioContextState | "yok"; failures: number } {
+    return { state: this.ctx?.state ?? "yok", failures: this.loadFailures };
   }
 
   /** Anons okunurken sesleri kıs. */
@@ -70,9 +97,13 @@ class MusicPlayer {
   /** Sunucunun istediği ses planını uygula; zaten çalan parçaya dokunma. */
   apply(plan: MusicPlan | null, serverNow: number): void {
     this.clockOffset = serverNow - Date.now();
+    this.resumeIfNeeded();
     for (const ch of ["bed", "fx"] as const) {
       this.wanted[ch] = plan?.[ch] ?? null;
-      this.queues[ch] = this.queues[ch].then(() => this.sync(ch)).catch(() => undefined);
+      // Takılan bir adım (indirme / çözme) sonraki tüm sesleri bekletmesin.
+      this.queues[ch] = this.queues[ch]
+        .then(() => Promise.race([this.sync(ch), new Promise<void>((r) => setTimeout(r, 20_000))]))
+        .catch(() => undefined);
     }
   }
 
@@ -145,6 +176,11 @@ class MusicPlayer {
 
   /** Önce bu telefonda daha önce seçilmiş dosya (varsa), yoksa uygulamayla gelen ses. */
   private async decode(cue: MusicCue): Promise<Loaded | null> {
+    const fail = (why: unknown): null => {
+      this.loadFailures++;
+      console.warn("ses yüklenemedi:", cue, why);
+      return null;
+    };
     try {
       const track = await getTrack(cue).catch(() => undefined);
       let data: ArrayBuffer;
@@ -152,16 +188,16 @@ class MusicPlayer {
       else {
         const url = bundledUrl(cue);
         if (!url) return null;
-        const res = await fetch(url);
-        // Dosya yoksa site ana sayfayı döndürür; onu ses sanma.
+        const res = await withTimeout(fetch(url), 20_000);
+        // Dosya yoksa site ana sayfayı döndürür; onu ses sanma (özel ses: sitede bu dosya yoktur).
         if (!res.ok || res.headers.get("content-type")?.includes("text/html")) return null;
-        data = await res.arrayBuffer();
+        data = await withTimeout(res.arrayBuffer(), 30_000);
       }
-      const buf = await this.context().decodeAudioData(data);
+      const buf = await withTimeout(this.context().decodeAudioData(data), 30_000);
       const { startSec, endSec } = trackSettings(cue, track, buf.duration);
       return { buf, startSec, endSec };
-    } catch {
-      return null; // indirilemeyen / çözülemeyen ses: sessiz geç
+    } catch (e) {
+      return fail(e); // indirilemeyen / çözülemeyen / zaman aşımına uğrayan ses: sessiz geç, yeniden denenir
     }
   }
 
