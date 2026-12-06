@@ -92,14 +92,14 @@ function speak(text: string): Promise<void> {
     // Bazı tarayıcılar "bitti" olayını hiç göndermez.
     const watchdog = setTimeout(done, text.length * 150 + 6_000);
     if (native) {
-      TextToSpeech.speak({ text, lang: "tr-TR", rate: 1, queueStrategy: QueueStrategy.Flush }).then(done, done);
+      TextToSpeech.speak({ text, lang: "tr-TR", rate: 1.1, queueStrategy: QueueStrategy.Flush }).then(done, done);
       return;
     }
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "tr-TR";
     const voice = turkishVoice();
     if (voice) u.voice = voice;
-    u.rate = 1;
+    u.rate = 1.1;
     u.onend = done;
     u.onerror = done;
     speechSynthesis.speak(u);
