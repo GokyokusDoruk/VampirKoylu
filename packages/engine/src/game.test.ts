@@ -93,13 +93,13 @@ describe("gece turları", () => {
     expect(s.nightTurns).toEqual(["VAMPIR", "DUKTUR", "BEKCI"]);
   });
 
-  it("onaylanınca sayaç 5 saniyeye iner; son saniyelerde onaylanırsa süre uzamaz", () => {
+  it("onaylanınca sayaç 3 saniyeye iner; son saniyelerde onaylanırsa süre uzamaz", () => {
     let s = until(toFirstNight(newGame(BASIC)), inTurn("DUKTUR"));
     const t0 = now(s);
     s = send(s, { type: "NIGHT_PICK", by: "d", target: "k", now: t0 + 3000 }).state;
     expect(s.phase).toMatchObject({ endsAt: t0 + 30_000 }); // onaysız seçim turu kısaltmaz
     s = send(s, { type: "NIGHT_CONFIRM", by: "d", now: t0 + 3000 }).state;
-    expect(s.phase).toMatchObject({ turn: "DUKTUR", stage: "ACT", endsAt: t0 + 8_000 });
+    expect(s.phase).toMatchObject({ turn: "DUKTUR", stage: "ACT", endsAt: t0 + 6_000 });
 
     s = until(s, inTurn("POLIS"));
     const t1 = now(s);
@@ -107,15 +107,15 @@ describe("gece turları", () => {
     expect(s.phase).toMatchObject({ endsAt: t1 + 30_000 });
   });
 
-  it("Sarhoş ve Bekçi onaylayınca da 5 saniye sayılır", () => {
+  it("Sarhoş ve Bekçi onaylayınca da 3 saniye sayılır", () => {
     let s = until(toFirstNight(newGame(BASIC)), inTurn("SARHOS"));
     const s0 = now(s);
     s = pickConfirm(s, "s", "e", s0 + 100);
-    expect(s.phase).toMatchObject({ endsAt: s0 + 5_100 });
+    expect(s.phase).toMatchObject({ endsAt: s0 + 3_100 });
     s = until(s, inTurn("BEKCI"));
     const b0 = now(s);
     s = pickConfirm(s, "b", "e", b0 + 1000);
-    expect(s.phase).toMatchObject({ endsAt: b0 + 6_000 });
+    expect(s.phase).toMatchObject({ endsAt: b0 + 4_000 });
   });
 
   it("sahibi ölü rolün turu yine oynanır ve 10–25 sn sürer", () => {
@@ -336,7 +336,7 @@ describe("onaylama ve rastgele kurban", () => {
     expect(() => send(s, { type: "NIGHT_PICK", by: "p", target: "k", now: now(s) })).toThrow("onayladın");
   });
 
-  it("tüm vampirler onaylayınca son 10 saniye başlar; biri onaylamazsa süre dolana kadar sürer", () => {
+  it("tüm vampirler onaylayınca son 3 saniye başlar; biri onaylamazsa süre dolana kadar sürer", () => {
     const roles: Record<string, RoleId> = { v1: "VAMPIR", v2: "VAMPIR", a: "KOYLU", b: "KOYLU", c: "KOYLU", d: "DUKTUR", e: "POLIS" };
     let s = toFirstNight(newGame(roles));
     const t0 = now(s);
@@ -345,7 +345,7 @@ describe("onaylama ve rastgele kurban", () => {
     expect(s.phase).toMatchObject({ endsAt: t0 + 30_000 });
     expect(viewFor(s, "v2")!.phase).toMatchObject({ myTurn: { alliesConfirmed: ["v1"], confirmed: false } });
     s = send(s, { type: "NIGHT_CONFIRM", by: "v2", now: t0 + 2000 }).state;
-    expect(s.phase).toMatchObject({ endsAt: t0 + 12_000 });
+    expect(s.phase).toMatchObject({ endsAt: t0 + 5_000 });
   });
 
   it("vampirler hiç oy vermezse rastgele bir köylü ölür", () => {
@@ -487,7 +487,7 @@ describe("vampir onaydan sonra fikrini değiştirebilir", () => {
 });
 
 describe("ölü rolün turu canlı gibi görünür", () => {
-  it("5–20 sn düşünme + 5 sn sayım sürer", () => {
+  it("5–20 sn düşünme + 3 sn sayım sürer", () => {
     const lengths: number[] = [];
     for (let seed = 1; seed <= 25; seed++) {
       let s = newGame(BASIC, { seed });
@@ -497,8 +497,8 @@ describe("ölü rolün turu canlı gibi görünür", () => {
       s = until(s, inTurn("BEKCI"));
       lengths.push(nextDeadline(s)! - now(s));
     }
-    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(10_000);
-    expect(Math.max(...lengths)).toBeLessThanOrEqual(25_000);
+    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(8_000);
+    expect(Math.max(...lengths)).toBeLessThanOrEqual(23_000);
     expect(new Set(lengths).size).toBeGreaterThan(5);
   });
 });

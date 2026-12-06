@@ -55,14 +55,14 @@ export interface RoomSettings {
 
 /** Oyun başında ayarlardan + sabitlerden + ses manifestinden donan yapılandırma. */
 export interface GameConfig extends Omit<RoomSettings, "customRoles"> {
-  lastCallMs: Millis; //             10 000 — "SON 10 SANİYE"
+  lastCallMs: Millis; //             10 000 — süre dolarken "SON 10 SANİYE" uyarısı
   revengeMs: Millis; //              10 000 — Küçük Enişte seçimi (herkeste geri sayım)
   hunterAimMs: Millis; //            15 000
   setupLookMs: Millis; //            30 000 — tanışma gecesi bakış adımları
   deadTurnMinMs: Millis;
   deadTurnMaxMs: Millis;
   drunkDayMs: Millis;
-  /** Duktur / Polis / Sarhoş / Bekçi onayından sonraki sayım. */
+  /** Seçim / oylama tamamlanınca kalan sayım (3 sn). */
   roleLastCallMs: Millis;
   loversSongMs: Millis;
   voteRevealMs: Millis;

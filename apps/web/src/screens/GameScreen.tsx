@@ -192,8 +192,8 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
             <span className="label">GECE · {ROLES_TURN[phase.turn]}</span>
             <Countdown ms={left} big />
           </header>
-          {left !== null && mt.confirmed && phase.turn !== "VAMPIR" && <div className="banner last-call">SON 5 SANİYE</div>}
-          {left !== null && left <= 10_000 && !(mt.confirmed && phase.turn !== "VAMPIR") && <div className="banner last-call">SON 10 SANİYE</div>}
+          {left !== null && (mt.confirmed && phase.turn !== "VAMPIR" ? true : left <= 3_500) && <div className="banner last-call">SON 3 SANİYE</div>}
+          {left !== null && left > 3_500 && left <= 10_000 && !(mt.confirmed && phase.turn !== "VAMPIR") && <div className="banner last-call">SON 10 SANİYE</div>}
           <h1 className="title">{TURN_PROMPT[phase.turn]}</h1>
           <ul className="pick-grid">
             {mt.options.map((id) => {
@@ -529,7 +529,11 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
   return (
     <>
       {phase.drunk && <div className="banner warn">Sarhoşsun! Bugün oy kullanamazsın.</div>}
-      {phase.lastCall && <div className="banner last-call">{phase.canVote ? "SON 10 SANİYE — oyunu ver!" : "SON 10 SANİYE"}</div>}
+      {phase.lastCall && (
+        <div className="banner last-call">
+          {phase.endsAt - now <= 3_500 || phase.votedCount >= phase.eligibleCount ? "SON 3 SANİYE" : phase.canVote ? "SON 10 SANİYE — oyunu ver!" : "SON 10 SANİYE"}
+        </div>
+      )}
 
       {phase.canFire && !confirmFire && (
         <button className="btn fire" onClick={() => setConfirmFire(true)}>

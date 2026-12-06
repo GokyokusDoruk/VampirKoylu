@@ -171,3 +171,7 @@ Gündüz oylamasında herkes **"Gündüz kimse ölmesin"** oyu verebilir; diğer
 - Polis turunda ayrı müzik yoktur; gece arka fonu sürer. Linç öncesi "Köy kararını verdi" ekranı 4 sn. Linçte "KÖYLÜYDÜ" çıkarsa şaşırma şarkısı.
 - Gündüz listesinde oyuncu kendini de görür (seçemez); aldığı oy ve oy verenler diğerleri gibi görünür.
 
+## 14. Tamamlanınca 3 saniye
+
+Seçim ya da oylama tamamlanınca kalan sayım her yerde 3 sn: vampirlerin hepsi onayladığında, Duktur/Polis/Sarhoş/Bekçi onayladığında ve herkes oy verdiğinde. Süre kendiliğinden dolarken çıkan "SON 10 SANİYE" uyarısı değişmedi. Ölü rol: 5–20 sn düşünme + 3 sn.
+

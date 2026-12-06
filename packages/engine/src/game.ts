@@ -26,8 +26,10 @@ import type {
 import { SKIP_VOTE } from "./types.ts";
 
 export const GAME_TIMINGS = {
+  /** Süre dolarken "SON 10 SANİYE" uyarısı. */
   lastCallMs: 10_000,
-  roleLastCallMs: 5_000,
+  /** Seçim / oylama tamamlanınca kalan sayım (tüm roller, vampirler ve gündüz): 3 sn. */
+  roleLastCallMs: 3_000,
   revengeMs: 30_000,
   hunterAimMs: 45_000,
   setupLookMs: 30_000,
@@ -384,7 +386,7 @@ function checkAllVoted(state: GameState, now: Millis, effects: Effect[]): void {
   if (p.kind !== "DAY" || p.stage !== "OPEN" || !day) return;
   const voters = eligibleVoters(state);
   if (voters.length === 0 || !voters.every((v) => day.votes[v] !== undefined)) return;
-  p.endsAt = Math.min(p.endsAt, now + state.config.lastCallMs);
+  p.endsAt = Math.min(p.endsAt, now + state.config.roleLastCallMs);
   day.lastCall = true;
   void effects;
 }
@@ -512,11 +514,11 @@ function enterTurn(
   const max = state.config.nightTurnMaxMs;
   if (turnActors(state, turn).length === 0) {
     // Sahibi ölü (S12): oynuyormuş gibi 5–20 sn "düşünür", ardından canlı oyuncudaki gibi son sayım.
-    const { deadTurnMinMs: min, deadTurnMaxMs: deadMax, roleLastCallMs, lastCallMs } = state.config;
+    const { deadTurnMinMs: min, deadTurnMaxMs: deadMax, roleLastCallMs } = state.config;
     const rng = createRng(state.rng);
     const thinking = min + rng.int(deadMax - min + 1);
     state.rng = rng.state;
-    const duration = Math.min(max, thinking + (turn === "VAMPIR" ? lastCallMs : roleLastCallMs));
+    const duration = Math.min(max, thinking + roleLastCallMs);
     setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + duration }, now);
     return;
   }
@@ -610,7 +612,7 @@ function nightConfirm(state: GameState, by: PlayerId, now: Millis): void {
 
   if (p.turn === "VAMPIR") {
     // Son 10 saniye ancak tüm canlı vampirler onaylayınca başlar.
-    if (turnActors(state, "VAMPIR").every((v) => night.confirmed!.includes(v))) startLastCall(p, now, state.config.lastCallMs);
+    if (turnActors(state, "VAMPIR").every((v) => night.confirmed!.includes(v))) startLastCall(p, now, state.config.roleLastCallMs);
     return;
   }
   state.notes ??= {};

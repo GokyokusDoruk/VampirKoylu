@@ -99,7 +99,7 @@ describe("gündüz oylaması", () => {
     expect(() => vote(s, "k3", "v")).toThrow("Ölüler");
   });
 
-  it("herkes oy verince sayaç 10 saniyeye iner", () => {
+  it("herkes oy verince sayaç 3 saniyeye iner", () => {
     let s = until(newGame({ v: "VAMPIR", d: "DUKTUR", p: "POLIS", k: "KOYLU" }), dayOpen());
     const now = t(s) + 5_000;
     s = vote(s, "v", "k", now);
@@ -107,7 +107,7 @@ describe("gündüz oylaması", () => {
     s = vote(s, "p", "k", now);
     expect(viewFor(s, "p")!.phase).toMatchObject({ lastCall: false });
     s = vote(s, "k", "v", now);
-    expect(s.phase).toMatchObject({ kind: "DAY", endsAt: now + 10_000 });
+    expect(s.phase).toMatchObject({ kind: "DAY", endsAt: now + 3_000 });
     expect(viewFor(s, "p")!.phase).toMatchObject({ lastCall: true, votedCount: 4, eligibleCount: 4 });
   });
 
