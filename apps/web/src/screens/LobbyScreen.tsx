@@ -210,6 +210,26 @@ function Settings({ view, editable, onChange }: { view: PlayerView; editable: bo
             ))}
           </div>
         </div>
+        <div className="setting chaos-setting">
+          <span>
+            Kaos modu
+            <small className="muted"> geceleri tüm roller aynı anda oynar</small>
+          </span>
+          <div className="segmented" role="radiogroup" aria-label="Kaos modu">
+            {([false, true] as const).map((on) => (
+              <button
+                key={String(on)}
+                role="radio"
+                aria-checked={(s.chaos === true) === on}
+                className={(s.chaos === true) === on ? "on" : ""}
+                disabled={!editable}
+                onClick={() => onChange({ chaos: on })}
+              >
+                {on ? "Açık" : "Kapalı"}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );

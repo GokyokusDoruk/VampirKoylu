@@ -49,12 +49,17 @@ export interface RoomSettings {
   nightTurnMaxMs: Millis; //         vars. 30 000
   nightTurnMinMs: Millis; //         vars. 20 000 (erken seçimde tur burada biter)
   votingMode: VotingMode;
+  /** Kaos modu: geceleri tüm roller sırayla değil aynı anda oynar (eski odalarda yok = kapalı). */
+  chaos?: boolean;
   /** null → oyuncu sayısına göre varsayılan tablo (distribution.ts). */
   customRoles: RoleCounts | null;
 }
 
 /** Oyun başında ayarlardan + sabitlerden + ses manifestinden donan yapılandırma. */
-export interface GameConfig extends Omit<RoomSettings, "customRoles"> {
+export interface GameConfig extends Omit<RoomSettings, "customRoles" | "chaos"> {
+  chaos: boolean;
+  /** Kaos gecesinde seçim penceresi (herkes aynı anda). */
+  chaosNightMs: Millis;
   lastCallMs: Millis; //             10 000 — süre dolarken "SON 10 SANİYE" uyarısı
   revengeMs: Millis; //              10 000 — Küçük Enişte seçimi (herkeste geri sayım)
   hunterAimMs: Millis; //            15 000
@@ -140,6 +145,8 @@ export interface NightRecord {
   pending?: Record<PlayerId, PlayerId>;
   /** Seçimini onaylayanlar (Vampir, Duktur, Polis). */
   confirmed?: PlayerId[];
+  /** Kaos gecesi: sahibi ölü rollerin sahte "tamamlanma" anı (süreden ölüm anlaşılmasın). */
+  deadDoneAt?: Record<string, Millis>;
 }
 
 // ── Faz (state machine durumu) ──────────────────────────────────────────
@@ -225,6 +232,8 @@ export type Phase =
     }
   /** deaths: sabah açıklanacak ölümler (DEATH_CHAIN'e devredilir). */
   /** WAKE: "gece bitti" anonsu; RESULT: sabah yazısı ve sesi. */
+  /** Kaos gecesi: herkes aynı anda seçer. INTRO anons, ACT seçim, RESULT Bekçi'nin sonucu. */
+  | { kind: "NIGHT_CHAOS"; round: number; stage: "INTRO" | "ACT" | "RESULT"; endsAt: Millis }
   | { kind: "DAWN"; round: number; stage: "WAKE" | "RESULT"; endsAt: Millis; doctorSaved: boolean; deaths: PendingDeath[] }
   | { kind: "DEATH_CHAIN"; endsAt: Millis | null; chain: DeathChainState }
   | { kind: "GAME_OVER"; result: GameResult };

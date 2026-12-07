@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   nightTurnMaxMs: 90_000,
   nightTurnMinMs: 20_000,
   votingMode: "CLOSED",
+  chaos: false,
   customRoles: null,
 };
 
@@ -168,6 +169,7 @@ export function updateSettings(room: RoomRecord, by: PlayerId, patch: Partial<Ro
   if (!inRange(s.nightTurnMaxMs, 20_000, 300_000)) return fail("GECERSIZ_HAMLE", "Gece tur süresi 20 sn – 5 dk olmalı");
   if (!inRange(s.nightTurnMinMs, 5_000, s.nightTurnMaxMs)) return fail("GECERSIZ_HAMLE", "En kısa tur süresi en uzun süreyi aşamaz");
   if (s.votingMode !== "OPEN" && s.votingMode !== "CLOSED") return fail("GECERSIZ_HAMLE", "Oylama tipi geçersiz");
+  if (s.chaos !== undefined && typeof s.chaos !== "boolean") return fail("GECERSIZ_HAMLE", "Kaos modu ayarı geçersiz");
   return ok({ ...room, settings: s });
 }
 

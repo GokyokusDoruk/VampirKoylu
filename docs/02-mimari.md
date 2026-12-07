@@ -175,3 +175,13 @@ Gündüz oylamasında herkes **"Gündüz kimse ölmesin"** oyu verebilir; diğer
 
 Seçim ya da oylama tamamlanınca kalan sayım her yerde 3 sn: vampirlerin hepsi onayladığında, Duktur/Polis/Sarhoş/Bekçi onayladığında ve herkes oy verdiğinde. Süre kendiliğinden dolarken çıkan "SON 10 SANİYE" uyarısı değişmedi. Ölü rol: 5–20 sn düşünme + 3 sn.
 
+## 15. Kaos modu
+
+Lobide "Kaos modu" açıksa (yalnızca oda kurucusu, oyun dışında) her gece roller sırayla değil **aynı anda** oynar. Tanışma gecesi etkilenmez.
+
+- Akış: `NIGHT_CHAOS` INTRO ("Kaos gecesi başlıyor…" anonsu) → ACT (45 sn pencere; herkes aynı ekranı görür) → RESULT (5 sn, yalnızca Bekçi rolü oyunda varsa; sonucu Bekçi görür) → sabah ("Gece bitti.").
+- Aktif roller (Vampir, Duktur, Polis, Sarhoş, Bekçi) gerçek seçim yapar; diğer canlı oyuncular sahte seçim + onay yapar, etkisiz ve bitişi geciktirmez. Ekranlar rolü ele vermez (başlık ve ipuçları aynı).
+- Tüm canlı aktif roller onaylayınca 3 sn sayılır. Sahibi ölü roller "oynuyormuş" gibi 4–8 sn sahte süre alır; gece bundan önce bitmez.
+- Bekçi'nin sonucu tüm hamleler belli olunca hesaplanır. Kaos gecesinde rol şarkıları yok, yalnızca gece fonu çalar.
+- Kurallar (kısıtlar, sabah çözümü, ölüm zinciri) sıralı geceyle aynıdır.
+

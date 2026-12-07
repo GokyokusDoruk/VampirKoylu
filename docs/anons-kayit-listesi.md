@@ -23,6 +23,8 @@ Kayıtlar sitede herkese açık olur; kendi sesin olduğu için telif sorunu yok
 | `SETUP_WAKE` | Tanışma gecesi sonu | Herkes gözünü açsın. |
 | `DAY_START` | Gündüz başlarken | Gündüz tartışmalar başladı. |
 | `VOTE_CLOSED` | Oylama bitince | Gündüz oylama bitti. |
+| `CHAOS_START` | Kaos modu: gece başlarken | Kaos gecesi başlıyor. Herkes telefonundan seçimini yapsın. |
+| `CHAOS_END` | Kaos modu: sabah | Gece bitti. |
 | `TURN_WAKE_VAMPIR` | Gece, vampirler | Vampirler gözünü açsın. |
 | `TURN_WAKE_DUKTUR` | Gece, Duktur | Duktuuuur gözünü açsın. |
 | `TURN_WAKE_POLIS` | Gece, Polis | Polis gözünü açsın. |

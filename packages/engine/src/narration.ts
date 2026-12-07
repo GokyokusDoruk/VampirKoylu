@@ -16,6 +16,8 @@ export type ClipId =
   | "EYES_CLOSE" //         "Herkes gözünü kapatsın" (tanışma gecesi)
   | "SETUP_WAKE" //         "Herkes gözünü açsın" (tanışma gecesi sonu)
   | "NIGHT_END" //          "Herkes gözünü açsın. Gece bitti."
+  | "CHAOS_START" //        kaos modu: gece herkes aynı anda seçer
+  | "CHAOS_END" //          kaos modu: gece bitti
   | `TURN_WAKE_${SpokenTurn}` // ilk tur ("Gece başlıyor…" ardından)
   | `TURN_NEXT_${SpokenTurn}` // sonraki turlar: "Herkes gözünü kapatsın. X gözünü açsın."
   | `TURN_SLEEP_${NightTurnKind}`;
@@ -86,6 +88,8 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   EYES_CLOSE: CLOSE_EYES,
   SETUP_WAKE: "Herkes gözünü açsın.",
   NIGHT_END: "Herkes gözünü açsın. Gece bitti.",
+  CHAOS_START: "Kaos gecesi başlıyor. Herkes telefonundan seçimini yapsın.",
+  CHAOS_END: "Gece bitti.",
   TURN_WAKE_VAMPIR: "Vampirler gözünü açsın.",
   TURN_WAKE_DUKTUR: "Duktuuuuur gözünü açsın.",
   TURN_WAKE_POLIS: "Polis gözünü açsın.",

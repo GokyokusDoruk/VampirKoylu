@@ -245,3 +245,24 @@ describe("ölülerin yılan oyunu", () => {
     expect(recordSnake(room, "p1", 99999).ok).toBe(false);
   });
 });
+
+describe("kaos modu ayarı", () => {
+  it("varsayılan kapalı; yalnızca kurucu açar; oyun içinde değişmez", () => {
+    const r = add(lobby(), "p1", "Ece");
+    expect(r.settings.chaos).toBe(false);
+    expect(updateSettings(r, "p1", { chaos: true }).ok).toBe(false);
+    const on = updateSettings(r, "host", { chaos: true });
+    expect(on.ok && on.value.settings.chaos).toBe(true);
+    expect(updateSettings({ ...r, status: "IN_GAME" }, "host", { chaos: true }).ok).toBe(false);
+  });
+
+  it("oyun başlayınca ayar motora geçer", () => {
+    let r = lobby();
+    for (const [id, n] of [["p1", "Ece"], ["p2", "Can"], ["p3", "Ali"]] as const) r = add(r, id, n);
+    const on = updateSettings(r, "host", { chaos: true });
+    if (!on.ok) throw new Error(on.message);
+    const res = startGame(on.value, "host", 0, 1, "g");
+    expect(res.ok && res.value.room.game!.config.chaos).toBe(true);
+  });
+});
+

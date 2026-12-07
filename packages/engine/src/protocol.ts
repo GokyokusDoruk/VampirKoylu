@@ -184,6 +184,22 @@ export type PhaseView =
         result: { kind: "SEER"; target: PlayerId; result: SeerResult } | { kind: "WATCH"; target: PlayerId; seen: PlayerId | null } | null;
       } | null;
     }
+  | {
+      /** Kaos modu: tüm roller aynı anda; rolü olmayanlar için sahte seçim ekranı. */
+      kind: "NIGHT_CHAOS";
+      stage: "INTRO" | "ACT" | "RESULT";
+      endsAt: Millis;
+      myTurn: {
+        /** Oyuncunun gece rolü (rolü yoksa null: sahte seçim). Başkasının ekranında görünmez. */
+        turn: NightTurnKind | null;
+        options: PlayerId[];
+        myPick: PlayerId | null;
+        confirmed: boolean;
+        alliesConfirmed: PlayerId[];
+        allyPicks: Record<PlayerId, PlayerId> | null;
+        result: { kind: "SEER"; target: PlayerId; result: SeerResult } | { kind: "WATCH"; target: PlayerId; seen: PlayerId | null } | null;
+      } | null;
+    }
   | { kind: "DAWN"; stage: "WAKE" | "RESULT"; endsAt: Millis; doctorSaved: boolean; nobodyDied: boolean }
   | {
       kind: "DEATH_CHAIN";

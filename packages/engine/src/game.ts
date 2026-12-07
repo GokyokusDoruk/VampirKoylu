@@ -28,6 +28,7 @@ import { SKIP_VOTE } from "./types.ts";
 export const GAME_TIMINGS = {
   /** Süre dolarken "SON 10 SANİYE" uyarısı. */
   lastCallMs: 10_000,
+  chaosNightMs: 45_000,
   /** Seçim / oylama tamamlanınca kalan sayım (tüm roller, vampirler ve gündüz): 3 sn. */
   roleLastCallMs: 3_000,
   revengeMs: 30_000,
@@ -58,8 +59,8 @@ export interface Transition {
 }
 
 export function makeConfig(settings: RoomSettings, clipDurationsMs: Record<string, Millis> = DEFAULT_CLIP_MS): GameConfig {
-  const { customRoles: _ignored, ...rest } = settings;
-  return { ...rest, ...GAME_TIMINGS, clipDurationsMs };
+  const { customRoles: _ignored, chaos, ...rest } = settings;
+  return { ...rest, chaos: chaos === true, ...GAME_TIMINGS, clipDurationsMs };
 }
 
 // ── Kurulum ──────────────────────────────────────────────────────────────
@@ -209,6 +210,8 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
       return tallyVotes(state, now, effects);
     case "NIGHT":
       return advanceNight(state, now, effects);
+    case "NIGHT_CHAOS":
+      return advanceChaos(state, now, effects);
     case "DAWN":
       if (p.stage === "WAKE") {
         const ms = p.deaths.length === 0 ? state.config.dawnMessageMs : READ_MS;
@@ -261,6 +264,9 @@ function narrationDone(state: GameState, clip: ClipId, now: Millis): void {
       if (p.stage === "ANNOUNCE") finish(wakeClip(state, p.turn));
       else if (p.stage === "CLOSE") finish(`TURN_SLEEP_${p.turn}`);
       return;
+    case "NIGHT_CHAOS":
+      if (p.stage === "INTRO") finish("CHAOS_START");
+      return;
     case "SETUP":
       if (p.step === "EYES_CLOSE" || p.step === "VAMPIRES_SLEEP" || p.step === "LOVERS_SLEEP" || p.step === "WAKE") finish(SETUP_CLIP[p.step], MIN_SCREEN_MS);
       return;
@@ -271,7 +277,7 @@ function narrationDone(state: GameState, clip: ClipId, now: Millis): void {
       if (p.stage === "CLOSED") finish("VOTE_CLOSED", MIN_SCREEN_MS);
       return;
     case "DAWN":
-      if (p.stage === "WAKE") finish("NIGHT_END", MIN_SCREEN_MS);
+      if (p.stage === "WAKE") finish(state.config.chaos ? "CHAOS_END" : "NIGHT_END", MIN_SCREEN_MS);
       return;
   }
 }
@@ -485,6 +491,7 @@ function emptyNight(round: number): NightRecord {
 function startNight(state: GameState, now: Millis, effects: Effect[]): void {
   state.night = emptyNight(state.round);
   state.nightStartedAt = now;
+  if (state.config.chaos) return startChaosNight(state, now, effects);
   const first = state.nightTurns[0];
   if (!first) return resolveDawn(state, now, effects);
   narrate(effects, "NIGHT_START");
@@ -577,30 +584,46 @@ export function nightOptions(state: GameState, actor: PlayerId): PlayerId[] {
   });
 }
 
-function nightPick(state: GameState, by: PlayerId, target: PlayerId, now: Millis): void {
+/** Seçim penceresi açık mı: sıralı gecede kendi turu, kaos gecesinde herkes için ACT. */
+function actingTurn(state: GameState, by: PlayerId): { turn: NightTurnKind | null; chaos: boolean } {
   const p = state.phase;
-  const night = state.night;
-  if (p.kind !== "NIGHT" || p.stage !== "ACT" || !night) throw new GameError("Şu an gece seçimi yapılamaz");
   const me = requirePlayer(state, by);
-  if (!me.alive || ROLES[me.role].nightTurn !== p.turn) throw new GameError("Şu an senin sıran değil");
-  if (!nightOptions(state, by).includes(target)) throw new GameError("Bu oyuncu seçilemez");
+  if (!me.alive) throw new GameError("Şu an senin sıran değil");
+  const myTurn = ROLES[me.role].nightTurn;
+  if (p.kind === "NIGHT_CHAOS" && p.stage === "ACT") return { turn: myTurn, chaos: true };
+  if (p.kind === "NIGHT" && p.stage === "ACT" && myTurn === p.turn) return { turn: myTurn, chaos: false };
+  throw new GameError(p.kind === "NIGHT" && p.stage === "ACT" ? "Şu an senin sıran değil" : "Şu an gece seçimi yapılamaz");
+}
+
+/** Gecede rolü olmayanın sahte seçimi: canlı herkes (kendisi hariç). */
+export function decoyOptions(state: GameState, by: PlayerId): PlayerId[] {
+  return state.order.filter((id) => id !== by && state.players[id]!.alive);
+}
+
+function nightPick(state: GameState, by: PlayerId, target: PlayerId, now: Millis): void {
+  void now;
+  const night = state.night;
+  if (!night) throw new GameError("Şu an gece seçimi yapılamaz");
+  const { turn } = actingTurn(state, by);
+  const options = turn ? nightOptions(state, by) : decoyOptions(state, by);
+  if (!options.includes(target)) throw new GameError("Bu oyuncu seçilemez");
 
   night.confirmed ??= [];
   night.pending ??= {};
   if (night.confirmed.includes(by)) {
-    if (p.turn !== "VAMPIR") throw new GameError("Seçimini onayladın, artık değiştiremezsin");
+    if (turn !== "VAMPIR") throw new GameError("Seçimini onayladın, artık değiştiremezsin");
     // Vampir tur bitene kadar fikir değiştirebilir; başlayan son sayım uzamaz.
     night.confirmed = night.confirmed.filter((v) => v !== by);
   }
 
   // Seçili kişiye bir daha dokunmak seçimi kaldırır; onaylanana kadar değiştirilebilir.
-  if (p.turn === "VAMPIR") {
+  if (turn === "VAMPIR") {
     if (night.vampireVotes[by] === target) delete night.vampireVotes[by];
     else night.vampireVotes[by] = target;
     return;
   }
   if (night.pending[by] === target) delete night.pending[by];
-  else night.pending[by] = target; // onaylanmazsa geçersiz
+  else night.pending[by] = target; // onaylanmazsa geçersiz (rolü olmayanın seçimi hiç işlemez)
 }
 
 /** Her gece turunda seçim onayla kesinleşir. */
@@ -609,34 +632,47 @@ export const CONFIRM_TURNS: readonly NightTurnKind[] = ["VAMPIR", "DUKTUR", "POL
 function nightConfirm(state: GameState, by: PlayerId, now: Millis): void {
   const p = state.phase;
   const night = state.night;
-  if (p.kind !== "NIGHT" || p.stage !== "ACT" || !night) throw new GameError("Şu an onaylanacak seçim yok");
-  const me = requirePlayer(state, by);
-  if (!me.alive || ROLES[me.role].nightTurn !== p.turn) throw new GameError("Şu an senin sıran değil");
+  if (!night) throw new GameError("Şu an onaylanacak seçim yok");
+  const { turn, chaos } = actingTurn(state, by);
   night.confirmed ??= [];
   night.pending ??= {};
   if (night.confirmed.includes(by)) return;
-  const target = p.turn === "VAMPIR" ? night.vampireVotes[by] : night.pending[by];
+  const target = turn === "VAMPIR" ? night.vampireVotes[by] : night.pending[by];
   if (!target) throw new GameError("Önce birini seç");
   night.confirmed.push(by);
+  if (!turn) return; // rolü olmayanın onayı yalnızca görünüş içindir
 
-  if (p.turn === "VAMPIR") {
-    // Son 10 saniye ancak tüm canlı vampirler onaylayınca başlar.
-    if (turnActors(state, "VAMPIR").every((v) => night.confirmed!.includes(v))) startLastCall(p, now, state.config.roleLastCallMs);
+  if (turn !== "VAMPIR") {
+    state.notes ??= {};
+    if (turn === "DUKTUR") {
+      night.protect = target;
+      state.notes[by] = { kind: "SAVE", round: night.round, target };
+    }
+    if (turn === "POLIS") {
+      night.seer = { target, result: ROLES[state.players[target]!.role].seer };
+      state.notes[by] = { kind: "SEER", round: night.round, target, result: night.seer.result };
+    }
+    if (turn === "SARHOS") night.drunk = target;
+    if (turn === "BEKCI") {
+      // Sıralı gecede hemen, kaos gecesinde tüm hamleler bitince (gece sonunda) hesaplanır.
+      night.watch = { target, seen: chaos ? null : pickVisitor(state, night, target, by) };
+      if (!chaos) state.notes[by] = { kind: "WATCH", round: night.round, target, seen: night.watch.seen };
+    }
+  }
+
+  if (chaos && p.kind === "NIGHT_CHAOS") {
+    // Tüm canlı aktif roller onaylayınca son sayım; sahibi ölü rollerin sahte süresinden önce bitmez.
+    const actors = state.order.filter((id) => state.players[id]!.alive && ROLES[state.players[id]!.role].nightTurn);
+    if (actors.every((id) => night.confirmed!.includes(id))) {
+      const deadLatest = Math.max(0, ...Object.values(night.deadDoneAt ?? {}));
+      p.endsAt = Math.min(p.endsAt, Math.max(now + state.config.roleLastCallMs, deadLatest));
+    }
     return;
   }
-  state.notes ??= {};
-  if (p.turn === "DUKTUR") {
-    night.protect = target;
-    state.notes[by] = { kind: "SAVE", round: night.round, target };
-  }
-  if (p.turn === "POLIS") {
-    night.seer = { target, result: ROLES[state.players[target]!.role].seer };
-    state.notes[by] = { kind: "SEER", round: night.round, target, result: night.seer.result };
-  }
-  if (p.turn === "SARHOS") night.drunk = target;
-  if (p.turn === "BEKCI") {
-    night.watch = { target, seen: pickVisitor(state, night, target, by) };
-    state.notes[by] = { kind: "WATCH", round: night.round, target, seen: night.watch.seen };
+  if (p.kind !== "NIGHT") return;
+  if (turn === "VAMPIR") {
+    if (turnActors(state, "VAMPIR").every((v) => night.confirmed!.includes(v))) startLastCall(p, now, state.config.roleLastCallMs);
+    return;
   }
   startLastCall(p, now, state.config.roleLastCallMs);
 }
@@ -644,6 +680,48 @@ function nightConfirm(state: GameState, by: PlayerId, now: Millis): void {
 /** Hamle tamamlandı: sayaç son saniyelere iner (süre zaten daha azsa uzamaz). */
 function startLastCall(p: Extract<Phase, { kind: "NIGHT" }>, now: Millis, countMs: Millis): void {
   p.endsAt = Math.min(p.endsAt, now + countMs);
+}
+
+// ── Kaos gecesi: tüm roller aynı anda ─────────────────────────────────────
+
+function startChaosNight(state: GameState, now: Millis, effects: Effect[]): void {
+  setPhase(state, { kind: "NIGHT_CHAOS", round: state.round, stage: "INTRO", endsAt: now + announceTimeoutMs(state, "CHAOS_START") }, now);
+  narrate(effects, "CHAOS_START");
+}
+
+function advanceChaos(state: GameState, now: Millis, effects: Effect[]): void {
+  const p = state.phase;
+  if (p.kind !== "NIGHT_CHAOS") return;
+  const night = state.night!;
+  if (p.stage === "INTRO") {
+    // Sahibi ölü roller de "oynuyormuş" gibi: rastgele bir an tamamlanmış sayılır.
+    const { deadTurnMinMs: min, deadTurnMaxMs: max } = state.config;
+    const rng = createRng(state.rng);
+    night.deadDoneAt = {};
+    for (const turn of state.nightTurns) {
+      if (turnActors(state, turn).length === 0) night.deadDoneAt[turn] = now + min + rng.int(max - min + 1);
+    }
+    state.rng = rng.state;
+    setPhase(state, { kind: "NIGHT_CHAOS", round: p.round, stage: "ACT", endsAt: now + state.config.chaosNightMs }, now);
+    return;
+  }
+  if (p.stage === "ACT") {
+    finalizeVampires(state);
+    // Bekçi'nin sonucu tüm hamleler belli olunca hesaplanır.
+    state.notes ??= {};
+    for (const id of turnActors(state, "BEKCI")) {
+      if (night.watch && night.confirmed?.includes(id)) {
+        night.watch.seen = pickVisitor(state, night, night.watch.target, id);
+        state.notes[id] = { kind: "WATCH", round: night.round, target: night.watch.target, seen: night.watch.seen };
+      }
+    }
+    // Bekçi rolü oyunda varsa (canlı olsun olmasın) herkes için kısa bir sonuç ekranı: süreden ölüm anlaşılmaz.
+    if (state.nightTurns.includes("BEKCI")) {
+      setPhase(state, { kind: "NIGHT_CHAOS", round: p.round, stage: "RESULT", endsAt: now + 5_000 }, now);
+      return;
+    }
+  }
+  resolveDawn(state, now, effects);
 }
 
 function finalizeVampires(state: GameState): void {
@@ -709,8 +787,9 @@ function resolveDawn(state: GameState, now: Millis, effects: Effect[]): void {
   state.lastProtected = night.protect;
   state.lastDrunk = night.drunk;
 
-  setPhase(state, { kind: "DAWN", round: state.round, stage: "WAKE", endsAt: now + announceTimeoutMs(state, "NIGHT_END"), doctorSaved, deaths }, now);
-  narrate(effects, "NIGHT_END");
+  const endClip: ClipId = state.config.chaos ? "CHAOS_END" : "NIGHT_END";
+  setPhase(state, { kind: "DAWN", round: state.round, stage: "WAKE", endsAt: now + announceTimeoutMs(state, endClip), doctorSaved, deaths }, now);
+  narrate(effects, endClip);
 }
 
 // ── Ölüm zinciri: sahne sahne açıklama ──────────────────────────────────

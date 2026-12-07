@@ -35,7 +35,7 @@ export function GameScreen({ room, view }: Props) {
   }, [room.error, room.clearError]);
 
   const phase = game.phase;
-  const dark = phase.kind === "NIGHT" || (phase.kind === "SETUP" && phase.step !== "LOOK_ROLE" && phase.step !== "WAKE");
+  const dark = phase.kind === "NIGHT" || phase.kind === "NIGHT_CHAOS" || (phase.kind === "SETUP" && phase.step !== "LOOK_ROLE" && phase.step !== "WAKE");
 
   const hold = useHoldToReveal();
   const [snakeOpen, setSnakeOpen] = useState(false);
@@ -254,6 +254,44 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
           )}
         </>
       );
+    }
+
+    case "NIGHT_CHAOS": {
+      if (phase.stage === "INTRO") {
+        return (
+          <Center>
+            <h1 className="title big-title">KAOS GECESİ</h1>
+            <p className="lead">Herkes aynı anda seçim yapıyor.</p>
+          </Center>
+        );
+      }
+      const mt = phase.myTurn;
+      if (phase.stage === "RESULT") {
+        if (mt?.result?.kind === "WATCH") {
+          const w = mt.result;
+          return (
+            <Center>
+              <h1 className="title">Gece bitiyor…</h1>
+              <div className="result">
+                {w.seen ? (
+                  <>
+                    Bu gece {name(w.target)} kişisine <b>{name(w.seen)}</b> geldi.
+                  </>
+                ) : (
+                  <>Bu gece {name(w.target)} kişisine kimse gelmedi.</>
+                )}
+              </div>
+            </Center>
+          );
+        }
+        return (
+          <Center>
+            <h1 className="title">Gece bitiyor…</h1>
+          </Center>
+        );
+      }
+      if (!mt) return <EyesClosed label="Gece" />;
+      return <ChaosPicker mt={mt} left={left} name={name} avatarOf={avatarOf} act={act} />;
     }
 
     case "DAWN":
@@ -689,6 +727,8 @@ function phaseKey(p: PhaseView): string {
       return `D:${p.stage}`;
     case "NIGHT":
       return `N:${p.turn}:${p.myTurn ? "me" : "x"}`;
+    case "NIGHT_CHAOS":
+      return `K:${p.stage}:${p.myTurn ? "me" : "x"}`;
     case "VOTE_REVEAL":
       return `V:${p.stage}`;
     case "DEATH_CHAIN":
@@ -897,5 +937,77 @@ function VoteCount({ n, voters }: { n: number; voters: number }) {
     <span className="vote-count" style={{ background: `hsl(${Math.round(120 * (1 - heat))} 70% 38%)` }} aria-label={`${n} oy`}>
       {n}
     </span>
+  );
+}
+
+/**
+ * Kaos gecesi seçim ekranı: herkeste aynı görünür (başlık ve ipuçları rolü ele vermez);
+ * rolü olmayanlar için seçim ve onay yalnızca görünüştür.
+ */
+function ChaosPicker({
+  mt,
+  left,
+  name,
+  avatarOf,
+  act,
+}: {
+  mt: NonNullable<Extract<PhaseView, { kind: "NIGHT_CHAOS" }>["myTurn"]>;
+  left: number | null;
+  name: (id: PlayerId) => string;
+  avatarOf: (id: PlayerId) => string | null | undefined;
+  act: (a: GameAction) => void;
+}) {
+  const vampire = mt.turn === "VAMPIR";
+  return (
+    <>
+      <header className="phase-head">
+        <span className="label">KAOS GECESİ</span>
+        <Countdown ms={left} big />
+      </header>
+      {left !== null && (left <= 3_500 || (mt.confirmed && !vampire)) && <div className="banner last-call">SON 3 SANİYE</div>}
+      {left !== null && left > 3_500 && left <= 10_000 && !(mt.confirmed && !vampire) && <div className="banner last-call">SON 10 SANİYE</div>}
+      <h1 className="title">Gece seçimini yap</h1>
+      <ul className="pick-grid">
+        {mt.options.map((id) => {
+          const allies = mt.allyPicks ? Object.entries(mt.allyPicks).filter(([, t]) => t === id).map(([v]) => name(v)) : [];
+          const alliesDone = allies.filter((n) => mt.alliesConfirmed.some((v) => name(v) === n));
+          return (
+            <li key={id}>
+              <button
+                className={`pick${mt.myPick === id ? " on" : ""}`}
+                disabled={mt.confirmed && !vampire}
+                onClick={() => act({ type: "NIGHT_PICK", target: id })}
+              >
+                <Avatar name={name(id)} src={avatarOf(id)} size={60} />
+                <span>{name(id)}</span>
+                {allies.map((n) => (
+                  <small key={n} className="ally">
+                    {alliesDone.includes(n) ? `${n} ✓` : n}
+                  </small>
+                ))}
+                {vampire && mt.myPick === id && <small className="ally mine">{mt.confirmed ? "Sen ✓" : "Sen"}</small>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {mt.result?.kind === "SEER" && (
+        <div className={`result ${mt.result.result === "VAMPIR" ? "bad" : "good"}`}>
+          {name(mt.result.target)}: <b>{mt.result.result === "VAMPIR" ? "VAMPİR" : "KÖYLÜ"}</b>
+        </div>
+      )}
+      {!mt.confirmed && (
+        <button className="btn primary big sticky-bottom" disabled={!mt.myPick} onClick={() => act({ type: "NIGHT_CONFIRM" })}>
+          {mt.myPick ? `${name(mt.myPick)} — Onayla` : "Birini seç, sonra onayla"}
+        </button>
+      )}
+      <p className="muted center-text">
+        {mt.confirmed
+          ? vampire
+            ? "Onaylandı. Süre bitmeden fikrini değiştirebilirsin; sonra tekrar onayla."
+            : "Onaylandı. Diğerlerinin bitmesi bekleniyor."
+          : "Onaylamazsan seçim yapılmamış sayılır."}
+      </p>
+    </>
   );
 }
