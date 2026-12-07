@@ -172,17 +172,16 @@ export type ChainReturn =
 export type FarewellLabel = RevealCategory | "AVCI";
 
 export type RevealFrame =
-  | { kind: "VICTIM"; playerId: PlayerId } //              Öldürülen oyuncu
-  | { kind: "DOTS" } //                                    …
-  | { kind: "ROLE"; playerId: PlayerId; category: RevealCategory } // "X KÖYLÜYDÜ"
+  /** Tek ekran: (intro ise bulanık yüz, ad yazılır) → rol. Linçte yüz zaten bilindiği için intro=false. */
+  | { kind: "ROLE"; playerId: PlayerId; category: RevealCategory; intro: boolean } // "X KÖYLÜYDÜ"
   | { kind: "LOVER"; playerId: PlayerId } //               "SEVGİLİSİ DE Y" — eşini çok severdi, kendini öldürdü
   | { kind: "REMORSE"; playerId: PlayerId } //             vampir olmayanı vuran Avcı: vicdan azabıyla kendini öldürdü
   | { kind: "REVENGE"; enisteId: PlayerId } //             10 sn geri sayım, Enişte seçer
   | { kind: "NO_REVENGE"; enisteId: PlayerId } //          kimseyi götürmedi
   | { kind: "ENISTE_TAKES" } //                            "Küçük Enişte yanında"
-  | { kind: "TOOK"; playerId: PlayerId } //                "Z götürdü"
-  | { kind: "FAREWELL"; playerIds: PlayerId[]; labels: Record<PlayerId, FarewellLabel> } // "OYUNA VEDA ETTİ(LER)": "Köylü = Ad"
-  | { kind: "VAMPIRES_LEFT"; count: number }; //          "Yaşayan vampir sayısı: N"
+  | { kind: "TOOK"; playerId: PlayerId } //                "Z götürdü" (yüz bulanık, ad yazılır)
+  /** "OYUNA VEDA ETTİ(LER)": "Köylü = Ad" ve altında yaşayan vampir sayısı (tek ekran). */
+  | { kind: "FAREWELL"; playerIds: PlayerId[]; labels: Record<PlayerId, FarewellLabel>; vampiresLeft: number };
 
 export interface DeathChainState {
   queue: PendingDeath[];

@@ -28,6 +28,10 @@ Kayıtlar sitede herkese açık olur; kendi sesin olduğu için telif sorunu yok
 | `TURN_WAKE_POLIS` | Gece, Polis | Polis gözünü açsın. |
 | `TURN_WAKE_SARHOS` | Gece, Sarhoş | Sarhoş gözünü açsın. |
 | `TURN_WAKE_BEKCI` | Gece, Bekçi | Bekçi gözünü açsın. |
+| `TURN_NEXT_DUKTUR` | Gece, Duktur (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Duktuuuur gözünü açsın. |
+| `TURN_NEXT_POLIS` | Gece, Polis (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Polis gözünü açsın. |
+| `TURN_NEXT_SARHOS` | Gece, Sarhoş (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Sarhoş gözünü açsın. |
+| `TURN_NEXT_BEKCI` | Gece, Bekçi (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Bekçi gözünü açsın. |
 | `TURN_SLEEP_VAMPIR` | Her turdan sonra | Herkes gözünü kapatsın. |
 | `TURN_SLEEP_DUKTUR` | Her turdan sonra | Herkes gözünü kapatsın. |
 | `TURN_SLEEP_POLIS` | Her turdan sonra | Herkes gözünü kapatsın. |
@@ -35,4 +39,4 @@ Kayıtlar sitede herkese açık olur; kendi sesin olduğu için telif sorunu yok
 | `TURN_SLEEP_BEKCI` | Her turdan sonra | Herkes gözünü kapatsın. |
 | `NIGHT_END` | Sabah | Herkes gözünü açsın. Gece bitti. |
 
-`TURN_SLEEP_*` beş dosya da aynı cümledir; bir kez kaydedip beş ada kopyalayabilirsin.
+İlk gece turu `TURN_WAKE_*` ile, sonraki turlar `TURN_NEXT_*` ile açılır (kapanış ve açılış tek cümle). `TURN_SLEEP_*` yalnızca **son turdan sonra** okunur; beş dosya da aynı cümledir, bir kez kaydedip beş ada kopyalayabilirsin.

@@ -118,13 +118,13 @@ describe("gece turları", () => {
     expect(s.phase).toMatchObject({ endsAt: b0 + 4_000 });
   });
 
-  it("sahibi ölü rolün turu yine oynanır ve 10–25 sn sürer", () => {
+  it("sahibi ölü rolün turu yine oynanır ve 7–12 sn sürer", () => {
     let s = toFirstNight(newGame(BASIC));
     s = send(s, { type: "REMOVE_PLAYER", playerId: "p", now: now(s) }).state;
     s = until(s, inTurn("POLIS"));
     const duration = nextDeadline(s)! - now(s);
-    expect(duration).toBeGreaterThanOrEqual(10_000);
-    expect(duration).toBeLessThanOrEqual(25_000);
+    expect(duration).toBeGreaterThanOrEqual(7_000);
+    expect(duration).toBeLessThanOrEqual(12_000);
     expect(viewFor(s, "p")!.phase).toMatchObject({ kind: "NIGHT", myTurn: null });
   });
 
@@ -255,7 +255,7 @@ describe("müzik", () => {
     const nightStart = s.nightStartedAt;
     s = until(s, inTurn("DUKTUR"));
     expect(musicFor(s)).toMatchObject({ bed: { cue: "DOCTOR_THEME", loop: true }, fx: null });
-    s = until(s, inTurn("DUKTUR", "CLOSE"));
+    s = until(s, inTurn("POLIS", "ANNOUNCE"));
     expect(musicFor(s)!.bed!.cue).toBe("NIGHT_AMBIENCE"); // tur bitince şarkı biter
     s = until(s, inTurn("POLIS"));
     expect(musicFor(s)).toMatchObject({ bed: { cue: "NIGHT_AMBIENCE", since: nightStart }, fx: null }); // Polis turunda gece sesi sürer
@@ -425,10 +425,10 @@ describe("anons bitince sayaç ve şarkı", () => {
     let s = until(newGame(BASIC), inTurn("DUKTUR", "ANNOUNCE"));
     const t0 = now(s);
     const timeout = nextDeadline(s)!;
-    s = send(s, { type: "NARRATION_DONE", clip: "TURN_SLEEP_VAMPIR", now: t0 + 500 }).state;
+    s = send(s, { type: "NARRATION_DONE", clip: "TURN_SLEEP_BEKCI", now: t0 + 500 }).state;
     expect(nextDeadline(s)).toBe(timeout);
     expect(musicFor(s)!.fx).toBeNull();
-    s = send(s, { type: "NARRATION_DONE", clip: "TURN_WAKE_DUKTUR", now: t0 + 4200 }).state;
+    s = send(s, { type: "NARRATION_DONE", clip: "TURN_NEXT_DUKTUR", now: t0 + 4200 }).state;
     expect(s.phase).toMatchObject({ turn: "DUKTUR", stage: "ACT", endsAt: t0 + 4200 + 30_000 });
     expect(musicFor(s)).toMatchObject({ bed: { cue: "DOCTOR_THEME", since: t0 + 4200 } });
   });
@@ -448,11 +448,12 @@ describe("anons bitince sayaç ve şarkı", () => {
       "DAY_START",
       "VOTE_CLOSED",
       "NIGHT_START",
-      "TURN_WAKE_VAMPIR", "TURN_SLEEP_VAMPIR",
-      "TURN_WAKE_DUKTUR", "TURN_SLEEP_DUKTUR",
-      "TURN_WAKE_POLIS", "TURN_SLEEP_POLIS",
-      "TURN_WAKE_SARHOS", "TURN_SLEEP_SARHOS",
-      "TURN_WAKE_BEKCI", "TURN_SLEEP_BEKCI",
+      "TURN_WAKE_VAMPIR",
+      "TURN_NEXT_DUKTUR",
+      "TURN_NEXT_POLIS",
+      "TURN_NEXT_SARHOS",
+      "TURN_NEXT_BEKCI",
+      "TURN_SLEEP_BEKCI", // yalnızca son turdan sonra ayrı kapanış
       "NIGHT_END",
       "DAY_START",
     ]);
@@ -487,7 +488,7 @@ describe("vampir onaydan sonra fikrini değiştirebilir", () => {
 });
 
 describe("ölü rolün turu canlı gibi görünür", () => {
-  it("5–20 sn düşünme + 3 sn sayım sürer", () => {
+  it("4–8 sn düşünme + 3 sn sayım sürer", () => {
     const lengths: number[] = [];
     for (let seed = 1; seed <= 25; seed++) {
       let s = newGame(BASIC, { seed });
@@ -497,8 +498,8 @@ describe("ölü rolün turu canlı gibi görünür", () => {
       s = until(s, inTurn("BEKCI"));
       lengths.push(nextDeadline(s)! - now(s));
     }
-    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(8_000);
-    expect(Math.max(...lengths)).toBeLessThanOrEqual(23_000);
+    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(7_000);
+    expect(Math.max(...lengths)).toBeLessThanOrEqual(12_000);
     expect(new Set(lengths).size).toBeGreaterThan(5);
   });
 });

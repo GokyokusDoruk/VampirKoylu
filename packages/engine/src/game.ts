@@ -36,8 +36,8 @@ export const GAME_TIMINGS = {
   voteRevealMs: 3_000,
   dayIntroMs: 3_000,
   /** Sahibi ölü rolün turu bu aralıkta rastgele sürer (S12). */
-  deadTurnMinMs: 5_000,
-  deadTurnMaxMs: 20_000,
+  deadTurnMinMs: 4_000,
+  deadTurnMaxMs: 8_000,
   // Ses dosyalarının süreleri: bu sesler bitmeden ilgili adım kapanmaz.
   drunkDayMs: 5_650,
   loversSongMs: 20_000,
@@ -258,7 +258,7 @@ function narrationDone(state: GameState, clip: ClipId, now: Millis): void {
   };
   switch (p.kind) {
     case "NIGHT":
-      if (p.stage === "ANNOUNCE") finish(`TURN_WAKE_${p.turn}`);
+      if (p.stage === "ANNOUNCE") finish(wakeClip(state, p.turn));
       else if (p.stage === "CLOSE") finish(`TURN_SLEEP_${p.turn}`);
       return;
     case "SETUP":
@@ -501,8 +501,9 @@ function enterTurn(
 ): void {
   const round = state.round;
   if (stage === "ANNOUNCE") {
-    narrate(effects, `TURN_WAKE_${turn}`);
-    const wait = announceTimeoutMs(state, `TURN_WAKE_${turn}`);
+    const clip = wakeClip(state, turn);
+    narrate(effects, clip);
+    const wait = announceTimeoutMs(state, clip);
     setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + leadMs + wait }, now);
     return;
   }
@@ -525,12 +526,20 @@ function enterTurn(
   setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + max }, now);
 }
 
+/** İlk tur "Gece başlıyor…" ardından; sonrakiler önceki turun kapanışını da içerir (tek cümle, daha hızlı). */
+function wakeClip(state: GameState, turn: NightTurnKind): ClipId {
+  return state.nightTurns.indexOf(turn) > 0 ? `TURN_NEXT_${turn}` : `TURN_WAKE_${turn}`;
+}
+
 function advanceNight(state: GameState, now: Millis, effects: Effect[]): void {
   const p = state.phase;
   if (p.kind !== "NIGHT") return;
   if (p.stage === "ANNOUNCE") return enterTurn(state, p.turn, "ACT", now, effects);
   if (p.stage === "ACT") {
     if (p.turn === "VAMPIR") finalizeVampires(state);
+    const following = state.nightTurns[state.nightTurns.indexOf(p.turn) + 1];
+    // Sonraki tur varsa kapanış anonsu onun açılışına eklenir; yalnızca son turdan sonra ayrı kapanış okunur.
+    if (following) return enterTurn(state, following, "ANNOUNCE", now, effects);
     return enterTurn(state, p.turn, "CLOSE", now, effects);
   }
   const next = state.nightTurns[state.nightTurns.indexOf(p.turn) + 1];
@@ -716,17 +725,19 @@ type ChainReturn = Extract<Phase, { kind: "DEATH_CHAIN" }>["chain"]["returnTo"];
 
 /** Sahne süreleri (ms). REVENGE süresi config.revengeMs'tir. */
 export const FRAME_MS: Record<Exclude<RevealFrame["kind"], "REVENGE">, Millis> = {
-  VICTIM: 5_000,
-  DOTS: 2_000,
-  ROLE: 4_000,
+  ROLE: 4_000, // intro (bulanık yüz) ise ROLE_INTRO_MS
   LOVER: 6_000,
   REMORSE: 6_000,
   NO_REVENGE: 3_000,
   ENISTE_TAKES: 3_000,
   TOOK: 5_000,
-  FAREWELL: 5_000,
-  VAMPIRES_LEFT: 3_000,
+  FAREWELL: 6_000,
 };
+
+/** Bulanık yüz + ad yazımı + rol açıklaması tek ekranda. */
+const ROLE_INTRO_MS = 6_000;
+/** Bu ekranda rol yazısı yüz açıldıktan sonra çıkar; ses de o ana denk gelsin. */
+const ROLE_REVEAL_DELAY_MS = 2_300;
 
 function startDeathChain(
   state: GameState,
@@ -787,18 +798,19 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
         chain.activeRevenge = frame.enisteId;
         p.endsAt = now + state.config.revengeMs;
       } else {
-        p.endsAt = now + (FRAME_MS[frame.kind] ?? 3_000);
+        p.endsAt = now + (frame.kind === "ROLE" && frame.intro ? ROLE_INTRO_MS : (FRAME_MS[frame.kind] ?? 3_000));
       }
       if (frame.kind === "ENISTE_TAKES") chain.sound = { cue: "ENISTE_DEATH", since: now, plays: 2, maxMs: null };
       // Rol açıklanınca ses efekti (anlatıcı telefonda; zincir boyunca sürer, sonraki rol sesi onu değiştirir).
       // Gece öldürülen köylü için sabahki "gece ölünce" sesi sürer.
       if (frame.kind === "ROLE") {
-        if (chain.surprised?.includes(frame.playerId)) chain.sound = { cue: "SURPRISE", since: now, plays: 1, maxMs: null };
-        else if (frame.category === "SEVGILI") chain.sound = { cue: "LOVERS_DEATH", since: now, plays: 1, maxMs: null };
-        else if (frame.category === "VAMPIR") chain.sound = { cue: "VAMPIRE_DEATH", since: now, plays: 1, maxMs: 11_250 };
+        const at = now + (frame.intro ? ROLE_REVEAL_DELAY_MS : 0); // rol yazısı çıkınca
+        if (chain.surprised?.includes(frame.playerId)) chain.sound = { cue: "SURPRISE", since: at, plays: 1, maxMs: null };
+        else if (frame.category === "SEVGILI") chain.sound = { cue: "LOVERS_DEATH", since: at, plays: 1, maxMs: null };
+        else if (frame.category === "VAMPIR") chain.sound = { cue: "VAMPIRE_DEATH", since: at, plays: 1, maxMs: 11_250 };
       }
       // Sevgili şarkısı yarıda kesilmesin: zincirin son ekranı şarkı bitene kadar kalır.
-      if (frame.kind === "VAMPIRES_LEFT" && chain.sound?.cue === "LOVERS_DEATH") {
+      if (frame.kind === "FAREWELL" && chain.sound?.cue === "LOVERS_DEATH") {
         p.endsAt = Math.max(p.endsAt!, chain.sound.since + state.config.loversSongMs);
       }
       return;
@@ -824,13 +836,13 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       if (death.cause === "UZUNTU") {
         chain.frames.push({ kind: "LOVER", playerId: victim.id });
       } else if (death.cause === "AVCI_BEDELI") {
-        chain.frames.push({ kind: "REMORSE", playerId: victim.id }, { kind: "DOTS" }, { kind: "ROLE", playerId: victim.id, category });
+        chain.frames.push({ kind: "REMORSE", playerId: victim.id }, { kind: "ROLE", playerId: victim.id, category, intro: false });
       } else if (death.cause === "INTIKAM") {
-        chain.frames.push({ kind: "ENISTE_TAKES" }, { kind: "DOTS" }, { kind: "TOOK", playerId: victim.id });
-        chain.frames.push({ kind: "ROLE", playerId: victim.id, category });
+        chain.frames.push({ kind: "ENISTE_TAKES" }, { kind: "TOOK", playerId: victim.id });
+        chain.frames.push({ kind: "ROLE", playerId: victim.id, category, intro: false });
       } else {
-        if (!chain.skipNextVictim) chain.frames.push({ kind: "VICTIM", playerId: victim.id });
-        chain.frames.push({ kind: "DOTS" }, { kind: "ROLE", playerId: victim.id, category });
+        // Linçte yüz zaten gerilim ekranında göründü: doğrudan rol; diğerlerinde bulanık yüz + ad + rol tek ekranda.
+        chain.frames.push({ kind: "ROLE", playerId: victim.id, category, intro: !chain.skipNextVictim });
       }
       chain.skipNextVictim = false;
 
@@ -853,7 +865,7 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
     if (!chain.farewellDone && chain.died.length > 0) {
       chain.farewellDone = true;
       const vampires = Object.values(state.players).filter((x) => x.alive && ROLES[x.role].team === "VAMPIR").length;
-      chain.frames.push({ kind: "FAREWELL", playerIds: [...chain.died], labels: { ...chain.labels } }, { kind: "VAMPIRES_LEFT", count: vampires });
+      chain.frames.push({ kind: "FAREWELL", playerIds: [...chain.died], labels: { ...chain.labels }, vampiresLeft: vampires });
       continue;
     }
 

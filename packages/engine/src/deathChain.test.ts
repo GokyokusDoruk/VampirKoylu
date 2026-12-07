@@ -241,26 +241,20 @@ function playChain(s: GameState, revenge?: { by: string; target: string }): { fr
 }
 
 describe("ölüm açıklaması sahne sırası (masadaki akış)", () => {
-  it("Köylü: Öldürülen oyuncu → … → KÖYLÜYDÜ → OYUNA VEDA ETTİ → yaşayan vampir sayısı", () => {
+  it("Köylü: tek ekranda yüz+ad+KÖYLÜYDÜ → OYUNA VEDA ETTİ + yaşayan vampir sayısı (tek ekran)", () => {
     const { frames } = playChain(nightKill(newGame(CAST), "k1"));
     expect(frames).toEqual([
-      { kind: "VICTIM", playerId: "k1" },
-      { kind: "DOTS" },
-      { kind: "ROLE", playerId: "k1", category: "KOYLU" },
-      expect.objectContaining({ kind: "FAREWELL", playerIds: ["k1"] }),
-      { kind: "VAMPIRES_LEFT", count: 1 },
+      { kind: "ROLE", playerId: "k1", category: "KOYLU", intro: true },
+      expect.objectContaining({ kind: "FAREWELL", playerIds: ["k1"], vampiresLeft: 1 }),
     ]);
   });
 
   it("Sevgili: … → SEVGİLİYDİ → SEVGİLİSİ DE Y → OYUNA VEDA ETTİLER X ve Y → sayı", () => {
     const { frames } = playChain(nightKill(newGame(CAST), "l1"));
     expect(frames).toEqual([
-      { kind: "VICTIM", playerId: "l1" },
-      { kind: "DOTS" },
-      { kind: "ROLE", playerId: "l1", category: "SEVGILI" },
+      { kind: "ROLE", playerId: "l1", category: "SEVGILI", intro: true },
       { kind: "LOVER", playerId: "l2" },
-      expect.objectContaining({ kind: "FAREWELL", playerIds: ["l1", "l2"] }),
-      { kind: "VAMPIRES_LEFT", count: 1 },
+      expect.objectContaining({ kind: "FAREWELL", playerIds: ["l1", "l2"], vampiresLeft: 1 }),
     ]);
   });
 
@@ -268,16 +262,12 @@ describe("ölüm açıklaması sahne sırası (masadaki akış)", () => {
     let s = nightKill(newGame(CAST), "e");
     const { frames } = playChain(s, { by: "e", target: "k2" });
     expect(frames).toEqual([
-      { kind: "VICTIM", playerId: "e" },
-      { kind: "DOTS" },
-      { kind: "ROLE", playerId: "e", category: "KUCUK_ENISTE" },
+      { kind: "ROLE", playerId: "e", category: "KUCUK_ENISTE", intro: true },
       { kind: "REVENGE", enisteId: "e" },
       { kind: "ENISTE_TAKES" },
-      { kind: "DOTS" },
       { kind: "TOOK", playerId: "k2" },
-      { kind: "ROLE", playerId: "k2", category: "KOYLU" },
-      expect.objectContaining({ kind: "FAREWELL", playerIds: ["e", "k2"] }),
-      { kind: "VAMPIRES_LEFT", count: 1 },
+      { kind: "ROLE", playerId: "k2", category: "KOYLU", intro: false },
+      expect.objectContaining({ kind: "FAREWELL", playerIds: ["e", "k2"], vampiresLeft: 1 }),
     ]);
     // geri sayım 30 saniye
     s = until(s, revengeOf("e"));
@@ -286,7 +276,7 @@ describe("ölüm açıklaması sahne sırası (masadaki akış)", () => {
 
   it("Enişte vampiri götürürse sayı düşer; seçmezse 'götürmedi' sahnesi gelir", () => {
     const took = playChain(nightKill(newGame(CAST), "e"), { by: "e", target: "v" });
-    expect(took.frames.at(-1)).toEqual({ kind: "VAMPIRES_LEFT", count: 0 });
+    expect(took.frames.at(-1)).toMatchObject({ kind: "FAREWELL", vampiresLeft: 0 });
     const none = playChain(nightKill(newGame(CAST), "e"));
     expect(none.frames).toContainEqual({ kind: "NO_REVENGE", enisteId: "e" });
     expect(none.frames).toContainEqual(expect.objectContaining({ kind: "FAREWELL", playerIds: ["e"] }));
@@ -294,12 +284,11 @@ describe("ölüm açıklaması sahne sırası (masadaki akış)", () => {
 
   it("Enişte Sevgili'yi götürürse götürülenin Sevgili olduğu ve partneri de gösterilir", () => {
     const { frames } = playChain(nightKill(newGame(CAST), "e"), { by: "e", target: "l1" });
-    expect(frames.slice(6)).toEqual([
+    expect(frames.slice(3)).toEqual([
       { kind: "TOOK", playerId: "l1" },
-      { kind: "ROLE", playerId: "l1", category: "SEVGILI" },
+      { kind: "ROLE", playerId: "l1", category: "SEVGILI", intro: false },
       { kind: "LOVER", playerId: "l2" },
-      expect.objectContaining({ kind: "FAREWELL", playerIds: ["e", "l1", "l2"] }),
-      { kind: "VAMPIRES_LEFT", count: 1 },
+      expect.objectContaining({ kind: "FAREWELL", playerIds: ["e", "l1", "l2"], vampiresLeft: 1 }),
     ]);
   });
 });
@@ -323,16 +312,16 @@ describe("Sevgili şarkısı", () => {
     let s = nightKill(newGame(CAST), "l1");
     s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "ROLE");
     const start = t(s);
-    expect(musicFor(s)!.fx).toMatchObject({ cue: "LOVERS_DEATH", plays: 1, since: start });
-    s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "VAMPIRES_LEFT");
-    expect(musicFor(s)!.fx).toMatchObject({ cue: "LOVERS_DEATH", since: start });
-    expect(nextDeadline(s)).toBe(start + 20_000);
+    expect(musicFor(s)!.fx).toMatchObject({ cue: "LOVERS_DEATH", plays: 1, since: start + 2_300 }); // rol yazısı çıkınca
+    s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "FAREWELL");
+    expect(musicFor(s)!.fx).toMatchObject({ cue: "LOVERS_DEATH", since: start + 2_300 });
+    expect(nextDeadline(s)).toBe(start + 2_300 + 20_000);
   });
 
   it("Sevgili yoksa son ekran uzamaz", () => {
     let s = nightKill(newGame(CAST), "k1");
-    s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "VAMPIRES_LEFT");
-    expect(nextDeadline(s)! - t(s)).toBe(3_000);
+    s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "FAREWELL");
+    expect(nextDeadline(s)! - t(s)).toBe(6_000);
   });
 });
 
@@ -348,9 +337,9 @@ describe("şaşırma şarkısı", () => {
   it("Avcı köylüyü vurursa rolü açıklanırken 1 kez çalar ve Avcı'nın ölümünde de sürer", () => {
     let s = until(shoot("k1"), roleFrame("k1"));
     const start = t(s);
-    expect(musicFor(s)!.fx).toMatchObject({ cue: "SURPRISE", plays: 1, since: start });
+    expect(musicFor(s)!.fx).toMatchObject({ cue: "SURPRISE", plays: 1, since: start + 2_300 });
     s = until(s, roleFrame("a"));
-    expect(musicFor(s)!.fx).toMatchObject({ cue: "SURPRISE", since: start });
+    expect(musicFor(s)!.fx).toMatchObject({ cue: "SURPRISE", since: start + 2_300 });
   });
 
   it("Avcı vampiri vurursa şaşırma çalmaz, vampir sesi çalar", () => {
@@ -378,7 +367,7 @@ describe("şaşırma şarkısı", () => {
   });
 
   it("son ekranda ses o ekranla birlikte kısılarak biter", () => {
-    let s = until(shoot("k1"), (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "VAMPIRES_LEFT");
+    let s = until(shoot("k1"), (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "FAREWELL");
     expect(musicFor(s)!.fx!.until).toBe(nextDeadline(s));
   });
 });

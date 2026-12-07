@@ -190,7 +190,7 @@ export function musicFor(state: GameState): MusicPlan | null {
       const snd = p.chain.sound;
       if (!snd) return null;
       // Zincirin son ekranındaysak ses o ekranla birlikte kısılarak biter.
-      const last = p.chain.frame?.kind === "VAMPIRES_LEFT" ? p.endsAt : null;
+      const last = p.chain.frame?.kind === "FAREWELL" ? p.endsAt : null;
       return { bed: null, fx: { ...once(snd.cue, snd.since, snd.plays ?? 2, 1, snd.maxMs ?? null), until: last } };
     }
     default:

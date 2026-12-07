@@ -333,7 +333,9 @@ class MusicPlayer {
     // Motor uykudaysa (henüz dokunulmadı / telefon kilitli) şimdi başlatma: zaman çizelgesi donuk kalır.
     // Motor çalışınca replay() şimdiki süreye göre kurar.
     if (ctx.state !== "running") return;
-    const elapsed = Math.max(0, (Date.now() + this.clockOffset - state.since) / 1000);
+    const raw = (Date.now() + this.clockOffset - state.since) / 1000;
+    const elapsed = Math.max(0, raw);
+    const delay = Math.max(0, -raw); // başlangıç anı gelecekteyse (rol yazısı birazdan çıkacak) o ana kadar bekle
     const segment = Math.max(0.1, endSec - startSec);
     const plays = Math.max(1, state.plays ?? 1);
     const limit = state.loop ? Infinity : Math.min(segment * plays, (state.maxMs ?? Infinity) / 1000);
@@ -354,8 +356,8 @@ class MusicPlayer {
     source.connect(gain).connect(this.ducks[ch]!);
 
     const offset = startSec + (elapsed % segment);
-    if (source.loop) source.start(t, offset);
-    else source.start(t, offset, Math.max(0.1, limit - elapsed));
+    if (source.loop) source.start(t + delay, offset);
+    else source.start(t + delay, offset, Math.max(0.1, limit - elapsed));
 
     const playing: Playing = {
       key: key!,
@@ -363,8 +365,8 @@ class MusicPlayer {
       gain,
       ended: false,
       volume: state.volume,
-      startAt: t - elapsed,
-      naturalEnd: state.loop ? Infinity : t + (limit - elapsed),
+      startAt: t + delay - elapsed,
+      naturalEnd: state.loop ? Infinity : t + delay + (limit - elapsed),
       until: null,
     };
     this.planEnding(playing, latest.until ?? null, false);

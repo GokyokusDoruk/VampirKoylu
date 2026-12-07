@@ -720,31 +720,27 @@ const FAREWELL_LABEL: Record<RevealCategory | "AVCI", string> = {
 function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null; name: (id: PlayerId) => string; avatarOf: (id: PlayerId) => string | null | undefined }) {
   if (!frame) return <Center><p className="muted pulse">…</p></Center>;
   switch (frame.kind) {
-    case "VICTIM":
-      return (
-        <Center>
-          <Mystery name={name(frame.playerId)} src={avatarOf(frame.playerId)} label="BİR OYUNCU ÖLDÜ…">
-            <div className="big-banner bad">BU OYUNCU ÖLDÜ</div>
-          </Mystery>
-        </Center>
-      );
-    case "DOTS":
-      return (
-        <Center>
-          <p className="dots" aria-label="bekleniyor">
-            <span>.</span><span>.</span><span>.</span>
-          </p>
-        </Center>
-      );
-    case "ROLE":
+    case "ROLE": {
+      const banner = <div className={`big-banner role-pop ${frame.category === "VAMPIR" ? "bad" : ""}`}>{ROLE_WAS[frame.category]}</div>;
+      if (frame.intro) {
+        // Bulanık yüz, ad harf harf yazılır, yüz açılır, ardından rol.
+        return (
+          <Center>
+            <Mystery name={name(frame.playerId)} src={avatarOf(frame.playerId)} label="BİR OYUNCU ÖLDÜ…">
+              {banner}
+            </Mystery>
+          </Center>
+        );
+      }
       return (
         <Center>
           <p className="label-lg">BU OYUNCU ÖLDÜ</p>
           <BigFace name={name(frame.playerId)} src={avatarOf(frame.playerId)} />
           <h1 className="title big-title">{name(frame.playerId)}</h1>
-          <div className={`big-banner role-pop ${frame.category === "VAMPIR" ? "bad" : ""}`}>{ROLE_WAS[frame.category]}</div>
+          {banner}
         </Center>
       );
+    }
     case "LOVER":
       return (
         <Center>
@@ -798,13 +794,8 @@ function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null;
               </li>
             ))}
           </ul>
-        </Center>
-      );
-    case "VAMPIRES_LEFT":
-      return (
-        <Center>
           <p className="label-lg">YAŞAYAN VAMPİR SAYISI</p>
-          <div className="vampire-count">{frame.count}</div>
+          <div className="vampire-count small">{frame.vampiresLeft}</div>
         </Center>
       );
   }

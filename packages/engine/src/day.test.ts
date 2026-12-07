@@ -56,10 +56,8 @@ describe("gündüz oylaması", () => {
       s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state;
     }
     expect(frames).toEqual([
-      { kind: "DOTS" },
-      { kind: "ROLE", playerId: "v", category: "VAMPIR" },
-      expect.objectContaining({ kind: "FAREWELL", playerIds: ["v"] }),
-      { kind: "VAMPIRES_LEFT", count: 1 },
+      { kind: "ROLE", playerId: "v", category: "VAMPIR", intro: false },
+      expect.objectContaining({ kind: "FAREWELL", playerIds: ["v"], vampiresLeft: 1 }),
     ]);
     s = until(s, (x) => x.phase.kind === "NIGHT");
     expect(s.players.v!.death?.cause).toBe("LINC");
