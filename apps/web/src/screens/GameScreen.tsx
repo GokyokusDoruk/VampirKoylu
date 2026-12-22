@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Capacitor } from "@capacitor/core";
 import { KeepAwake } from "@capacitor-community/keep-awake";
-import { MUSIC_CUES, NARRATION_TEXT, REVEAL_LABELS, ROLES, isEvil, SKIP_VOTE, type InfoNote, type NightTurnKind, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
+import { MUSIC_CUES, NARRATION_TEXT, REVEAL_LABELS, ROLES, isEvil, SKIP_VOTE, type InfoNote, type VoteVerdict, type NightTurnKind, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
 import { RoleArt } from "../RoleArt.tsx";
 import { Snake } from "../Snake.tsx";
@@ -346,32 +346,29 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
           </Center>
         );
       }
-      if (r.kind === "ELIMINATED" && phase.stage === "SUSPENSE") {
+      const v = phase.verdict;
+      if (phase.stage === "VERDICT" && v) {
         return (
           <Center>
-            <Mystery name={name(r.target)} src={avatarOf(r.target)} label={r.drawn ? "OYLAR EŞİT — KURA ÇEKİLDİ…" : "KÖY KARARINI VERDİ…"}>
-              {Object.keys(r.counts).length > 0 && <p className="muted">{r.counts[r.target]} oy</p>}
-            </Mystery>
+            <VoteVerdictText verdict={v} name={name} />
+          </Center>
+        );
+      }
+      // Karar yazısı üstte küçük kalır; altında ölen kişi açıklanır.
+      const head = v ? <VoteVerdictText verdict={v} name={name} small /> : <p className="verdict-line">KİMSE OY VERMEDİ</p>;
+      if (r.kind === "ELIMINATED") {
+        return (
+          <Center>
+            {head}
+            <Mystery name={name(r.target)} src={avatarOf(r.target)} label="ÖLEN KİŞİ…" />
           </Center>
         );
       }
       return (
         <Center>
-          <h1 className="title">
-            {r.kind === "TIE" ? "Oylar eşit" : r.kind === "NO_VOTES" ? "Kimse oy vermedi" : r.kind === "SKIPPED" ? (r.drawn ? "Oylar eşitti, kura: kimse ölmesin" : "Köy kimse ölmesin dedi") : "Karar verildi"}
-          </h1>
-          <p className="lead">Bugün kimse ölmedi.</p>
-          {(r.kind === "TIE" || r.kind === "SKIPPED") && Object.keys(r.counts).length > 0 && (
-            <ul className="tally">
-              {Object.entries(r.counts)
-                .sort((a, b) => b[1] - a[1])
-                .map(([id, n]) => (
-                  <li key={id}>
-                    {id === SKIP_VOTE ? "Kimse ölmesin" : name(id)} <b>{n}</b>
-                  </li>
-                ))}
-            </ul>
-          )}
+          {head}
+          <p className="label-lg">ÖLEN KİŞİ…</p>
+          <h1 className="title big-title role-pop">KİMSE ÖLMEDİ</h1>
         </Center>
       );
     }
@@ -663,6 +660,21 @@ function useNarratorMusic(view: PlayerView, clockOffset: number, conn: string) {
 }
 
 /** Faz değişince içerik yumuşakça belirsin (aynı faz içindeki güncellemelerde değil). */
+const MUHTAR_TEXT = { BROKE_TIE: "Muhtar beraberliği bozdu", MADE_TIE: "Muhtar oyları eşitledi", CHANGED: "Muhtar sonucu değiştirdi" } as const;
+const listTr = new Intl.ListFormat("tr", { type: "conjunction" });
+
+/** "BERABERLİK VAR — X ve Y" / "BERABERLİK YOK — Muhtar beraberliği bozdu". */
+function VoteVerdictText({ verdict, name, small }: { verdict: VoteVerdict; name: (id: PlayerId) => string; small?: boolean }) {
+  const tie = verdict.tied.length > 0;
+  return (
+    <div className={`verdict${small ? " small" : ""}`}>
+      <p className="verdict-line">BERABERLİK {tie ? "VAR" : "YOK"}</p>
+      {verdict.muhtar && <p className="verdict-muhtar">{MUHTAR_TEXT[verdict.muhtar]}</p>}
+      {tie && <p className="verdict-names">{listTr.format(verdict.tied.map((id) => (id === SKIP_VOTE ? "Kimse ölmesin" : name(id))))}</p>}
+    </div>
+  );
+}
+
 function phaseKey(p: PhaseView): string {
   switch (p.kind) {
     case "SETUP":

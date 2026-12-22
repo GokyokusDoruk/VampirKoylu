@@ -25,7 +25,7 @@ const pick = (s: GameState, by: string, target: string) => reduce(s, { type: "NI
 const vote = (s: GameState, by: string, target: string) => reduce(s, { type: "DAY_VOTE", by, target, now: t(s) }).state;
 const turn = (k: string) => (s: GameState) => s.phase.kind === "NIGHT" && s.phase.turn === k && s.phase.stage === "ACT";
 const day = (round: number) => (s: GameState) => s.phase.kind === "DAY" && s.phase.round === round && s.phase.stage === "OPEN";
-const result = (s: GameState) => until(s, (x) => x.phase.kind === "VOTE_REVEAL" && x.phase.stage !== "CLOSED").phase;
+const result = (s: GameState) => until(s, (x) => x.phase.kind === "VOTE_REVEAL" && ["SUSPENSE", "RESULT"].includes(x.phase.stage)).phase;
 
 describe("Kurt Adam", () => {
   it("vampirlerle tanışır, birlikte avlanır, hedef alınamaz; Polis onu köylü görür", () => {
@@ -59,6 +59,43 @@ describe("Muhtar", () => {
     expect(viewFor(s, "k2")!.phase).toMatchObject({ result: { target: "v", counts: {} } });
     const open = { ...s, config: { ...s.config, votingMode: "OPEN" as const } };
     expect(viewFor(open, "k2")!.phase).toMatchObject({ result: { target: "v", counts: { v: 1, p: 1 } } });
+  });
+});
+
+describe("oylama kararı", () => {
+  const verdict = (votes: [string, string][]) => {
+    let s = until(newGame(), day(1));
+    for (const [by, to] of votes) s = vote(s, by, to);
+    s = until(s, (x) => x.phase.kind === "VOTE_REVEAL" && x.phase.stage === "VERDICT");
+    const view = viewFor(s, "k2")!.phase;
+    expect(view).toMatchObject({ result: { kind: "NO_VOTES" } }); // ölecek kişi henüz gönderilmez
+    return { verdict: (view as { verdict: unknown }).verdict, end: result(s) };
+  };
+
+  it("gerçek beraberlikte eşit çıkanlar yazılır", () => {
+    const r = verdict([["k", "v"], ["k2", "p"]]);
+    expect(r.verdict).toEqual({ tied: ["v", "p"], muhtar: null });
+    expect(r.end).toMatchObject({ verdict: r.verdict, result: { kind: "ELIMINATED", drawn: true } });
+    expect(verdict([["k", "v"], ["k2", "__SKIP__"]]).verdict).toEqual({ tied: ["v", "__SKIP__"], muhtar: null });
+  });
+
+  it("ekranda eşitken Muhtar'ın oyu ayırdıysa beraberliği o bozmuştur", () => {
+    const r = verdict([["m", "v"], ["k", "p"]]);
+    expect(r.verdict).toEqual({ tied: [], muhtar: "BROKE_TIE" });
+    expect(r.end).toMatchObject({ result: { kind: "ELIMINATED", target: "v" } });
+  });
+
+  it("fark ekranda da görünüyorsa Muhtar'dan söz edilmez", () => {
+    expect(verdict([["k", "v"], ["k2", "v"], ["p", "g"]]).verdict).toEqual({ tied: [], muhtar: null });
+    expect(verdict([["m", "v"], ["k", "v"], ["p", "g"]]).verdict).toEqual({ tied: [], muhtar: null });
+  });
+
+  it("ekranda fark varken Muhtar eşitlediyse bu yazılır", () => {
+    expect(verdict([["m", "v"], ["k", "p"], ["k2", "p"]]).verdict).toEqual({ tied: ["v", "p"], muhtar: "MADE_TIE" });
+  });
+
+  it("hiç oy yoksa karar ekranı atlanır", () => {
+    expect(result(until(newGame(), day(1)))).toMatchObject({ stage: "RESULT", verdict: null, result: { kind: "NO_VOTES" } });
   });
 });
 

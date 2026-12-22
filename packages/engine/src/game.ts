@@ -21,6 +21,7 @@ import type {
   RoomSettings,
   SetupStep,
   VoteResult,
+  VoteVerdict,
   Winner,
 } from "./types.ts";
 import { SKIP_VOTE } from "./types.ts";
@@ -263,7 +264,12 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
       // Avcı süre içinde hedef seçmedi: vazgeçmiş sayılır, mermi korunur.
       return resumeDay(state, p.resumeRemainingMs, now, effects);
     case "VOTE_REVEAL":
-      if (p.stage === "CLOSED") {
+      if (p.stage === "CLOSED" && p.verdict) {
+        const long = p.verdict.tied.length > 0 || p.verdict.muhtar !== null;
+        setPhase(state, { ...p, stage: "VERDICT", endsAt: now + (long ? VERDICT_LONG_MS : READ_MS) }, now);
+        return;
+      }
+      if (p.stage === "CLOSED" || p.stage === "VERDICT") {
         const suspense = p.result.kind === "ELIMINATED";
         const ms = suspense ? state.config.lynchSuspenseMs : state.config.voteRevealMs;
         setPhase(state, { ...p, stage: suspense ? "SUSPENSE" : "RESULT", endsAt: now + ms }, now);
@@ -282,6 +288,8 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
 
 /** Yalnızca yazı olan ekranların okunma süresi. */
 const READ_MS = 3_000;
+/** Beraberlik ya da Muhtar açıklaması olan karar ekranı. */
+const VERDICT_LONG_MS = 4_500;
 /** Anons ekranı, anons erken bitse de en az bu kadar görünür. */
 const MIN_SCREEN_MS = 2_000;
 
@@ -443,11 +451,24 @@ export function dayCounts(state: GameState, shown = false): Record<PlayerId, num
   return counts;
 }
 
+/** En çok oyu alanlar (oyuncu sırasıyla, SKIP_VOTE en sonda). */
+function topVoted(state: GameState, counts: Record<PlayerId, number>): PlayerId[] {
+  const best = Math.max(0, ...Object.values(counts));
+  return [...state.order, SKIP_VOTE].filter((id) => best > 0 && counts[id] === best);
+}
+
+/** Beraberlik var mı; ekranda görünen sayılarla gerçek sonuç Muhtar yüzünden ayrışıyor mu. */
+function voteVerdict(state: GameState, top: PlayerId[]): VoteVerdict {
+  const shown = topVoted(state, dayCounts(state, true));
+  const same = shown.length === top.length && shown.every((id) => top.includes(id));
+  if (top.length > 1) return { tied: top, muhtar: same ? null : "MADE_TIE" };
+  return { tied: [], muhtar: same ? null : shown.length > 1 ? "BROKE_TIE" : "CHANGED" };
+}
+
 function tallyVotes(state: GameState, now: Millis, effects: Effect[]): void {
   const day = state.day!;
   const counts = Object.keys(day.votes).length > 0 ? dayCounts(state) : {}; // dedikodu tek başına kimseyi astırmaz
-  const best = Math.max(0, ...Object.values(counts));
-  const top = [...state.order, SKIP_VOTE].filter((id) => best > 0 && counts[id] === best);
+  const top = topVoted(state, counts);
   // Eşitlikte eşit oyu alanlar (Kimse ölmesin dahil) arasından rastgele biri çıkar; herkesin şansı eşittir.
   let chosen: PlayerId | undefined = top[0];
   const drawn = top.length > 1;
@@ -457,13 +478,13 @@ function tallyVotes(state: GameState, now: Millis, effects: Effect[]): void {
     state.rng = rng.state;
   }
   const result: VoteResult =
-    best === 0
+    top.length === 0
       ? { kind: "NO_VOTES" }
       : chosen === SKIP_VOTE
         ? { kind: "SKIPPED", counts, ...(drawn ? { drawn: true } : {}) }
         : { kind: "ELIMINATED", target: chosen!, counts, ...(drawn ? { drawn: true } : {}) };
 
-  setPhase(state, { kind: "VOTE_REVEAL", round: state.round, stage: "CLOSED", endsAt: now + announceTimeoutMs(state, "VOTE_CLOSED"), result }, now);
+  setPhase(state, { kind: "VOTE_REVEAL", round: state.round, stage: "CLOSED", endsAt: now + announceTimeoutMs(state, "VOTE_CLOSED"), result, verdict: top.length > 0 ? voteVerdict(state, top) : null }, now);
   narrate(effects, "VOTE_CLOSED");
 }
 

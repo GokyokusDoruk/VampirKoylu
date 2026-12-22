@@ -115,7 +115,7 @@ Her bakış adımı sabit süredir (öneri 10 sn) ve **erken bitmez** (§6.2).
 
 1. Sayaç biter → oylar sayılır.
 2. En çok oyu alan **tek kişi** varsa: tüm ekranlarda fotoğrafı + adı, gerilim şarkısı (`DOCTOR_THEME`) ~8 sn çalar → ardından rolü (KÜÇÜK ENİŞTE / SEVGİLİ / KÖYLÜ / VAMPİR) → DEATH_CHAIN.
-3. Eşitlik: eşit oyu alanlar (varsa "Kimse ölmesin" dahil) arasından tohumlu RNG ile biri seçilir, herkesin şansı eşittir; ekranda "OYLAR EŞİT — KURA ÇEKİLDİ" yazar. Hiç oy yoksa: "Kimse ölmedi".
+3. Eşitlik: eşit oyu alanlar (varsa "Kimse ölmesin" dahil) arasından tohumlu RNG ile biri seçilir, herkesin şansı eşittir; ekran yazıları §14'te.
 4. WIN_CHECK → "Geceye geçiliyor" → NIGHT.
 
 ### 3.6 NIGHT — sıralı turlar
@@ -313,3 +313,19 @@ Açık soru kalmadı — Task 1 tamamlandı.
 - Dedikoducu ve Kaynana kendini ve önceki gece seçtiğini seçemez. Etkilenenler gündüz herkese gösterilir; kimin yaptığı gösterilmez.
 - **Gece sırası:** Vampirler → Duktur → Polis → Falcı → Medyum → Sarhoş → Dedikoducu → Kaynana → Bekçi. Bekçi yeni ziyaretçileri de görür (Medyum kimseye uğramaz).
 - **Öneri:** 15 kişiden itibaren en az 2 düz köylü kalacak şekilde sırayla Muhtar, Kaynana, Falcı, Medyum, Dedikoducu eklenir. 17 kişiden itibaren dördüncü vampirin yerine Kurt Adam önerilir. 20 kişi: 3 Vampir, 1 Kurt Adam, 2 Köylü ve diğer rollerden birer tane (Sevgili 2).
+
+---
+
+## 14. Oylama sonucu yazıları
+
+"OYLAMA BİTTİ" → karar ekranı → (karar üstte kalır) "ÖLEN KİŞİ…" → ad.
+
+| Durum | Karar ekranı |
+|---|---|
+| Gerçek sayımda eşitlik | BERABERLİK VAR / "X ve Y" (kurayla biri seçilir) |
+| Ekranda eşit, Muhtar'ın ikinci oyu ayırdı | BERABERLİK YOK / "Muhtar beraberliği bozdu" |
+| Ekranda fark var, Muhtar'ın ikinci oyu eşitledi | BERABERLİK VAR / "Muhtar oyları eşitledi" / "X ve Y" |
+| Birden fazla Muhtar öndekini değiştirdi | BERABERLİK YOK / "Muhtar sonucu değiştirdi" |
+| Diğer | BERABERLİK YOK |
+
+"Kimse ölmesin" kazanırsa ad yerine "KİMSE ÖLMEDİ" yazar. Hiç oy yoksa karar ekranı atlanır: "KİMSE OY VERMEDİ / ÖLEN KİŞİ… / KİMSE ÖLMEDİ".

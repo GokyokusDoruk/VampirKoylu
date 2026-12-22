@@ -293,8 +293,6 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .voters { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
 .btn.fire { background: #2b1a0c; border-color: #8a5a1c; color: #f0b25a; }
 .btn.fire.armed { background: #8a1c1c; border-color: #ff5a5a; color: #fff; animation: pulse .8s ease-in-out infinite; }
-.tally { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-.tally li { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }
 
 
 /* Gece / gündüz geçişleri */
@@ -490,3 +488,12 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .role-reveal .big-banner { position: relative; margin-top: -34px; background: rgba(20, 12, 24, .9); }
 .result.seer { display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 22px; text-align: left; }
 .day-mark { margin: 0; font-size: 15px; }
+/* Oylama kararı: beraberlik var / yok */
+.verdict { display: flex; flex-direction: column; gap: 12px; }
+.verdict p { margin: 0; overflow-wrap: anywhere; }
+.verdict-line { margin: 0; font-size: 32px; font-weight: 800; letter-spacing: .06em; }
+.verdict-muhtar { font-size: 22px; color: #f0d9a0; }
+.verdict-names { font-size: 24px; font-weight: 700; }
+.verdict.small { gap: 2px; }
+.verdict.small .verdict-line { font-size: 18px; }
+.verdict.small .verdict-muhtar, .verdict.small .verdict-names { font-size: 15px; }

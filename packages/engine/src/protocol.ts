@@ -2,7 +2,7 @@
 import type { ClipId, MusicPlan } from "./narration.ts";
 import type {
   GameResult, InfoNote, Millis, NightTurnKind, PlayerId, RevealCategory, RoleId,
-  RevealFrame, RoomSettings, SeerResult, SetupStep, VoteResult,
+  RevealFrame, RoomSettings, SeerResult, SetupStep, VoteResult, VoteVerdict,
 } from "./types.ts";
 
 // ── Motor olayları (sunucu → motor) ─────────────────────────────────────
@@ -169,7 +169,7 @@ export type PhaseView =
       canFire: boolean;
     }
   | { kind: "HUNTER_AIM"; endsAt: Millis; hunterId: PlayerId; amHunter: boolean }
-  | { kind: "VOTE_REVEAL"; stage: "CLOSED" | "SUSPENSE" | "RESULT"; endsAt: Millis; result: VoteResult }
+  | { kind: "VOTE_REVEAL"; stage: "CLOSED" | "VERDICT" | "SUSPENSE" | "RESULT"; endsAt: Millis; /** SUSPENSE / RESULT öncesinde boş (NO_VOTES) */ result: VoteResult; verdict: VoteVerdict | null }
   | {
       kind: "NIGHT";
       turn: NightTurnKind;

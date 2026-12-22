@@ -80,10 +80,13 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
       return { kind: "HUNTER_AIM", endsAt: p.endsAt, hunterId: p.hunterId, amHunter: p.hunterId === playerId };
     case "VOTE_REVEAL": {
       // "Oylama bitti" ekranında sonuç henüz gönderilmez; kapalı oylamada sayılar hiç gönderilmez.
-      if (p.stage === "CLOSED") return { kind: "VOTE_REVEAL", stage: p.stage, endsAt: p.endsAt, result: { kind: "NO_VOTES" } };
+      if (p.stage === "CLOSED") return { kind: "VOTE_REVEAL", stage: p.stage, endsAt: p.endsAt, result: { kind: "NO_VOTES" }, verdict: null };
+      const verdict = p.verdict ?? null; // eski kayıtlarda yok
+      // Karar ekranında ölecek kişi henüz gönderilmez.
+      if (p.stage === "VERDICT") return { kind: "VOTE_REVEAL", stage: p.stage, endsAt: p.endsAt, result: { kind: "NO_VOTES" }, verdict };
       const r = p.result;
       const result = r.kind === "NO_VOTES" ? r : { ...r, counts: state.config.votingMode === "OPEN" ? dayCounts(state, true) : {} };
-      return { kind: "VOTE_REVEAL", stage: p.stage, endsAt: p.endsAt, result };
+      return { kind: "VOTE_REVEAL", stage: p.stage, endsAt: p.endsAt, result, verdict };
     }
     case "NIGHT": {
       const myTurnActive = p.stage === "ACT" && me.alive && ROLES[me.role].nightTurn === p.turn && state.night !== null;

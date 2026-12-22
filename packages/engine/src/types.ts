@@ -134,6 +134,14 @@ export interface DayState {
   openedAt?: Millis;
 }
 
+/** Oylama kararı: önce beraberlik olup olmadığı yazılır, sonra ölen kişi. */
+export interface VoteVerdict {
+  /** Gerçek sayımda eşit çıkanlar (SKIP_VOTE dahil); beraberlik yoksa boş. */
+  tied: PlayerId[];
+  /** Muhtar'ın gizli ikinci oyu ekranda görünen sonucu değiştirdiyse nasıl değiştirdiği. */
+  muhtar: "BROKE_TIE" | "MADE_TIE" | "CHANGED" | null;
+}
+
 export type VoteResult =
   | { kind: "ELIMINATED"; target: PlayerId; counts: Record<PlayerId, number>; /** eşitlikte kura çekildi */ drawn?: boolean }
   | { kind: "SKIPPED"; counts: Record<PlayerId, number>; drawn?: boolean } // çoğunluk "kimse ölmesin" dedi
@@ -241,7 +249,7 @@ export type Phase =
   | { kind: "HUNTER_AIM"; round: number; hunterId: PlayerId; endsAt: Millis; resumeRemainingMs: Millis }
   /** SUSPENSE: ölecek kişi görünür, gerilim şarkısı çalar; RESULT: sonuç ekranı. */
   /** CLOSED: "oylama bitti" anonsu; sonra SUSPENSE / RESULT. */
-  | { kind: "VOTE_REVEAL"; round: number; stage: "CLOSED" | "SUSPENSE" | "RESULT"; endsAt: Millis; result: VoteResult }
+  | { kind: "VOTE_REVEAL"; round: number; stage: "CLOSED" | "VERDICT" | "SUSPENSE" | "RESULT"; endsAt: Millis; result: VoteResult; /** hiç oy yoksa null */ verdict: VoteVerdict | null }
   | {
       kind: "NIGHT";
       round: number;
