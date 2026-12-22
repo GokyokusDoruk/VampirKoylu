@@ -13,13 +13,17 @@
   color-scheme: dark;
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%; /* iPhone yatayda yazıları kendiliğinden büyütmesin */
+  text-size-adjust: 100%;
 }
 
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; min-height: 100%; }
+html, body { overflow-x: clip; }
 body {
   background: radial-gradient(120% 80% at 80% -10%, #2a1630 0%, var(--bg) 55%) fixed, var(--bg);
   color: var(--text);
+  min-height: 100vh;
   min-height: 100dvh;
 }
 button, input, select { font: inherit; color: inherit; }
@@ -27,8 +31,11 @@ button, input, select { font: inherit; color: inherit; }
 .screen {
   max-width: 480px;
   margin: 0 auto;
-  padding: max(20px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+  /* Çentik, alt çubuk ve yatayda yan boşluklar */
+  padding: max(16px, calc(env(safe-area-inset-top) + 8px)) max(18px, env(safe-area-inset-right)) max(20px, calc(env(safe-area-inset-bottom) + 8px)) max(18px, env(safe-area-inset-left));
+  min-height: 100vh;
   min-height: 100dvh;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -123,7 +130,7 @@ button, input, select { font: inherit; color: inherit; }
 /* Lobi */
 .lobby { gap: 22px; }
 .banner { border-radius: 10px; padding: 8px 12px; font-size: 13px; text-align: center; }
-.banner.warn { background: var(--blood); color: #fff; position: sticky; top: 8px; z-index: 5; }
+.banner.warn { background: var(--blood); color: #fff; position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 5; }
 
 .room-code { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .room-code .label { font-size: 12px; letter-spacing: .3em; color: var(--muted); }
@@ -152,12 +159,13 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
   padding: 8px 10px;
 }
 .players li.me-row { border-color: rgba(224, 56, 79, .6); }
-.pname { flex: 1; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pname { flex: 1; font-weight: 600; min-width: 0; line-height: 1.25; } /* uzun ad kesilmez, alt satıra iner */
 .status { font-size: 12px; color: var(--warn); }
 .status.late { color: var(--blood2); font-weight: 700; }
 .kick {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
+  flex: none;
   border-radius: 50%;
   border: 1px solid var(--line);
   background: transparent;
@@ -185,10 +193,10 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 8px 10px;
-  min-height: 40px;
+  min-height: 44px;
 }
 .segmented { display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
-.segmented button { border: 0; background: none; padding: 7px 14px; border-radius: 8px; cursor: pointer; }
+.segmented button { border: 0; background: none; padding: 7px 14px; min-height: 44px; border-radius: 8px; cursor: pointer; }
 .segmented button.on { background: var(--blood); color: #fff; }
 .segmented button:disabled { cursor: default; }
 .setting select:disabled, .segmented:has(button:disabled) { opacity: .75; }
@@ -197,12 +205,13 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .toast {
   position: fixed;
   left: 50%;
-  bottom: max(24px, env(safe-area-inset-bottom));
+  bottom: max(24px, calc(env(safe-area-inset-bottom) + 8px));
   transform: translateX(-50%);
   background: var(--blood);
   color: #fff;
   padding: 12px 18px;
   border-radius: 12px;
+  width: max-content;
   max-width: 90vw;
   margin: 0;
   z-index: 10;
@@ -211,16 +220,18 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 /* Oyun */
 .game { transition: background .6s; }
 .game.night { background: #050307; }
-.center-col { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; flex: 1; }
-.title { font-family: Georgia, "Times New Roman", serif; font-size: 30px; margin: 0; color: var(--moon); }
+.center-fit { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.center-col { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; flex: none; min-width: 0; }
+.center-col > *, .mystery-after > *, .role-reveal > * { max-width: 100%; }
+.title { font-family: Georgia, "Times New Roman", serif; font-size: clamp(24px, 7.6vw, 30px); margin: 0; color: var(--moon); }
 .big-title { font-size: clamp(36px, 11vw, 52px); text-shadow: 0 0 24px rgba(233, 220, 196, .35); }
 .lead { font-size: 20px; margin: 0; }
 .small { font-size: 12px; }
 .banner.dead { background: #2a2a2a; color: #ddd; }
 .banner.narrator { background: rgba(111, 191, 115, .12); color: var(--ok); border: 1px solid rgba(111, 191, 115, .4); }
-.btn-like { width: 100%; cursor: pointer; font: inherit; }
-.phase-head { display: flex; align-items: center; justify-content: space-between; }
-.phase-head .label { letter-spacing: .25em; font-size: 13px; color: var(--muted); }
+.btn-like { width: 100%; min-height: 44px; cursor: pointer; font: inherit; }
+.phase-head { gap: 12px; display: flex; align-items: center; justify-content: space-between; }
+.phase-head .label { min-width: 0; letter-spacing: .25em; font-size: 13px; color: var(--muted); }
 .countdown { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--moon); }
 .countdown.big { font-size: 34px; }
 .countdown.urgent { color: var(--blood2); }
@@ -257,9 +268,11 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .people-row { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }
 .people-row li { display: flex; flex-direction: column; align-items: center; gap: 8px; font-weight: 600; }
 
-.pick-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.pick-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(88px, 28vw), 1fr)); gap: 10px; }
+.pick-grid li { min-width: 0; }
 .pick {
   width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -272,18 +285,18 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 }
 .pick.on { border-color: var(--blood2); background: #2a0e17; }
 .pick:disabled:not(.on) { opacity: .4; }
-.pick span { font-weight: 600; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick > span:not(.avatar) { font-weight: 600; font-size: 14px; line-height: 1.2; max-width: 100%; }
 .ally { color: var(--blood2); font-size: 11px; }
 .result { text-align: center; font-size: 20px; padding: 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
 .result.bad b { color: var(--blood2); }
 .result.good b { color: var(--ok); }
-.big-banner { font-size: 30px; font-weight: 800; letter-spacing: .06em; padding: 14px 22px; border-radius: 14px; background: var(--card); border: 2px solid var(--moon); }
+.big-banner { font-size: clamp(22px, 7vw, 30px); font-weight: 800; letter-spacing: .06em; padding: 14px 22px; border-radius: 14px; background: var(--card); border: 2px solid var(--moon); }
 .big-banner.good { border-color: var(--ok); color: var(--ok); }
 .big-banner.bad { border-color: var(--blood2); color: var(--blood2); }
-.tagx { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.tagx { flex: none; max-width: 45%; text-align: center; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); }
 .tagx.bad { color: var(--blood2); border-color: var(--blood); }
 .dead-row .pname { text-decoration: line-through; color: var(--muted); }
-.small-btn { min-height: 34px; padding: 6px 10px; font-size: 12px; }
+.small-btn { min-height: 44px; padding: 6px 14px; font-size: 14px; }
 
 /* Gündüz oylaması ve Avcı */
 .vote-list li { padding: 0; }
@@ -299,7 +312,7 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .game { background: var(--bg); transition: background-color 1.2s ease; }
 .game.night { background-color: #050307; }
 .game.day { background: radial-gradient(130% 70% at 50% -15%, #3b2617 0%, rgba(13, 9, 16, 0) 65%), var(--bg); }
-.phase-fade { display: flex; flex-direction: column; gap: 18px; flex: 1; animation: phaseIn .55s ease both; }
+.phase-fade { min-width: 0; display: flex; flex-direction: column; gap: 18px; flex: 1; animation: phaseIn .55s ease both; }
 @keyframes phaseIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .eyes-closed .moon { animation: breathe 5s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: .45; transform: scale(.96); } }
@@ -343,7 +356,7 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .role-only-note { margin: 4px auto 0; max-width: 320px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); color: var(--moon); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 
 /* Vefat ve yılan oyunu */
-.banner.dead { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.banner.dead { display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .dead-title { font-weight: 800; letter-spacing: .14em; font-size: 18px; color: #fff; }
 .dead-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
 .snake { position: fixed; inset: 0; z-index: 20; background: #05030a; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)); overflow: auto; -webkit-user-select: none; user-select: none; touch-action: none; }
@@ -456,12 +469,11 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 
 /* Rol görselleri ve lobide rol sayıları */
 .role-art { flex: none; display: inline-block; vertical-align: middle; }
-.role-setup { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.role-setup { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .role-setup li { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px 10px; }
 .role-setup li.none .role-art, .role-setup li.none .pname { opacity: .45; }
-.role-setup .pname { flex: 1; font-weight: 600; }
 .role-n { min-width: 26px; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; }
-.step { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); font-size: 22px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.step { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); font-size: 22px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
 .step:disabled { opacity: .3; cursor: default; }
 .role-total { margin: 10px 0; text-align: center; }
 .role-total.bad { color: var(--blood2); font-weight: 600; }
@@ -486,7 +498,7 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .role-reveal { display: flex; flex-direction: column; align-items: center; }
 .role-reveal .role-art { width: min(46vw, 24vh, 200px); height: min(46vw, 24vh, 200px); filter: drop-shadow(0 0 26px rgba(224, 56, 79, .35)); }
 .role-reveal .big-banner { position: relative; margin-top: -34px; background: rgba(20, 12, 24, .9); }
-.result.seer { display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 22px; text-align: left; }
+.result.seer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; font-size: 22px; text-align: left; }
 .day-mark { margin: 0; font-size: 15px; }
 /* Oylama kararı: beraberlik var / yok */
 .verdict { display: flex; flex-direction: column; gap: 12px; }
@@ -497,3 +509,20 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .verdict.small { gap: 2px; }
 .verdict.small .verdict-line { font-size: 18px; }
 .verdict.small .verdict-muhtar, .verdict.small .verdict-names { font-size: 15px; }
+
+
+/* Oyun arka planı ekranın tamamını kaplar; içerik ortada en çok 480px kalır (yatay telefon, tablet). */
+.screen.game, .screen.role-only {
+  max-width: none;
+  padding-left: max(18px, env(safe-area-inset-left), calc(50% - 222px));
+  padding-right: max(18px, env(safe-area-inset-right), calc(50% - 222px));
+}
+/* Yatay telefon: yükseklik az, sahneye yer kalsın. */
+@media (max-height: 430px) {
+  .screen { gap: 10px; }
+  .banner.dead { flex-direction: row; text-align: left; padding: 4px 12px; }
+  .dead-title { font-size: 14px; letter-spacing: .06em; flex: none; }
+  .dead-actions { flex-wrap: nowrap; flex: none; }
+  .dead-actions .muted { display: none; }
+  .center-col { gap: 10px; }
+}

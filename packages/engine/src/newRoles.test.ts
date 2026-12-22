@@ -195,7 +195,7 @@ describe("yeni roller: kaos ve Bekçi", () => {
   it("kaosta herkes seçince biter; ölen yoksa Medyum beklenmez", () => {
     let s = until(newGame(true), (x) => x.phase.kind === "NIGHT_CHAOS" && x.phase.stage === "ACT");
     for (const [by, to] of [["v", "k"], ["w", "k"], ["p", "v"], ["f", "v"], ["f", "k"], ["g", "a"], ["n", "a"], ["b", "a"]] as const) s = pick(s, by, to);
-    expect(nextDeadline(s)! - t(s)).toBeLessThanOrEqual(8_000);
+    expect(nextDeadline(s)! - t(s)).toBeLessThanOrEqual(10_000);
     s = until(s, (x) => x.phase.kind === "NIGHT_CHAOS" && x.phase.stage === "RESULT");
     expect(["g", "n"]).toContain(s.night!.watches.b!.seen);
   });

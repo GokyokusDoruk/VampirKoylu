@@ -368,5 +368,5 @@ Oyun sırasında kurucunun bağlantısı kesilirse oyun durur: süreler donar, h
 - **Sevgililerin ayrı kazanma durumu yoktur**; köylülerle birlikte kazanır ya da kaybederler. Önceki bölümlerdeki "eşik" kuralı kalktı.
 - **Gündüz tartışması:** varsayılan 4 dakika. Oy verebilecek herkes oy verince ya da **kalan oylar sonucu değiştiremeyecek hâle gelince** 3 sn sayılır. İkinci durumda ekrandaki sayılara bakılır; oyunda Muhtar varsa (ölmüş olsa da) bir oy pay bırakılır ki Muhtar belli olmasın.
 - **Her hamle:** varsayılan 20 saniye; hamle tamamlanınca 3 sn sayılır. Gece rolleri (kaos gecesi dahil), kumar, Avcı'nın nişanı, Küçük Enişte'nin seçimi ve tanışma gecesindeki bakışlar için geçerlidir. Kurucu gündüz ve gece hamle sürelerini lobide değiştirebilir.
-- **Sahibi ölü rolün turu:** yine anons edilir ve her seferinde rastgele **4–8 saniye** sürer (son sayım dahil). Kaos gecesinde de ölü roller 4–8. saniyede "seçmiş" sayılır.
+- **Sahibi ölü rolün turu:** yine anons edilir ve her seferinde rastgele **6–10 saniye** sürer (son sayım dahil). Kaos gecesinde de ölü roller 6–10. saniyede "seçmiş" sayılır.
 - Avcı'nın ve Küçük Enişte'nin seçimi kesindir; son sayımda seçtikleri kişi yalnızca kendi ekranlarında görünür.

@@ -41,8 +41,8 @@ export const GAME_TIMINGS = {
   voteRevealMs: 3_000,
   dayIntroMs: 3_000,
   /** Sahibi ölü rolün turu bu aralıkta rastgele sürer (S12). */
-  deadTurnMinMs: 4_000,
-  deadTurnMaxMs: 8_000,
+  deadTurnMinMs: 6_000,
+  deadTurnMaxMs: 10_000,
   // Ses dosyalarının süreleri: bu sesler bitmeden ilgili adım kapanmaz.
   drunkDayMs: 5_650,
   loversSongMs: 20_000,
@@ -698,7 +698,7 @@ function enterTurn(
   }
   const max = state.config.nightTurnMaxMs;
   if (readyActors(state, turn).length === 0) {
-    // Sahibi ölü (S12) ya da seçebileceği kimse yok (ölen yokken Medyum): tur rastgele 4–8 sn sürer (son sayım dahil).
+    // Sahibi ölü (S12) ya da seçebileceği kimse yok (ölen yokken Medyum): tur rastgele 6–10 sn sürer (son sayım dahil).
     const { deadTurnMinMs: min, deadTurnMaxMs: deadMax } = state.config;
     const rng = createRng(state.rng);
     const duration = Math.min(max, min + rng.int(deadMax - min + 1));

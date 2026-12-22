@@ -115,13 +115,13 @@ describe("gece turları", () => {
     expect(s.phase).toMatchObject({ endsAt: b0 + 4_000 });
   });
 
-  it("sahibi ölü rolün turu yine oynanır ve 4–8 sn sürer", () => {
+  it("sahibi ölü rolün turu yine oynanır ve 6–10 sn sürer", () => {
     let s = toFirstNight(newGame(BASIC));
     s = send(s, { type: "REMOVE_PLAYER", playerId: "p", now: now(s) }).state;
     s = until(s, inTurn("POLIS"));
     const duration = nextDeadline(s)! - now(s);
-    expect(duration).toBeGreaterThanOrEqual(4_000);
-    expect(duration).toBeLessThanOrEqual(8_000);
+    expect(duration).toBeGreaterThanOrEqual(6_000);
+    expect(duration).toBeLessThanOrEqual(10_000);
     expect(viewFor(s, "p")!.phase).toMatchObject({ kind: "NIGHT", myTurn: null });
   });
 
@@ -519,7 +519,7 @@ describe("anons bitince sayaç ve şarkı", () => {
 });
 
 describe("ölü rolün turu canlı gibi görünür", () => {
-  it("her seferinde rastgele 4–8 sn sürer (son sayım dahil)", () => {
+  it("her seferinde rastgele 6–10 sn sürer (son sayım dahil)", () => {
     const lengths: number[] = [];
     for (let seed = 1; seed <= 25; seed++) {
       let s = newGame(BASIC, { seed });
@@ -529,8 +529,8 @@ describe("ölü rolün turu canlı gibi görünür", () => {
       s = until(s, inTurn("BEKCI"));
       lengths.push(nextDeadline(s)! - now(s));
     }
-    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(4_000);
-    expect(Math.max(...lengths)).toBeLessThanOrEqual(8_000);
+    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(6_000);
+    expect(Math.max(...lengths)).toBeLessThanOrEqual(10_000);
     expect(new Set(lengths).size).toBeGreaterThan(5);
   });
 });

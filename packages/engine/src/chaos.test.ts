@@ -121,8 +121,8 @@ describe("kaos gecesi", () => {
     const t0 = t(s);
     for (const [by, tg] of [["d", "k"], ["p", "v"], ["s", "e"], ["v", "k"]] as const) s = pick(s, by, tg, t0 + 1000);
     const dead = s.night!.deadDoneAt!.BEKCI!;
-    expect(dead - t0).toBeGreaterThanOrEqual(4_000);
-    expect(dead - t0).toBeLessThanOrEqual(8_000);
+    expect(dead - t0).toBeGreaterThanOrEqual(6_000);
+    expect(dead - t0).toBeLessThanOrEqual(10_000);
     expect((s.phase as { endsAt: number }).endsAt).toBe(Math.max(t0 + 1000 + 3000, dead));
   });
 

@@ -4,6 +4,7 @@ import { Capacitor } from "@capacitor/core";
 import { KeepAwake } from "@capacitor-community/keep-awake";
 import { MUSIC_CUES, NARRATION_TEXT, REVEAL_LABELS, ROLES, isEvil, SKIP_VOTE, type InfoNote, type VoteVerdict, type NightTurnKind, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PublicPlayer } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
+import { Center } from "../Fit.tsx";
 import { RoleArt } from "../RoleArt.tsx";
 import { Snake } from "../Snake.tsx";
 import { BigFace, Mystery } from "../Mystery.tsx";
@@ -46,6 +47,7 @@ export function GameScreen({ room, view, onLeave }: Props) {
   if (hold.open) {
     return (
       <main className="screen center role-only" {...hold.handlers}>
+        <Center>
         <div><RoleArt role={game.me.role} size={150} /></div>
         <div className={`role-only-name${ROLES[game.me.role].team === "VAMPIR" ? " vamp" : ""}`}>{ROLES[game.me.role].label}</div>
         <p className="role-only-desc">{ROLE_INFO[game.me.role]}</p>
@@ -53,6 +55,7 @@ export function GameScreen({ room, view, onLeave }: Props) {
         {game.me.note && <p className="role-only-note">{noteText(game.me.note, (id) => byId(id)?.name ?? "?")}</p>}
         {game.me.role === "SEVGILI" &&
           game.me.knownAllies.map((id) => <PartnerLine key={id} name={byId(id)?.name ?? "?"} avatar={avatarOf(id)} />)}
+        </Center>
       </main>
     );
   }
@@ -410,10 +413,6 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave
 }
 
 const ROLES_TURN = { VAMPIR: "Vampirler", DUKTUR: "Duktur", FEDAI: "Fedai", POLIS: "Polis", SARHOS: "Sarhoş", BEKCI: "Bekçi", FALCI: "Falcı", MEDYUM: "Medyum", DEDIKODUCU: "Dedikoducu", KAYNANA: "Kaynana", TURKUCU: "Türkücü", KELEPCECI: "Kelepçeci" } as const;
-
-function Center({ children }: { children: ReactNode }) {
-  return <div className="center-col">{children}</div>;
-}
 
 function EyesClosed({ label }: { label?: string | undefined }) {
   return (
