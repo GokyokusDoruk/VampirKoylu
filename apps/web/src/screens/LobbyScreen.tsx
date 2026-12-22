@@ -160,7 +160,7 @@ export function LobbyScreen({ room, onLeave }: Props) {
   );
 }
 
-const ROLE_ORDER: readonly RoleId[] = ["VAMPIR", "KURT_ADAM", "KOYLU", "MUHTAR", "DUKTUR", "FEDAI", "POLIS", "YEDEK_POLIS", "FALCI", "MEDYUM", "BEKCI", "SARHOS", "DEDIKODUCU", "KAYNANA", "AVCI", "KUCUK_ENISTE", "SEVGILI"];
+const ROLE_ORDER: readonly RoleId[] = ["VAMPIR", "KURT_ADAM", "YARASA", "KOYLU", "MUHTAR", "DUKTUR", "FEDAI", "POLIS", "YEDEK_POLIS", "FALCI", "MEDYUM", "BEKCI", "SARHOS", "DEDIKODUCU", "KAYNANA", "TURKUCU", "KELEPCECI", "AVCI", "KUCUK_ENISTE", "SEVGILI", "KUMARBAZ"];
 
 /** Rol setindeki ilk sorun (yoksa null): oyun bu düzelmeden başlamaz. */
 function roleProblem(counts: RoleCounts, players: number): string | null {
@@ -200,7 +200,7 @@ function RoleSetup({ count, custom, editable, onChange }: { count: number; custo
         {shown.map((role) => {
           const n = counts[role] ?? 0;
           const by = role === "SEVGILI" ? 2 : 1; // Sevgililer çifttir
-          const max = role === "SEVGILI" ? 2 : role === "MUHTAR" ? 1 : MAX_PLAYERS;
+          const max = role === "SEVGILI" ? 2 : role === "MUHTAR" || role === "KUMARBAZ" ? 1 : MAX_PLAYERS;
           const label = ROLES[role].label;
           return (
             <li key={role} className={n === 0 ? "none" : ""}>

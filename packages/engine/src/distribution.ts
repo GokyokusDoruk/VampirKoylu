@@ -31,8 +31,8 @@ export function defaultRoleCounts(playerCount: number): RoleCounts {
   }
   const fixed = TABLE[playerCount];
   if (fixed) return { ...fixed };
-  // 17 kişiden itibaren vampir takımının dördüncüsü Kurt Adam'dır.
-  const evil: RoleCounts = playerCount <= 16 ? { VAMPIR: 3 } : { VAMPIR: 3, KURT_ADAM: 1 };
+  // 17 kişiden itibaren vampir takımı dört kişidir: 2 Vampir, Kurt Adam ve Yarasa.
+  const evil: RoleCounts = playerCount <= 16 ? { VAMPIR: 3 } : { VAMPIR: 2, KURT_ADAM: 1, YARASA: 1 };
   const free = playerCount - totalRoles(evil) - 9;
   // En az 1 düz köylü kalacak şekilde yeni roller sırayla eklenir.
   const extras = EXTRA_ORDER.slice(0, Math.max(0, free - 1));
@@ -48,6 +48,7 @@ export type RoleSetError =
   | "VAMPIR_YOK"
   | "VAMPIR_AZINLIK_DEGIL"
   | "MUHTAR_EN_FAZLA_1"
+  | "KUMARBAZ_EN_FAZLA_1"
   | "SEVGILI_0_VEYA_2_OLMALI"
   | "NEGATIF_SAYI";
 
@@ -61,15 +62,17 @@ export function validateRoleCounts(counts: RoleCounts, playerCount: number): Rol
   if (evil < 1) errors.push("VAMPIR_YOK");
   if (evil * 2 >= playerCount) errors.push("VAMPIR_AZINLIK_DEGIL");
   if (get("MUHTAR") > 1) errors.push("MUHTAR_EN_FAZLA_1");
+  if (get("KUMARBAZ") > 1) errors.push("KUMARBAZ_EN_FAZLA_1");
   if (get("SEVGILI") !== 0 && get("SEVGILI") !== 2) errors.push("SEVGILI_0_VEYA_2_OLMALI");
   return errors;
 }
 
 export const ROLE_SET_ERROR_TEXT: Record<RoleSetError, string> = {
   TOPLAM_UYUSMUYOR: "Rol sayısı oyuncu sayısına eşit olmalı",
-  VAMPIR_YOK: "En az 1 vampir ya da kurt adam olmalı",
-  VAMPIR_AZINLIK_DEGIL: "Vampirler ve kurt adamlar oyuncuların yarısından az olmalı",
+  VAMPIR_YOK: "En az 1 vampir olmalı",
+  VAMPIR_AZINLIK_DEGIL: "Vampir takımı oyuncuların yarısından az olmalı",
   MUHTAR_EN_FAZLA_1: "En fazla 1 Muhtar olabilir",
+  KUMARBAZ_EN_FAZLA_1: "En fazla 1 Kumarbaz olabilir",
   SEVGILI_0_VEYA_2_OLMALI: "Sevgili 0 ya da 2 olmalı",
   NEGATIF_SAYI: "Rol sayıları geçersiz",
 };

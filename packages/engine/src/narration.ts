@@ -16,6 +16,7 @@ export type ClipId =
   | "EYES_CLOSE" //         "Herkes gözünü kapatsın" (tanışma gecesi)
   | "SETUP_WAKE" //         "Herkes gözünü açsın" (tanışma gecesi sonu)
   | "NIGHT_END" //          "Herkes gözünü açsın. Gece bitti."
+  | "GAMBLE_START" //       sabah kumarı (Kumarbaz oyundaysa)
   | "CHAOS_START" //        kaos modu: gece herkes aynı anda seçer
   | "CHAOS_END" //          kaos modu: gece bitti
   | `TURN_WAKE_${SpokenTurn}` // ilk tur ("Gece başlıyor…" ardından)
@@ -90,6 +91,7 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   EYES_CLOSE: CLOSE_EYES,
   SETUP_WAKE: "Herkes gözünü açsın.",
   NIGHT_END: "Herkes gözünü açsın. Gece bitti.",
+  GAMBLE_START: "Kumar zamanı. Herkes tahminini yapsın.",
   CHAOS_START: "Kaos gecesi başlıyor. Herkes telefonundan seçimini yapsın.",
   CHAOS_END: "Gece bitti.",
   TURN_WAKE_VAMPIR: "Vampirler gözünü açsın.",
@@ -102,6 +104,8 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   TURN_WAKE_MEDYUM: "Medyum gözünü açsın.",
   TURN_WAKE_DEDIKODUCU: "Dedikoducu gözünü açsın.",
   TURN_WAKE_KAYNANA: "Kaynana gözünü açsın.",
+  TURN_WAKE_TURKUCU: "Türkücü gözünü açsın.",
+  TURN_WAKE_KELEPCECI: "Kelepçeci gözünü açsın.",
   TURN_NEXT_VAMPIR: `${CLOSE_EYES} Vampirler gözünü açsın.`,
   TURN_NEXT_DUKTUR: `${CLOSE_EYES} Duktuuuuur gözünü açsın.`,
   TURN_NEXT_FEDAI: `${CLOSE_EYES} Fedai gözünü açsın.`,
@@ -112,6 +116,8 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   TURN_NEXT_MEDYUM: `${CLOSE_EYES} Medyum gözünü açsın.`,
   TURN_NEXT_DEDIKODUCU: `${CLOSE_EYES} Dedikoducu gözünü açsın.`,
   TURN_NEXT_KAYNANA: `${CLOSE_EYES} Kaynana gözünü açsın.`,
+  TURN_NEXT_TURKUCU: `${CLOSE_EYES} Türkücü gözünü açsın.`,
+  TURN_NEXT_KELEPCECI: `${CLOSE_EYES} Kelepçeci gözünü açsın.`,
   TURN_SLEEP_VAMPIR: CLOSE_EYES,
   TURN_SLEEP_DUKTUR: CLOSE_EYES,
   TURN_SLEEP_FEDAI: CLOSE_EYES,
@@ -122,6 +128,8 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   TURN_SLEEP_MEDYUM: CLOSE_EYES,
   TURN_SLEEP_DEDIKODUCU: CLOSE_EYES,
   TURN_SLEEP_KAYNANA: CLOSE_EYES,
+  TURN_SLEEP_TURKUCU: CLOSE_EYES,
+  TURN_SLEEP_KELEPCECI: CLOSE_EYES,
 };
 
 /** TTS süresi tahmini (anlatıcıdan "bitti" haberi gelmezse kullanılır). */

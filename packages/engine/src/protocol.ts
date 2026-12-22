@@ -15,7 +15,8 @@ export type GameEvent =
   | { type: "NARRATION_DONE"; clip: ClipId; now: Millis }
   | { type: "HUNTER_FIRE"; by: PlayerId; now: Millis }
   | { type: "HUNTER_TARGET"; by: PlayerId; target: PlayerId; now: Millis }
-  | { type: "HUNTER_CANCEL"; by: PlayerId; now: Millis }
+  /** Sabah kumarı: ilk dokunuş asılacak kişi, ikinci dokunuş gece ölecek kişi. */
+  | { type: "BET"; by: PlayerId; target: PlayerId; now: Millis }
   | { type: "NIGHT_PICK"; by: PlayerId; target: PlayerId; now: Millis }
   | { type: "REVENGE_PICK"; by: PlayerId; target: PlayerId; now: Millis }
   | { type: "REMOVE_PLAYER"; playerId: PlayerId; now: Millis };
@@ -64,7 +65,7 @@ export type GameAction =
   | { type: "DAY_VOTE"; target: PlayerId }
   | { type: "HUNTER_FIRE" }
   | { type: "HUNTER_TARGET"; target: PlayerId }
-  | { type: "HUNTER_CANCEL" }
+  | { type: "BET"; target: PlayerId }
   | { type: "NIGHT_PICK"; target: PlayerId }
   | { type: "REVENGE_PICK"; target: PlayerId };
 
@@ -127,17 +128,20 @@ export interface GameView {
     knownAllies: PlayerId[];
     /** Rolün en son bilgisi (öldürdüğü / kurtardığı / sorguladığı / izlediği). */
     note: InfoNote | null;
+    /** Yalnızca Kumarbaz: doğru tahmini ve kazanmak için gereken. */
+    gamble: { hits: number; need: number } | null;
   };
   /** Ölüyse veya oyun bittiyse tüm roller (S6). */
   allRoles: Record<PlayerId, RoleId> | null;
 }
 
-/** Gece öğrenilen bilgi: Polis, Bekçi, Falcı, Medyum. */
+/** Gece öğrenilen bilgi: Polis, Bekçi, Falcı, Medyum, Yarasa. */
 export type NightResult =
   | { kind: "SEER"; target: PlayerId; result: SeerResult }
   | { kind: "WATCH"; target: PlayerId; seen: PlayerId | null }
   | { kind: "FORTUNE"; targets: [PlayerId, PlayerId]; same: boolean }
-  | { kind: "SPIRIT"; target: PlayerId; role: RoleId };
+  | { kind: "SPIRIT"; target: PlayerId; role: RoleId }
+  | { kind: "SCOUT"; target: PlayerId; role: RoleId };
 
 export type PhaseView =
   | {
@@ -151,8 +155,10 @@ export type PhaseView =
     }
   | {
       kind: "DAY";
-      stage: "INTRO" | "DRUNK" | "OPEN";
+      stage: "BET" | "INTRO" | "DRUNK" | "OPEN";
       endsAt: Millis;
+      /** BET adımında canlı herkeste dolu (aynı ekran; yalnızca Kumarbaz'ın tahmini sayılır). */
+      bet: { options: PlayerId[]; lynch: PlayerId | null; night: PlayerId | null } | null;
       /** DRUNK adımında herkese duyurulan sarhoş oyuncular. */
       drunkIds: PlayerId[];
       lastCall: boolean;
@@ -168,9 +174,11 @@ export type PhaseView =
       /** Hakkında dedikodu çıkanlar (sayımda fazladan 1 oy) ve bugün konuşamayanlar; herkes görür. */
       gossiped: PlayerId[];
       silenced: PlayerId[];
+      singers: PlayerId[];
+      cuffs: [PlayerId, PlayerId][];
       canFire: boolean;
     }
-  | { kind: "HUNTER_AIM"; endsAt: Millis; hunterId: PlayerId; amHunter: boolean }
+  | { kind: "HUNTER_AIM"; stage: "REVEAL" | "AIM"; endsAt: Millis; hunterId: PlayerId; amHunter: boolean }
   | { kind: "VOTE_REVEAL"; stage: "CLOSED" | "VERDICT" | "SUSPENSE" | "RESULT"; endsAt: Millis; /** SUSPENSE / RESULT öncesinde boş (NO_VOTES) */ result: VoteResult; verdict: VoteVerdict | null }
   | {
       kind: "NIGHT";
@@ -185,7 +193,7 @@ export type PhaseView =
         done: boolean;
         /** Vampirler: diğer vampirlerin anlık seçimleri. */
         allyPicks: Record<PlayerId, PlayerId> | null;
-        /** Falcı: seçtiği ilk kişi (ikincisini bekliyor). */
+        /** Falcı / Kelepçeci: ilk kişi; Yarasa: kurban oyu (ikinci seçimi bekliyor). */
         firstPick: PlayerId | null;
         /** Yalnızca tur sürerken (kanıt yok ilkesi). */
         result: NightResult | null;
@@ -203,7 +211,7 @@ export type PhaseView =
         myPick: PlayerId | null;
         done: boolean;
         allyPicks: Record<PlayerId, PlayerId> | null;
-        /** Falcı: seçtiği ilk kişi (ikincisini bekliyor). */
+        /** Falcı / Kelepçeci: ilk kişi; Yarasa: kurban oyu (ikinci seçimi bekliyor). */
         firstPick: PlayerId | null;
         /** Yalnızca tur sürerken (kanıt yok ilkesi). */
         result: NightResult | null;

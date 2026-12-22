@@ -10,6 +10,7 @@ export type Millis = number;
 export type RoleId =
   | "VAMPIR"
   | "KURT_ADAM"
+  | "YARASA"
   | "KOYLU"
   | "MUHTAR"
   | "DUKTUR"
@@ -23,13 +24,17 @@ export type RoleId =
   | "MEDYUM"
   | "DEDIKODUCU"
   | "KAYNANA"
+  | "TURKUCU"
+  | "KELEPCECI"
   | "AVCI"
-  | "SEVGILI";
+  | "SEVGILI"
+  | "KUMARBAZ";
 
-export type Team = "VAMPIR" | "KOYLU";
+/** TEK: tek başına oynar (Kumarbaz); vampir / köylü sayımında vampir olmayanlardandır. */
+export type Team = "VAMPIR" | "KOYLU" | "TEK";
 
-/** Ölünce ekranda yazan kategori (karar S1). */
-export type RevealCategory = "VAMPIR" | "KURT_ADAM" | "KOYLU" | "SEVGILI" | "KUCUK_ENISTE";
+/** Herkese açıklanan kategori (karar S1). AVCI yalnızca silahını çekip kendini belli eden Avcı içindir. */
+export type RevealCategory = "VAMPIR" | "KOYLU" | "SEVGILI" | "KUCUK_ENISTE" | "AVCI";
 
 /** Polis'in gördüğü sonuç. */
 /** Rolün son bilgisi (basılı tutunca rolün altında görünür); kişiye özeldir. */
@@ -40,12 +45,13 @@ export type InfoNote =
   | { kind: "WATCH"; round: number; target: PlayerId; seen: PlayerId | null }
   | { kind: "SACRIFICE"; round: number; target: PlayerId }
   | { kind: "FORTUNE"; round: number; targets: [PlayerId, PlayerId]; same: boolean }
-  | { kind: "SPIRIT"; round: number; target: PlayerId; role: RoleId };
+  | { kind: "SPIRIT"; round: number; target: PlayerId; role: RoleId }
+  | { kind: "SCOUT"; round: number; target: PlayerId; role: RoleId };
 
 export type SeerResult = "VAMPIR" | "KOYLU";
 
 /** Gece sırası (docs/01 §3.6). Bekçi sonuçları diğer ziyaretlere bağlı olduğu için en sonda. */
-export type NightTurnKind = "VAMPIR" | "DUKTUR" | "FEDAI" | "POLIS" | "FALCI" | "MEDYUM" | "SARHOS" | "DEDIKODUCU" | "KAYNANA" | "BEKCI";
+export type NightTurnKind = "VAMPIR" | "DUKTUR" | "FEDAI" | "POLIS" | "FALCI" | "MEDYUM" | "SARHOS" | "DEDIKODUCU" | "KAYNANA" | "TURKUCU" | "KELEPCECI" | "BEKCI";
 
 export type RoleCounts = Partial<Record<RoleId, number>>;
 
@@ -73,6 +79,10 @@ export interface GameConfig extends Omit<RoomSettings, "customRoles" | "chaos"> 
   lastCallMs: Millis; //             10 000 — süre dolarken "SON 10 SANİYE" uyarısı
   revengeMs: Millis; //              10 000 — Küçük Enişte seçimi (herkeste geri sayım)
   hunterAimMs: Millis; //            15 000
+  /** "X AVCIYDI" ekranı; ardından nişan alır. */
+  hunterRevealMs: Millis;
+  /** Sabah kumar ekranının üst sınırı (herkes tahmin edince erken biter). */
+  betMs: Millis;
   setupLookMs: Millis; //            30 000 — tanışma gecesi bakış adımları
   deadTurnMinMs: Millis;
   deadTurnMaxMs: Millis;
@@ -131,6 +141,12 @@ export interface DayState {
   gossiped: PlayerId[];
   /** Kaynana'nın susturdukları: konuşamaz, oy verebilir. */
   silenced: PlayerId[];
+  /** Türkücü'nün seçtikleri: bugün yalnızca şarkıyla konuşur. */
+  singers: PlayerId[];
+  /** Kelepçeli çiftler: ilk oy veren ikisinin de oyunu belirler. */
+  cuffs: [PlayerId, PlayerId][];
+  /** Sabah kumarı: herkes tahmin eder, yalnızca Kumarbaz'ınki sayılır (kim olduğu belli olmasın diye). */
+  bets: Record<PlayerId, { lynch: PlayerId; night: PlayerId | null }>;
   lastCall: boolean;
   /** Tartışma sayacının ilk açıldığı an (gündüz giriş sesi buradan çalar). */
   openedAt?: Millis;
@@ -168,7 +184,11 @@ export interface NightRecord {
   guards: Record<PlayerId, PlayerId>;
   gossips: Record<PlayerId, PlayerId>;
   silences: Record<PlayerId, PlayerId>;
-  /** Falcı'nın ilk seçimi; ikinci dokunuşta fala dönüşür. */
+  songs: Record<PlayerId, PlayerId>;
+  cuffs: Record<PlayerId, [PlayerId, PlayerId]>;
+  /** Yarasa: kurban oyundan sonra rolünü öğrendiği kişi. */
+  scouts: Record<PlayerId, { target: PlayerId; role: RoleId }>;
+  /** Falcı ve Kelepçeci'nin ilk seçimi; ikinci dokunuşta tamamlanır. */
   fortuneFirst: Record<PlayerId, PlayerId>;
   fortunes: Record<PlayerId, { targets: [PlayerId, PlayerId]; same: boolean }>;
   spirits: Record<PlayerId, { target: PlayerId; role: RoleId }>;
@@ -200,15 +220,13 @@ export interface PendingDeath {
 
 /** Zincir bitince nereye dönüleceği. */
 export type ChainReturn =
-  | { kind: "DAY_RESUME"; remainingMs: Millis; lastCall: boolean }
+  /** Avcı ateş etti: oylar silinir, gündüz süresi baştan başlar. */
+  | { kind: "DAY_RESTART" }
   | { kind: "AFTER_LYNCH" }
   | { kind: "AFTER_DAWN" }
   | { kind: "AFTER_REMOVAL"; resume: Phase };
 
 /** Ölüm açıklamasının bir sahnesi; herkesin ekranında sırayla oynar. */
-/** Veda listesinde ad önünde yazan rol: açıklanan kategori; vicdan azabıyla ölen Avcı kendi rolüyle anılır. */
-export type FarewellLabel = RevealCategory | "AVCI";
-
 export type RevealFrame =
   /** Tek ekran: (intro ise bulanık yüz, ad yazılır) → rol. Linçte yüz zaten bilindiği için intro=false. */
   | { kind: "ROLE"; playerId: PlayerId; category: RevealCategory; intro: boolean } // "X KÖYLÜYDÜ"
@@ -219,7 +237,7 @@ export type RevealFrame =
   | { kind: "ENISTE_TAKES" } //                            "Küçük Enişte yanında"
   | { kind: "TOOK"; playerId: PlayerId } //                "Z götürdü" (yüz bulanık, ad yazılır)
   /** "OYUNA VEDA ETTİ(LER)": "Köylü = Ad" ve altında yaşayan vampir sayısı (tek ekran). */
-  | { kind: "FAREWELL"; playerIds: PlayerId[]; labels: Record<PlayerId, FarewellLabel>; vampiresLeft: number };
+  | { kind: "FAREWELL"; playerIds: PlayerId[]; labels: Record<PlayerId, RevealCategory>; vampiresLeft: number };
 
 export interface DeathChainState {
   queue: PendingDeath[];
@@ -230,7 +248,7 @@ export interface DeathChainState {
   /** Bu zincirde ölenler (veda sahnesi için). */
   died: PlayerId[];
   /** Ölenlerin veda listesindeki rol etiketi. */
-  labels?: Record<PlayerId, FarewellLabel>;
+  labels?: Record<PlayerId, RevealCategory>;
   farewellDone: boolean;
   /** Sıradaki ölümün "Öldürülen oyuncu" sahnesi atlanır (linçte gerilim adımı onu zaten gösterdi). */
   skipNextVictim: boolean;
@@ -247,10 +265,10 @@ export interface DeathChainState {
 
 export type Phase =
   | { kind: "SETUP"; step: SetupStep; endsAt: Millis }
-  /** INTRO: DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"; OPEN: sayaç ve oylama. */
-  | { kind: "DAY"; round: number; stage: "INTRO" | "DRUNK" | "OPEN"; endsAt: Millis }
-  /** Avcı nişan alırken gündüz sayacı durur; kalan süre saklanır. */
-  | { kind: "HUNTER_AIM"; round: number; hunterId: PlayerId; endsAt: Millis; resumeRemainingMs: Millis }
+  /** BET: sabah kumarı (Kumarbaz oyundaysa). INTRO: DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"; OPEN: sayaç ve oylama. */
+  | { kind: "DAY"; round: number; stage: "BET" | "INTRO" | "DRUNK" | "OPEN"; endsAt: Millis }
+  /** REVEAL: "X AVCIYDI"; AIM: hedef seçer. Gündüz sayacı durur; kalan süre saklanır (ateş etmezse oradan sürer). */
+  | { kind: "HUNTER_AIM"; round: number; stage: "REVEAL" | "AIM"; hunterId: PlayerId; endsAt: Millis; resumeRemainingMs: Millis }
   /** SUSPENSE: ölecek kişi görünür, gerilim şarkısı çalar; RESULT: sonuç ekranı. */
   /** CLOSED: "oylama bitti" anonsu; sonra SUSPENSE / RESULT. */
   | { kind: "VOTE_REVEAL"; round: number; stage: "CLOSED" | "VERDICT" | "SUSPENSE" | "RESULT"; endsAt: Millis; result: VoteResult; /** hiç oy yoksa null */ verdict: VoteVerdict | null }
@@ -271,7 +289,7 @@ export type Phase =
 
 // ── Sonuç ───────────────────────────────────────────────────────────────
 
-export type Winner = "KOYLU" | "VAMPIR" | "SEVGILILER" | "BERABERE";
+export type Winner = "KOYLU" | "VAMPIR" | "SEVGILILER" | "KUMARBAZ" | "BERABERE";
 
 export interface GameResult {
   winner: Winner;
@@ -312,7 +330,11 @@ export interface GameState {
   lastDrunk: Record<PlayerId, PlayerId>;
   lastGossip: Record<PlayerId, PlayerId>;
   lastSilence: Record<PlayerId, PlayerId>;
-  /** Mermisini kullanan Avcılar. */
+  lastSong: Record<PlayerId, PlayerId>;
+  lastCuffs: Record<PlayerId, [PlayerId, PlayerId]>;
+  /** Kumarbaz'ın toplam doğru tahmini. */
+  gambleHits: number;
+  /** Silahını çeken (kimliği açıklanan, tek mermisini kullanan) Avcılar. */
   huntersFired: PlayerId[];
   deathSeq: number;
   /** Rol setini görmüş oyuncular (tanışma gecesi "Gördüm"). */

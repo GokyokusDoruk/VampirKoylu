@@ -49,6 +49,7 @@ export function GameScreen({ room, view, onLeave }: Props) {
         <div><RoleArt role={game.me.role} size={150} /></div>
         <div className={`role-only-name${ROLES[game.me.role].team === "VAMPIR" ? " vamp" : ""}`}>{ROLES[game.me.role].label}</div>
         <p className="role-only-desc">{ROLE_INFO[game.me.role]}</p>
+        {game.me.gamble && <p className="role-only-note">🎲 Doğru tahminin: {game.me.gamble.hits} / {game.me.gamble.need}</p>}
         {game.me.note && <p className="role-only-note">{noteText(game.me.note, (id) => byId(id)?.name ?? "?")}</p>}
         {game.me.role === "SEVGILI" &&
           game.me.knownAllies.map((id) => <PartnerLine key={id} name={byId(id)?.name ?? "?"} avatar={avatarOf(id)} />)}
@@ -179,6 +180,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave
     }
 
     case "DAY":
+      if (phase.stage === "BET") return <BetTable bet={phase.bet} left={left} name={name} avatarOf={avatarOf} act={act} />;
       if (phase.stage === "DRUNK" && phase.drunkIds.length > 0) {
         const many = phase.drunkIds.length > 1;
         return (
@@ -320,7 +322,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave
 
     case "GAME_OVER": {
       const res = phase.result;
-      const title = { KOYLU: "Köylüler kazandı!", VAMPIR: "Vampirler kazandı!", SEVGILILER: "Sevgililer kazandı!", BERABERE: "Kimse kazanamadı" }[res.winner];
+      const title = { KOYLU: "Köylüler kazandı!", VAMPIR: "Vampirler kazandı!", SEVGILILER: "Sevgililer kazandı!", KUMARBAZ: "Kumarbaz kazandı!", BERABERE: "Kimse kazanamadı" }[res.winner];
       const won = res.winners.includes(view.me.id);
       return (
         <>
@@ -405,7 +407,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave
   }
 }
 
-const ROLES_TURN = { VAMPIR: "Vampirler", DUKTUR: "Duktur", FEDAI: "Fedai", POLIS: "Polis", SARHOS: "Sarhoş", BEKCI: "Bekçi", FALCI: "Falcı", MEDYUM: "Medyum", DEDIKODUCU: "Dedikoducu", KAYNANA: "Kaynana" } as const;
+const ROLES_TURN = { VAMPIR: "Vampirler", DUKTUR: "Duktur", FEDAI: "Fedai", POLIS: "Polis", SARHOS: "Sarhoş", BEKCI: "Bekçi", FALCI: "Falcı", MEDYUM: "Medyum", DEDIKODUCU: "Dedikoducu", KAYNANA: "Kaynana", TURKUCU: "Türkücü", KELEPCECI: "Kelepçeci" } as const;
 
 function Center({ children }: { children: ReactNode }) {
   return <div className="center-col">{children}</div>;
@@ -556,6 +558,17 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
         <p className="center-text day-mark">🤫 {phase.silenced.filter((id) => id !== me).map(name).join(", ")} bugün konuşamaz.</p>
       )}
       {phase.gossiped.length > 0 && <p className="center-text day-mark">🗣️ {phase.gossiped.map(name).join(", ")} hakkında dedikodu var: fazladan oyla başlıyor.</p>}
+      {phase.singers.includes(me) && <div className="banner warn">🎤 Türkücü seni seçti! Bugün yalnızca şarkı söyleyerek konuşabilirsin.</div>}
+      {phase.singers.some((id) => id !== me) && (
+        <p className="center-text day-mark">🎤 {phase.singers.filter((id) => id !== me).map(name).join(", ")} bugün yalnızca şarkı söyleyerek konuşabilir.</p>
+      )}
+      {phase.cuffs.map(([a, b]) =>
+        a === me || b === me ? (
+          <div key={a + b} className="banner warn">🔗 {name(a === me ? b : a)} ile kelepçelisin! İlk oy vereniniz ikinizin de oyunu belirler.</div>
+        ) : (
+          <p key={a + b} className="center-text day-mark">🔗 {name(a)} ile {name(b)} kelepçeli: aynı kişiye oy verirler.</p>
+        ),
+      )}
       <TenseCountdown ms={phase.endsAt - now} />
 
       {phase.canFire && !confirmFire && (
@@ -565,7 +578,7 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
       )}
       {phase.canFire && confirmFire && (
         <div className="fire-confirm" role="alertdialog" aria-label="Ateş onayı">
-          <p>Emin misin? Onaylarsan oyun durur ve hedef seçersin.</p>
+          <p>Emin misin? Onaylarsan herkese Avcı olduğun açıklanır; vazgeçemezsin.</p>
           <div>
             <button className="btn" onClick={() => setConfirmFire(false)}>
               İptal
@@ -602,6 +615,8 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
                   {p.name}
                   {p.id === me && <span className="muted"> (sen)</span>}
                   {!dead && phase.silenced.includes(p.id) && " 🤫"}
+                  {!dead && phase.singers.includes(p.id) && " 🎤"}
+                  {!dead && phase.cuffs.some((c) => c.includes(p.id)) && " 🔗"}
                   {!dead && phase.gossiped.includes(p.id) && " 🗣️"}
                   {voters.length > 0 && <small className="voters">← {voters.join(", ")}</small>}
                 </span>
@@ -634,6 +649,18 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
 }
 
 function HunterAim({ phase, view, left, act, name, avatarOf }: { phase: Extract<PhaseView, { kind: "HUNTER_AIM" }>; view: PlayerView; left: number | null; act: (a: GameAction) => void; name: (id: PlayerId) => string; avatarOf: (id: PlayerId) => string | null | undefined }) {
+  if (phase.stage === "REVEAL") {
+    return (
+      <Center>
+        <Mystery name={name(phase.hunterId)} src={avatarOf(phase.hunterId)} label="SİLAHINI ÇEKTİ…">
+          <div className="role-reveal role-pop">
+            <RoleArt role="AVCI" size={200} />
+            <div className="big-banner">AVCIYDI</div>
+          </div>
+        </Mystery>
+      </Center>
+    );
+  }
   if (!phase.amHunter) {
     return (
       <Center>
@@ -652,13 +679,10 @@ function HunterAim({ phase, view, left, act, name, avatarOf }: { phase: Extract<
         <span className="label">NİŞAN AL</span>
         <Countdown ms={left} big />
       </header>
-      <p className="muted center-text">Vampiri vurursan yaşarsın; köylüyü vurursan ikiniz de ölürsünüz. Süre biterse mermin sende kalır.</p>
+      <p className="muted center-text">Vampiri vurursan yaşarsın; köylüyü vurursan ikiniz de ölürsünüz. Süre biterse mermin boşa gider.</p>
       <p className="muted center-text">Dokunduğun kişiye hemen ateş edilir; geri dönüş yok.</p>
       <TenseCountdown ms={left} />
       <PickGrid ids={targets.map((p) => p.id)} name={name} avatarOf={avatarOf} onPick={(id) => act({ type: "HUNTER_TARGET", target: id })} />
-      <button className="btn ghost" onClick={() => act({ type: "HUNTER_CANCEL" })}>
-        İptal — kimseyi vurma
-      </button>
     </>
   );
 }
@@ -711,6 +735,8 @@ function phaseKey(p: PhaseView): string {
       return `S:${p.step}`;
     case "DAY":
       return `D:${p.stage}`;
+    case "HUNTER_AIM":
+      return `H:${p.stage}`;
     case "NIGHT":
       return `N:${p.turn}:${p.myTurn ? "me" : "x"}`;
     case "NIGHT_CHAOS":
@@ -727,17 +753,16 @@ function phaseKey(p: PhaseView): string {
 /** "X KÖYLÜYDÜ" gibi ekleri doğru yazılmış rol cümlesi. */
 export const ROLE_WAS: Record<RevealCategory, string> = {
   VAMPIR: "VAMPİRDİ",
-  KURT_ADAM: "KURT ADAMDI",
   KOYLU: "KÖYLÜYDÜ",
   SEVGILI: "SEVGİLİYDİ",
   KUCUK_ENISTE: "KÜÇÜK ENİŞTEYDİ",
+  AVCI: "AVCIYDI",
 };
 
 
 /** Veda listesinde "Köylü = Ad" biçimindeki rol adı. */
-const FAREWELL_LABEL: Record<RevealCategory | "AVCI", string> = {
+const FAREWELL_LABEL: Record<RevealCategory, string> = {
   VAMPIR: "Vampir",
-  KURT_ADAM: "Kurt Adam",
   KOYLU: "Köylü",
   SEVGILI: "Sevgili",
   KUCUK_ENISTE: "Küçük Enişte",
@@ -779,7 +804,7 @@ function RevealFrameView({ frame, name, avatarOf }: { frame: RevealFrame | null;
       return (
         <Center>
           <Mystery name={name(frame.playerId)} src={avatarOf(frame.playerId)} label="SEVGİLİSİ DE…">
-            <div className="big-banner bad">{name(frame.playerId).toLocaleUpperCase("tr")}<br />DAYANAMADI VE<br />KENDİNİ ÖLDÜRDÜ</div>
+            <div className="big-banner bad">{name(frame.playerId).toLocaleUpperCase("tr")} DE<br />SEVGİLİYDİ<br />AŞKINDAN ÖLDÜ</div>
           </Mystery>
         </Center>
       );
@@ -860,6 +885,8 @@ function noteText(n: InfoNote, name: (id: PlayerId) => string): string {
       return `${head}${name(n.targets[0])} ile ${name(n.targets[1])} ${n.same ? "aynı takımda" : "farklı takımlarda"}`;
     case "SPIRIT":
       return `${head}${name(n.target)} aslında ${ROLES[n.role].label} rolündeydi`;
+    case "SCOUT":
+      return `${head}${name(n.target)}: ${ROLES[n.role].label}`;
   }
 }
 
@@ -940,6 +967,38 @@ function VoteCount({ n, voters }: { n: number; voters: number }) {
   );
 }
 
+/** Sabah kumarı: canlı herkes aynı ekranı görür ki Kumarbaz belli olmasın. */
+function BetTable({ bet, left, name, avatarOf, act }: { bet: DayPhase["bet"]; left: number | null; name: (id: PlayerId) => string; avatarOf: (id: PlayerId) => string | null | undefined; act: (a: GameAction) => void }) {
+  if (!bet || bet.night) {
+    return (
+      <Center>
+        <h1 className="title big-title">KUMAR ZAMANI</h1>
+        {bet?.lynch && bet.night && (
+          <p className="lead">
+            Asılacak: <b>{name(bet.lynch)}</b>
+            <br />
+            Gece ölecek: <b>{name(bet.night)}</b>
+          </p>
+        )}
+        <p className="muted pulse">{bet ? "Diğerleri bekleniyor…" : "Yaşayanlar tahmin yapıyor…"}</p>
+        <Countdown ms={left} />
+      </Center>
+    );
+  }
+  return (
+    <>
+      <header className="phase-head">
+        <span className="label">KUMAR ZAMANI · {bet.lynch ? "2" : "1"}/2</span>
+        <Countdown ms={left} big />
+      </header>
+      <TenseCountdown ms={left} />
+      <h1 className="title">{bet.lynch ? "Bu gece kim öldürülecek?" : "Bugün kim asılacak?"}</h1>
+      <p className="muted center-text">Herkes tahmin eder ama yalnızca Kumarbaz'ın tahmini sayılır.</p>
+      <PickGrid key={bet.lynch ? "night" : "lynch"} ids={bet.options} name={name} avatarOf={avatarOf} onPick={(id) => act({ type: "BET", target: id })} />
+    </>
+  );
+}
+
 type NightTurnView = NonNullable<Extract<PhaseView, { kind: "NIGHT" | "NIGHT_CHAOS" }>["myTurn"]>;
 
 /** Gece seçimi (sıralı gece ve kaos): dokunulan kişi hemen seçilir. Sonuç, liste kaydırılmış olsa da üstte görünür. */
@@ -982,7 +1041,7 @@ function NightPicker({
                 {name(mt.result.targets[0])} ile {name(mt.result.targets[1])}: <b>{mt.result.same ? "AYNI TAKIM" : "FARKLI TAKIM"}</b>
               </span>
             </div>
-          ) : mt.result?.kind === "SPIRIT" ? (
+          ) : mt.result?.kind === "SPIRIT" || mt.result?.kind === "SCOUT" ? (
             <div className={`result seer ${isEvil(mt.result.role) ? "bad" : "good"}`}>
               <RoleArt role={mt.result.role} size={96} />
               <span>
@@ -1000,10 +1059,10 @@ function NightPicker({
       ) : mt.firstPick ? (
         <div className="pick-done" role="status">
           <div className="result">
-            İlk kişi: <b>{name(mt.firstPick)}</b>. Şimdi ikinci kişiyi seç.
+            {turn === "VAMPIR" ? "Kurban oyun" : "İlk kişi"}: <b>{name(mt.firstPick)}</b>. {turn === "VAMPIR" ? "Şimdi rolünü öğreneceğin kişiyi seç." : "Şimdi ikinci kişiyi seç."}
           </div>
         </div>
-      ) : turn === "FALCI" ? (
+      ) : turn === "FALCI" || turn === "KELEPCECI" ? (
         <p className="muted center-text">Sırayla iki kişiye dokun; seçimlerini değiştiremezsin.</p>
       ) : (
         <p className="muted center-text">Dokunduğun kişi hemen seçilir; değiştiremezsin.</p>

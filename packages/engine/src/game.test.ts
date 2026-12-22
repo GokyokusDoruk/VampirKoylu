@@ -297,12 +297,14 @@ describe("müzik", () => {
   it("vampir ölünce 'VAMPİRDİ' ile 11,25 sn'lik ses; Enişte sesi 1 tekrar", () => {
     let s = until(newGame({ v: "VAMPIR", w: "VAMPIR", a: "AVCI", d: "DUKTUR", p: "POLIS", k: "KOYLU", m: "KOYLU", n: "KOYLU" }), isDay(1, "OPEN"));
     s = reduce(s, { type: "HUNTER_FIRE", by: "a", now: now(s) }).state;
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
     s = reduce(s, { type: "HUNTER_TARGET", by: "a", target: "w", now: now(s) }).state;
     s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "ROLE");
     expect(musicFor(s)!.fx).toMatchObject({ cue: "VAMPIRE_DEATH", maxMs: 11_250, plays: 1 });
 
     let e = until(newGame({ v: "VAMPIR", a: "AVCI", e: "KUCUK_ENISTE", d: "DUKTUR", k: "KOYLU", m: "KOYLU" }), isDay(1, "OPEN"));
     e = reduce(e, { type: "HUNTER_FIRE", by: "a", now: now(e) }).state;
+    e = reduce(e, { type: "TICK", now: nextDeadline(e)! }).state; // "AVCIYDI" ekranı
     e = reduce(e, { type: "HUNTER_TARGET", by: "a", target: "e", now: now(e) }).state;
     e = until(e, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "ROLE");
     expect(musicFor(e)?.fx?.cue).not.toBe("ENISTE_DEATH"); // henüz kimseyi götürmedi
@@ -394,6 +396,7 @@ describe("aynı rolden birden fazla", () => {
   it("iki Avcının ayrı mermisi vardır", () => {
     let s = until(newGame({ ...MULTI, w: "VAMPIR", w2: "VAMPIR" }), isDay(1, "OPEN"));
     s = send(s, { type: "HUNTER_FIRE", by: "a1", now: now(s) }).state;
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
     s = send(s, { type: "HUNTER_TARGET", by: "a1", target: "w", now: now(s) }).state;
     s = until(s, isDay(1, "OPEN"));
     expect(viewFor(s, "a1")!.phase).toMatchObject({ canFire: false });

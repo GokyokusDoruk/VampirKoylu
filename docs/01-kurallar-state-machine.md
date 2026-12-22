@@ -303,7 +303,7 @@ Açık soru kalmadı — Task 1 tamamlandı.
 
 | Rol | Takım | Ölünce ekranda | Gece turu | Kural |
 |---|---|---|---|---|
-| Kurt Adam | Vampir | KURT ADAM | Vampirlerle birlikte | Vampirlerle tanışır ve avlanır; Polis onu Köylü görür. Vampir sayımına dahildir; Avcı onu vurursa yaşar. |
+| Kurt Adam | Vampir | VAMPİR (Kurt Adam olduğunu yalnızca Medyum öğrenir) | Vampirlerle birlikte | Vampirlerle tanışır ve avlanır; Polis onu Köylü görür. Vampir sayımına dahildir; Avcı onu vurursa yaşar. |
 | Muhtar (en fazla 1) | Köylü | KÖYLÜ | — | Gündüz oyu 2 sayılır ama belli olmasın diye tüm ekranlarda 1 görünür; fark yalnızca sonuçta hissedilir. |
 | Fedai | Köylü | KÖYLÜ | Evet | Seçtiği kişiye vampirler saldırırsa onun yerine ölür. Duktur hedefi koruduysa Fedai ölmez; Duktur Fedai'yi koruduysa ikisi de yaşar. Aynı kişiyi üst üste seçebilir. |
 | Falcı | Köylü | KÖYLÜ | Evet | Sırayla iki kişi seçer; aynı takımda olup olmadıklarını öğrenir. Gerçek takıma bakar: Kurt Adam vampir takımındadır, Sevgili köylü takımından sayılır. |
@@ -313,7 +313,7 @@ Açık soru kalmadı — Task 1 tamamlandı.
 
 - Dedikoducu ve Kaynana kendini ve önceki gece seçtiğini seçemez. Etkilenenler gündüz herkese gösterilir; kimin yaptığı gösterilmez.
 - **Gece sırası:** Vampirler → Duktur → Fedai → Polis → Falcı → Medyum → Sarhoş → Dedikoducu → Kaynana → Bekçi. Bekçi yeni ziyaretçileri de görür (Medyum kimseye uğramaz).
-- **Öneri:** 14 kişiden itibaren en az 1 düz köylü kalacak şekilde sırayla Muhtar, Kaynana, Fedai, Falcı, Medyum, Dedikoducu eklenir. 17 kişiden itibaren dördüncü vampirin yerine Kurt Adam önerilir. 20 kişi: 3 Vampir, 1 Kurt Adam, 1 Köylü ve diğer rollerden birer tane (Sevgili 2).
+- **Öneri:** 14 kişiden itibaren en az 1 düz köylü kalacak şekilde sırayla Muhtar, Kaynana, Fedai, Falcı, Medyum, Dedikoducu eklenir. 17 kişiden itibaren vampir takımı 2 Vampir, 1 Kurt Adam ve 1 Yarasa'dır. 20 kişi: 2 Vampir, 1 Kurt Adam, 1 Yarasa, 1 Köylü ve diğer rollerden birer tane (Sevgili 2).
 
 ---
 
@@ -335,3 +335,29 @@ Açık soru kalmadı — Task 1 tamamlandı.
 ## 15. Kurucu çıkınca
 
 Oyun sırasında kurucunun bağlantısı kesilirse oyun durur: süreler donar, hamle kabul edilmez, herkeste "Oda kurucusu X çıktı — geri dönmesi bekleniyor" yazar. Kurucu dönünce (siteyi yeniden açarak ya da aynı oda kodu ve adla girerek) oyun kaldığı saniyeden sürer. Oyun sonunda da yeni oyun için kurucu beklenir; diğerleri isterse odadan ayrılabilir. Kurucu 30 dk içinde dönmez ve odada kimse kalmazsa oda kapanır.
+
+---
+
+## 16. Avcı, ölüm yazıları ve yeni roller (v7 — önceki bölümlerin üzerine)
+
+**Avcı**
+- Oyun boyunca tek mermisi vardır. Yalnızca oylama bitmeden silahını çekebilir; asılırken ya da gece ölürken ateş edemez.
+- Silahını çekince önce herkese "X AVCIYDI" yazar, sonra 45 sn içinde hedefini seçer. Vazgeçemez; süre dolarsa mermisi boşa gider ve gündüz kaldığı yerden sürer.
+- Ateş ederse ölümler açıklanır, **bütün oylar silinir ve gündüz süresi baştan başlar**; yaşayanlar yeniden oy verir.
+- Silahını çekmeden ölen Avcı için "KÖYLÜYDÜ" yazar. Silahını çekmiş Avcı artık listede AVCI olarak görünür.
+
+**Ölüm yazıları** (gece ve gündüz aynı): vampir takımı "VAMPİRDİ", "KÜÇÜK ENİŞTEYDİ", "SEVGİLİYDİ", diğer herkes "KÖYLÜYDÜ". Sevgilinin eşi için: "Y DE SEVGİLİYDİ, AŞKINDAN ÖLDÜ".
+
+| Rol | Takım | Ölünce ekranda | Kural |
+|---|---|---|---|
+| Yarasa | Vampir | VAMPİR | Vampir turunda önce kurbana oy verir, sonra birinin gerçek rolünü öğrenir (yalnızca kendisi görür). Polis onu Vampir görür; Bekçi baktığı kişiye uğradığını görebilir. |
+| Türkücü | Köylü | KÖYLÜ | Seçtiği kişi ertesi gün yalnızca şarkı söyleyerek konuşabilir (kurala masa bakar). Kendini ve önceki gece seçtiğini seçemez. |
+| Kelepçeci | Köylü | KÖYLÜ | İki kişiyi kelepçeler. Ertesi gün ilk oy veren ikisinin de oyunu belirler; birbirlerine oy veremezler. Sarhoşun oyu yine yoktur; biri ölürse kelepçe çözülür. Önceki gece kelepçelediklerini seçemez. |
+| Kumarbaz (en fazla 1) | Tek başına | KÖYLÜ | Her sabah, tartışmadan önce bugün asılacak ve bu gece vampirlerin öldüreceği kişiyi tahmin eder. |
+
+**Kumarbaz**
+- Belli olmasın diye canlı herkes aynı ekranda tahmin yapar (en çok 40 sn, herkes bitirince kapanır); yalnızca Kumarbaz'ınki sayılır. Kumarbaz ölse de ekran açılmaya devam eder.
+- Gereken doğru sayısı: 9 kişiye kadar 2, 10–15 kişide 3, 16–20 kişide 4 (`gambleTarget`). Sayısını rolüne bakarken görür.
+- Yaşarken hedefe ulaşırsa oyun o anda biter ve tek başına kazanır. Sayımda vampir olmayanlardandır; köylüler kazanınca kazanmış sayılmaz.
+
+**Gece sırası:** … Kaynana → Türkücü → Kelepçeci → Bekçi.

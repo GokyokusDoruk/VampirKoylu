@@ -277,7 +277,7 @@ export function startGame(room: RoomRecord, by: PlayerId, now: Millis, seed: num
   return ok({ room: { ...room, status: "IN_GAME", game: state, forcedPolis: null, snakeBest: null, lastActivityAt: now }, effects });
 }
 
-const PLAYER_ACTIONS: ReadonlySet<string> = new Set<GameAction["type"]>(["ACK_ROLE", "DAY_VOTE", "HUNTER_FIRE", "HUNTER_TARGET", "HUNTER_CANCEL", "NIGHT_PICK", "REVENGE_PICK"]);
+const PLAYER_ACTIONS: ReadonlySet<string> = new Set<GameAction["type"]>(["ACK_ROLE", "DAY_VOTE", "HUNTER_FIRE", "HUNTER_TARGET", "BET", "NIGHT_PICK", "REVENGE_PICK"]);
 
 /** Telefondan gelen hamle. Yalnızca oyuncu hamleleri geçer; TICK, REMOVE_PLAYER gibi olayları telefon gönderemez. */
 export function applyPlayerAction(room: RoomRecord, by: PlayerId, action: GameAction | undefined, now: Millis): Result<GameStep> {

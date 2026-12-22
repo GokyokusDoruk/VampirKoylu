@@ -11,12 +11,12 @@ describe("varsayılan rol tablosu", () => {
   }
 
   it("vampir takımı sayıları docs/01 ile aynı", () => {
-    const v = (n: number) => defaultRoleCounts(n).VAMPIR! + (defaultRoleCounts(n).KURT_ADAM ?? 0);
+    const v = (n: number) => defaultRoleCounts(n).VAMPIR! + (defaultRoleCounts(n).KURT_ADAM ?? 0) + (defaultRoleCounts(n).YARASA ?? 0);
     expect([4, 6, 7, 11, 12, 16, 17, 20].map(v)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
   });
 
   it("20 kişide yeni rollerin hepsi önerilir ve en az 1 düz köylü kalır", () => {
-    expect(defaultRoleCounts(20)).toMatchObject({ VAMPIR: 3, KURT_ADAM: 1, MUHTAR: 1, KAYNANA: 1, FALCI: 1, MEDYUM: 1, DEDIKODUCU: 1, FEDAI: 1, KOYLU: 1 });
+    expect(defaultRoleCounts(20)).toMatchObject({ VAMPIR: 2, KURT_ADAM: 1, YARASA: 1, MUHTAR: 1, KAYNANA: 1, FALCI: 1, MEDYUM: 1, DEDIKODUCU: 1, FEDAI: 1, KOYLU: 1 });
     expect(defaultRoleCounts(13)).toMatchObject({ VAMPIR: 3, KOYLU: 1 });
   });
 

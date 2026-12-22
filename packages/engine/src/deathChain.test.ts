@@ -100,6 +100,7 @@ describe("ölüm zinciri senaryoları", () => {
   it("Avcı köylüyü vurursa vicdan azabı sahnesi; Sevgili eşi için kendini öldürür sahnesi", () => {
     let s = until(newGame(CAST), dayOpen);
     s = ev(s, { type: "HUNTER_FIRE", by: "a", now: t(s) });
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
     s = ev(s, { type: "HUNTER_TARGET", by: "a", target: "k3", now: t(s) });
     const seen: string[] = [];
     let farewell: unknown;
@@ -117,6 +118,7 @@ describe("ölüm zinciri senaryoları", () => {
   it("Z5: Avcı Enişte'yi vurur → Enişte ve Avcı ölür, sonra Enişte (ölü Avcı'yı değil) canlı birini seçer", () => {
     let s = until(newGame(CAST), dayOpen);
     s = ev(s, { type: "HUNTER_FIRE", by: "a", now: t(s) });
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
     s = ev(s, { type: "HUNTER_TARGET", by: "a", target: "e", now: t(s) });
     s = until(s, revengeOf("e"));
     expect(s.players.a!.alive).toBe(false);
@@ -131,6 +133,7 @@ describe("ölüm zinciri senaryoları", () => {
   it("Z6: Avcı Sevgili'yi vurur → Sevgili, Avcı ve partner ölür", () => {
     let s = until(newGame(CAST), dayOpen);
     s = ev(s, { type: "HUNTER_FIRE", by: "a", now: t(s) });
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
     s = ev(s, { type: "HUNTER_TARGET", by: "a", target: "l2", now: t(s) });
     s = until(s, dayOpen);
     expect(["a", "l1", "l2"].map((id) => s.players[id]!.alive)).toEqual([false, false, false]);
@@ -165,6 +168,7 @@ describe("ölüm zinciri senaryoları", () => {
     let s = until(newGame({ v: "VAMPIR", a: "AVCI", e: "KUCUK_ENISTE", k: "KOYLU" }), dayOpen);
     s = ev(s, { type: "REMOVE_PLAYER", playerId: "k", now: t(s) });
     s = ev(s, { type: "HUNTER_FIRE", by: "a", now: t(s) });
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
     s = ev(s, { type: "HUNTER_TARGET", by: "a", target: "e", now: t(s) });
     s = until(s, revengeOf("e"));
     s = ev(s, { type: "REVENGE_PICK", by: "e", target: "v", now: t(s) });
@@ -331,6 +335,7 @@ describe("şaşırma şarkısı", () => {
   const shoot = (target: string) => {
     let s = until(newGame(CAST), dayOpen);
     s = ev(s, { type: "HUNTER_FIRE", by: "a", now: t(s) });
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
     return ev(s, { type: "HUNTER_TARGET", by: "a", target, now: t(s) });
   };
 
@@ -338,7 +343,7 @@ describe("şaşırma şarkısı", () => {
     let s = until(shoot("k1"), roleFrame("k1"));
     const start = t(s);
     expect(musicFor(s)!.fx).toMatchObject({ cue: "SURPRISE", plays: 1, since: start + 2_300 });
-    s = until(s, roleFrame("a"));
+    s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "REMORSE");
     expect(musicFor(s)!.fx).toMatchObject({ cue: "SURPRISE", since: start + 2_300 });
   });
 

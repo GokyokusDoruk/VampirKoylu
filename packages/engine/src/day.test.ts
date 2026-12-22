@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createGame, makeConfig, nextDeadline, reduce } from "./game.ts";
-import { musicFor, viewFor } from "./view.ts";
+import { musicFor, publicStatus, viewFor } from "./view.ts";
 import type { GameState, PlayerId, RoleId, RoomSettings } from "./types.ts";
 
 const base: RoomSettings = { dayDurationMs: 120_000, nightTurnMaxMs: 30_000, nightTurnMinMs: 20_000, votingMode: "CLOSED", customRoles: null };
@@ -144,60 +144,77 @@ describe("gündüz oylaması", () => {
 });
 
 describe("Avcı", () => {
-  const aim = (s: GameState) => reduce(s, { type: "HUNTER_FIRE", by: "a", now: t(s) + 30_000 }).state;
+  const fire = (s: GameState) => reduce(s, { type: "HUNTER_FIRE", by: "a", now: t(s) + 30_000 }).state;
+  const aim = (s: GameState) => {
+    const f = fire(s);
+    return reduce(f, { type: "TICK", now: nextDeadline(f)! }).state;
+  };
   const shoot = (s: GameState, target: string) => reduce(s, { type: "HUNTER_TARGET", by: "a", target, now: t(s) + 2_000 }).state;
+  const left = (s: GameState) => (s.phase as { endsAt: number }).endsAt - t(s);
 
-  it("ateş edince sayaç durur; vampiri vurursa yalnızca vampir ölür ve gündüz kalan süreyle sürer", () => {
-    let s = until(newGame(ROLES8), dayOpen());
-    const remainingBefore = (s.phase as { endsAt: number }).endsAt - (t(s) + 30_000);
-    const music = musicFor(s);
-    s = aim(s);
-    expect(viewFor(s, "k1")!.phase).toMatchObject({ kind: "HUNTER_AIM", hunterId: "a", amHunter: false });
-    expect(musicFor(s)).toBeNull(); // gündüz müziği durur (Avcı nişan alırken)
-    s = shoot(s, "v");
-    s = until(s, dayOpen());
-    expect(s.players.v!.alive).toBe(false);
-    expect(s.players.a!.alive).toBe(true);
-    expect(musicFor(s)).toEqual(music); // tartışma müziği kaldığı yerden sürer
-    expect((s.phase as { endsAt: number }).endsAt - t(s)).toBe(remainingBefore);
-    expect(viewFor(s, "a")!.phase).toMatchObject({ canFire: false }); // tek mermi
+  it("önce Avcı olduğu herkese açıklanır, sonra hedef seçer", () => {
+    let s = fire(until(newGame(ROLES8), dayOpen()));
+    expect(viewFor(s, "k1")!.phase).toMatchObject({ kind: "HUNTER_AIM", stage: "REVEAL", hunterId: "a" });
+    expect(() => shoot(s, "v")).toThrow("nişan");
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state;
+    expect(viewFor(s, "a")!.phase).toMatchObject({ stage: "AIM", amHunter: true });
+    expect(publicStatus(s).a).toEqual({ alive: true, revealed: "AVCI" });
   });
 
-  it("vampir olmayanı vurursa hedef ve Avcı ölür", () => {
+  it("ateş edince tüm oylar silinir ve süre baştan başlar; vampiri vuran Avcı yaşar, mermisi biter", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    s = vote(vote(vote(s, "k1", "v"), "k2", "d"), "k3", "__SKIP__");
+    s = until(shoot(aim(s), "v"), dayOpen());
+    expect(s.players.v!.alive).toBe(false);
+    expect(s.players.a!.alive).toBe(true);
+    expect(s.day!.votes).toEqual({});
+    expect(left(s)).toBe(120_000);
+    for (const id of ["k1", "k2", "k3"]) expect(viewFor(s, id)!.phase).toMatchObject({ canVote: true, myVote: null, lastCall: false });
+    expect(viewFor(s, "a")!.phase).toMatchObject({ canFire: false, canVote: true });
+    expect(() => fire(s)).toThrow("Mermin kalmadı");
+  });
+
+  it("son saniyelerde bile ateş edebilir; süre yine baştan başlar", () => {
+    let s = until(newGame(ROLES8), dayOpen());
+    const end = (s.phase as { endsAt: number }).endsAt;
+    s = reduce(s, { type: "HUNTER_FIRE", by: "a", now: end - 1_000 }).state;
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state;
+    s = until(shoot(s, "k1"), dayOpen());
+    expect(left(s)).toBe(120_000);
+  });
+
+  it("vampir olmayanı vurursa ikisi de ölür; Avcı için yeniden köylü yazılmaz", () => {
     let s = until(newGame(ROLES8), dayOpen());
     s = shoot(aim(s), "k1");
+    s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "FAREWELL");
+    expect(s.phase).toMatchObject({ chain: { frame: { labels: { k1: "KOYLU", a: "AVCI" } } } });
     s = until(s, dayOpen());
     expect(s.players.k1!.death?.cause).toBe("AVCI_ATISI");
     expect(s.players.a!.death?.cause).toBe("AVCI_BEDELI");
   });
 
-  it("vurulan kişiye oy verenlerin hakkı iade edilir; son 10 saniyedeyse sayaç 2 dakikaya döner", () => {
-    let s = until(newGame(ROLES8), dayOpen());
-    const end = (s.phase as { endsAt: number }).endsAt;
-    s = vote(s, "k1", "v");
-    s = vote(s, "k2", "d");
-    s = reduce(s, { type: "TICK", now: end - 10_000 }).state; // son 10 saniye
-    s = reduce(s, { type: "HUNTER_FIRE", by: "a", now: end - 5_000 }).state;
-    s = reduce(s, { type: "HUNTER_TARGET", by: "a", target: "v", now: end - 4_000 }).state;
-    s = until(s, dayOpen());
-    expect(viewFor(s, "k1")!.phase).toMatchObject({ canVote: true, myVote: null, lastCall: false });
-    expect(viewFor(s, "k2")!.phase).toMatchObject({ canVote: false, myVote: "d" });
-    expect((s.phase as { endsAt: number }).endsAt - t(s)).toBe(120_000);
+  it("süre içinde hedef seçmezse mermisi boşa gider; oylar durur, gündüz kalan süreyle sürer", () => {
+    let s = vote(until(newGame(ROLES8), dayOpen()), "k1", "v");
+    const before = (s.phase as { endsAt: number }).endsAt - (t(s) + 30_000);
+    s = until(aim(s), dayOpen());
+    expect(left(s)).toBe(before);
+    expect(s.day!.votes).toEqual({ k1: "v" });
+    expect(viewFor(s, "a")!.phase).toMatchObject({ canFire: false });
   });
 
-  it("süre içinde hedef seçmezse mermi korunur", () => {
-    let s = until(newGame(ROLES8), dayOpen());
-    s = aim(s);
-    s = until(s, dayOpen());
-    expect(s.huntersFired).toEqual([]);
-    expect(viewFor(s, "a")!.phase).toMatchObject({ canFire: true });
+  it("oylama bittikten sonra ateş edemez; asılırsa KÖYLÜYDÜ yazar", () => {
+    let s = vote(until(newGame(ROLES8), dayOpen()), "k1", "a");
+    s = until(s, (x) => x.phase.kind === "VOTE_REVEAL");
+    expect(() => reduce(s, { type: "HUNTER_FIRE", by: "a", now: t(s) })).toThrow("oylama bitmeden");
+    s = until(s, (x) => x.phase.kind === "DEATH_CHAIN");
+    expect(s.phase).toMatchObject({ chain: { frame: { kind: "ROLE", playerId: "a", category: "KOYLU" } } });
   });
 
   it("Avcı olmayan ateş edemez; gece ateş edilemez", () => {
     const s = until(newGame(ROLES8), dayOpen());
     expect(() => reduce(s, { type: "HUNTER_FIRE", by: "k1", now: t(s) })).toThrow();
     const n = until(s, (x) => x.phase.kind === "NIGHT");
-    expect(() => reduce(n, { type: "HUNTER_FIRE", by: "a", now: t(n) })).toThrow("gündüz");
+    expect(() => reduce(n, { type: "HUNTER_FIRE", by: "a", now: t(n) })).toThrow("oylama bitmeden");
   });
 
   it("son vampiri vurunca oyun hemen biter", () => {
@@ -243,15 +260,6 @@ describe("Kimse ölmesin oyu", () => {
     s = reduce(s, { type: "REMOVE_PLAYER", playerId: "k3", now: t(s) }).state;
     expect(() => vote(s, "k3", SKIP)).toThrow("Ölüler");
   });
-
-  it("Avcı ateş ettiğinde kimse ölmesin oyları korunur", () => {
-    let s = until(newGame(ROLES8), dayOpen());
-    s = vote(s, "k1", SKIP);
-    s = reduce(s, { type: "HUNTER_FIRE", by: "a", now: t(s) }).state;
-    s = reduce(s, { type: "HUNTER_TARGET", by: "a", target: "v", now: t(s) }).state;
-    s = until(s, dayOpen());
-    expect(viewFor(s, "k1")!.phase).toMatchObject({ myVote: SKIP });
-  });
 });
 
 describe("toplam oy sayısı", () => {
@@ -261,19 +269,5 @@ describe("toplam oy sayısı", () => {
     s = vote(s, "d", "v");
     s = vote(s, "p", "__SKIP__");
     expect(viewFor(s, "k1")!.phase).toMatchObject({ votes: null, tally: { v: 2, __SKIP__: 1 } });
-  });
-});
-
-describe("Avcı vazgeçme", () => {
-  it("iptal edince kimse ölmez, mermi kalır, gündüz kalan süreyle sürer", () => {
-    let s = until(newGame(ROLES8), dayOpen());
-    const left = (s.phase as { endsAt: number }).endsAt - (t(s) + 5_000);
-    s = reduce(s, { type: "HUNTER_FIRE", by: "a", now: t(s) + 5_000 }).state;
-    expect(() => reduce(s, { type: "HUNTER_CANCEL", by: "k1", now: t(s) })).toThrow();
-    s = reduce(s, { type: "HUNTER_CANCEL", by: "a", now: t(s) + 20_000 }).state;
-    expect(s.phase).toMatchObject({ kind: "DAY", stage: "OPEN" });
-    expect((s.phase as { endsAt: number }).endsAt - t(s)).toBe(left);
-    expect(Object.values(s.players).every((p) => p.alive)).toBe(true);
-    expect(viewFor(s, "a")!.phase).toMatchObject({ canFire: true });
   });
 });

@@ -1,15 +1,17 @@
 // docs/01 §13: Kurt Adam, Muhtar, Falcı, Medyum, Dedikoducu, Kaynana
 import { describe, expect, it } from "vitest";
+import { validateRoleCounts } from "./distribution.ts";
 import { createGame, makeConfig, nextDeadline, reduce, shiftGame, upgradeGame } from "./game.ts";
-import { viewFor } from "./view.ts";
+import { publicStatus, viewFor } from "./view.ts";
+import { gambleTarget } from "./roles.ts";
 import type { GameState, PlayerId, RoleId } from "./types.ts";
 
 const CAST: Record<PlayerId, RoleId> = { v: "VAMPIR", w: "KURT_ADAM", m: "MUHTAR", f: "FALCI", y: "MEDYUM", g: "DEDIKODUCU", n: "KAYNANA", p: "POLIS", b: "BEKCI", a: "AVCI", k: "KOYLU", k2: "KOYLU" };
-const newGame = (chaos = false) =>
+const newGame = (chaos = false, cast: Record<PlayerId, RoleId> = CAST) =>
   createGame({
     id: "g",
-    playerIds: Object.keys(CAST),
-    assignment: { roles: CAST, lovers: null, rng: 1 },
+    playerIds: Object.keys(cast),
+    assignment: { roles: cast, lovers: null, rng: 1 },
     config: makeConfig({ dayDurationMs: 120_000, nightTurnMaxMs: 30_000, nightTurnMinMs: 20_000, votingMode: "CLOSED", customRoles: null, chaos }),
     now: 0,
   }).state;
@@ -39,11 +41,13 @@ describe("Kurt Adam", () => {
     expect(viewFor(s, "p")!.phase).toMatchObject({ myTurn: { result: { result: "KOYLU" } } });
   });
 
-  it("ölünce KURT ADAM yazar; Avcı onu vurursa yaşar", () => {
+  it("ölünce VAMPİR yazar, Kurt Adam olduğu belli olmaz; Avcı onu vurursa yaşar", () => {
     let s = until(newGame(), day(1));
     s = reduce(s, { type: "HUNTER_FIRE", by: "a", now: t(s) }).state;
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
     s = reduce(s, { type: "HUNTER_TARGET", by: "a", target: "w", now: t(s) }).state;
-    expect(viewFor(s, "k")!.phase).toMatchObject({ frame: { kind: "ROLE", category: "KURT_ADAM" } });
+    expect(viewFor(s, "k")!.phase).toMatchObject({ frame: { kind: "ROLE", category: "VAMPIR" } });
+    expect(publicStatus(s).w).toEqual({ alive: false, revealed: "VAMPIR" });
     s = until(s, day(1));
     expect(s.players.a!.alive).toBe(true);
   });
@@ -197,8 +201,8 @@ describe("yeni roller: kaos ve Bekçi", () => {
 
   it("yeni rollerden önce kaydedilmiş oyun sürer", () => {
     const s = until(newGame(), turn("DEDIKODUCU"));
-    const { lastGossip: _a, lastSilence: _b, ...old } = structuredClone(s);
-    for (const key of ["guards", "gossips", "silences", "fortuneFirst", "fortunes", "spirits"]) delete (old.night as unknown as Record<string, unknown>)[key];
+    const { lastGossip: _a, lastSilence: _b, lastSong: _c, lastCuffs: _d, gambleHits: _e, ...old } = structuredClone(s);
+    for (const key of ["guards", "gossips", "silences", "fortuneFirst", "fortunes", "spirits", "songs", "cuffs", "scouts"]) delete (old.night as unknown as Record<string, unknown>)[key];
     expect(until(pick(upgradeGame(old as GameState), "g", "k"), (x) => x.phase.kind === "DAWN").lastGossip).toEqual({ g: "k" });
   });
 });
@@ -206,14 +210,16 @@ describe("yeni roller: kaos ve Bekçi", () => {
 describe("oyunu durdurup sürdürme", () => {
   it("hangi anda durursa dursun kalan süreler ve oyunun gidişi aynı kalır", () => {
     const GAP = 987_654;
-    for (const chaos of [false, true]) {
-      let s = newGame(chaos);
+    const FULL: Record<PlayerId, RoleId> = { ...CAST, y2: "YARASA", t: "TURKUCU", c: "KELEPCECI", z: "KUMARBAZ", k3: "KOYLU", k4: "KOYLU" };
+    for (const [chaos, cast] of [[false, CAST], [true, CAST], [false, FULL], [true, FULL]] as const) {
+      let s = newGame(chaos, cast);
       for (let i = 0; i < 400 && s.phase.kind !== "GAME_OVER"; i++) {
         const at = nextDeadline(s)!;
         // Her oyuncu fırsat buldukça ilk seçeneğine dokunur ki tüm sahneler (ölüm zinciri dahil) oluşsun.
         for (const id of s.order) {
           const p = viewFor(s, id)!.phase;
           if ((p.kind === "NIGHT" || p.kind === "NIGHT_CHAOS") && p.myTurn && !p.myTurn.done && p.myTurn.options[0]) s = pick(s, id, p.myTurn.options[0]);
+          else if (p.kind === "DAY" && p.bet && !p.bet.night) s = reduce(s, { type: "BET", by: id, target: p.bet.options[0]!, now: t(s) }).state;
           else if (p.kind === "DAY" && p.canVote && !p.myVote) s = vote(s, id, s.order.find((x) => x !== id && s.players[x]!.alive)!);
         }
         const next = reduce(s, { type: "TICK", now: Math.max(at, nextDeadline(s)!) }).state;
@@ -224,5 +230,136 @@ describe("oyunu durdurup sürdürme", () => {
       }
       expect(s.phase.kind).toBe("GAME_OVER");
     }
+  });
+});
+
+describe("Yarasa", () => {
+  const CAST2: Record<PlayerId, RoleId> = { v: "VAMPIR", y: "YARASA", p: "POLIS", m: "MEDYUM", b: "BEKCI", d: "DUKTUR", k: "KOYLU", k2: "KOYLU", k3: "KOYLU" };
+  const start = (chaos = false) => newGame(chaos, CAST2);
+
+  it("önce kurbana oy verir, sonra bir kişinin gerçek rolünü yalnızca kendisi öğrenir", () => {
+    let s = until(start(), turn("VAMPIR"));
+    s = pick(pick(s, "v", "k"), "y", "k");
+    expect(viewFor(s, "y")!.phase).toMatchObject({ myTurn: { done: false, firstPick: "k", result: null } });
+    const waiting = (s.phase as { endsAt: number }).endsAt;
+    s = pick(s, "y", "p");
+    expect((s.phase as { endsAt: number }).endsAt).toBeLessThan(waiting); // ikisi de seçince tur biter
+    expect(viewFor(s, "y")!.phase).toMatchObject({ myTurn: { done: true, result: { kind: "SCOUT", target: "p", role: "POLIS" } } });
+    expect(JSON.stringify(viewFor(s, "v"))).not.toContain("POLIS");
+    s = until(s, turn("DUKTUR"));
+    expect(s.night).toMatchObject({ vampireTarget: "k" });
+    expect(viewFor(s, "y")!.me.note).toMatchObject({ kind: "SCOUT", target: "p", role: "POLIS" });
+  });
+
+  it("Polis onu vampir görür, Bekçi uğradığını görür, ölünce VAMPİR yazar", () => {
+    let s = until(start(), turn("VAMPIR"));
+    s = pick(pick(pick(s, "v", "k"), "y", "k"), "y", "k2");
+    s = pick(until(s, turn("POLIS")), "p", "y");
+    expect(viewFor(s, "p")!.phase).toMatchObject({ myTurn: { result: { result: "VAMPIR" } } });
+    s = pick(until(s, turn("BEKCI")), "b", "k2");
+    expect(viewFor(s, "b")!.phase).toMatchObject({ myTurn: { result: { seen: "y" } } });
+    let d = until(start(), day(1));
+    d = until(vote(d, "k", "y"), (x) => x.phase.kind === "DEATH_CHAIN");
+    expect(publicStatus(d).y).toEqual({ alive: false, revealed: "VAMPIR" });
+  });
+
+  it("kaos gecesinde de iki seçimini yapar", () => {
+    let s = until(start(true), (x) => x.phase.kind === "NIGHT_CHAOS" && x.phase.stage === "ACT");
+    s = pick(pick(s, "y", "k"), "y", "d");
+    expect(viewFor(s, "y")!.phase).toMatchObject({ myTurn: { result: { kind: "SCOUT", role: "DUKTUR" } } });
+  });
+});
+
+describe("Türkücü ve Kelepçeci", () => {
+  const CAST3: Record<PlayerId, RoleId> = { v: "VAMPIR", t: "TURKUCU", c: "KELEPCECI", s: "SARHOS", d: "DUKTUR", m: "MUHTAR", k: "KOYLU", k2: "KOYLU", k3: "KOYLU" };
+  /** Gece 1: vampir k3'ü öldürür, Türkücü k'yi, Kelepçeci a–b'yi seçer. */
+  const toDay2 = (a: string, b: string, drunk?: string) => {
+    let s = pick(until(newGame(false, CAST3), turn("VAMPIR")), "v", "k3");
+    if (drunk) s = pick(until(s, turn("SARHOS")), "s", drunk);
+    s = pick(until(s, turn("TURKUCU")), "t", "k");
+    s = pick(until(s, turn("KELEPCECI")), "c", a);
+    expect(viewFor(s, "c")!.phase).toMatchObject({ myTurn: { done: false, firstPick: a } });
+    return until(pick(s, "c", b), day(2));
+  };
+
+  it("etkilenenler ertesi gün herkese gösterilir, aynı kişiler üst üste seçilemez", () => {
+    let s = toDay2("k", "k2");
+    expect(viewFor(s, "d")!.phase).toMatchObject({ singers: ["k"], cuffs: [["k", "k2"]] });
+    s = until(s, turn("TURKUCU"));
+    expect(() => pick(s, "t", "k")).toThrow("seçilemez");
+    s = until(s, turn("KELEPCECI"));
+    expect(() => pick(s, "c", "k2")).toThrow("seçilemez");
+    expect(viewFor(until(s, day(3)), "d")!.phase).toMatchObject({ singers: [], cuffs: [] });
+  });
+
+  it("ilk oy veren kelepçelinin oyunu da belirler; birbirlerine oy veremezler", () => {
+    let s = toDay2("k", "k2");
+    expect(() => vote(s, "k", "k2")).toThrow("Kelepçeli");
+    s = vote(s, "k2", "v");
+    expect(s.day!.votes).toEqual({ k2: "v", k: "v" });
+    expect(viewFor(s, "k")!.phase).toMatchObject({ canVote: false, myVote: "v", votedCount: 2 });
+    expect(() => vote(s, "k", "d")).toThrow("zaten");
+  });
+
+  it("kelepçeli sarhoşun oyu yine sayılmaz", () => {
+    const s = vote(toDay2("k", "k2", "k2"), "k", "v");
+    expect(s.day!.votes).toEqual({ k: "v" });
+  });
+
+  it("kelepçelilerden biri gece öldüyse kelepçe çözülür", () => {
+    const s = vote(toDay2("k", "k3"), "k", "v");
+    expect(viewFor(s, "d")!.phase).toMatchObject({ cuffs: [] });
+    expect(s.day!.votes).toEqual({ k: "v" });
+  });
+});
+
+describe("Kumarbaz", () => {
+  const CAST4: Record<PlayerId, RoleId> = { v: "VAMPIR", v2: "VAMPIR", g: "KUMARBAZ", d: "DUKTUR", k: "KOYLU", k2: "KOYLU", k3: "KOYLU", k4: "KOYLU", k5: "KOYLU" };
+  const betting = (round: number) => (s: GameState) => s.phase.kind === "DAY" && s.phase.round === round && s.phase.stage === "BET";
+  const bet = (s: GameState, by: string, target: string) => reduce(s, { type: "BET", by, target, now: t(s) }).state;
+  const kill = (s: GameState, target: string) => pick(pick(until(s, turn("VAMPIR")), "v", target), "v2", target);
+
+  it("gereken doğru sayısı kişi sayısına göre 2, 3, 4", () => {
+    expect([4, 9, 10, 15, 16, 20].map(gambleTarget)).toEqual([2, 2, 3, 3, 4, 4]);
+    expect(validateRoleCounts({ VAMPIR: 1, KUMARBAZ: 2, KOYLU: 3 }, 6)).toEqual(["KUMARBAZ_EN_FAZLA_1"]);
+  });
+
+  it("herkes aynı kumar ekranını görür; canlı herkes tahmin edince biter", () => {
+    let s = until(newGame(false, CAST4), betting(1));
+    const body = (id: string) => ({ ...(viewFor(s, id)!.phase as { bet: object }).bet, options: null });
+    expect(body("g")).toEqual(body("k"));
+    expect(viewFor(s, "k")!.me.gamble).toBeNull();
+    expect(viewFor(s, "g")!.me.gamble).toEqual({ hits: 0, need: 2 });
+    expect(() => bet(s, "g", "g")).toThrow("seçilemez");
+    for (const id of s.order) s = bet(bet(s, id, id === "k" ? "k2" : "k"), id, id === "k3" ? "k4" : "k3");
+    expect(() => bet(s, "g", "k")).toThrow("değiştiremezsin");
+    expect(nextDeadline(s)! - t(s)).toBe(1_500);
+    s = until(s, day(1));
+    expect(viewFor(s, "k")!.phase).toMatchObject({ bet: null });
+  });
+
+  it("asılanı ve gece öleni bilirse sayısı artar; hedefe ulaşınca oyunu tek başına kazanır", () => {
+    let s = bet(bet(until(newGame(false, CAST4), betting(1)), "g", "k"), "g", "k2");
+    s = until(vote(until(s, day(1)), "d", "k"), turn("VAMPIR"));
+    expect(s.gambleHits).toBe(1);
+    s = until(kill(s, "k2"), (x) => x.phase.kind === "GAME_OVER");
+    expect(s.phase).toMatchObject({ result: { winner: "KUMARBAZ", winners: ["g"] } });
+  });
+
+  it("yanlış tahmin, başkasının doğru tahmini ve ölü Kumarbaz sayılmaz", () => {
+    let s = bet(until(newGame(false, CAST4), betting(1)), "k3", "k"); // köylünün tahmini
+    s = bet(bet(s, "g", "k4"), "g", "k5");
+    s = until(vote(until(s, day(1)), "d", "k"), turn("VAMPIR"));
+    expect(s.gambleHits).toBe(0);
+    s = until(kill(s, "g"), betting(2)); // Kumarbaz öldü: ekran yine açılır, KÖYLÜ olarak açıklanır
+    expect(publicStatus(s).g).toEqual({ alive: false, revealed: "KOYLU" });
+    expect(() => bet(s, "g", "k3")).toThrow("Ölüler");
+    expect(viewFor(s, "g")!.phase).toMatchObject({ bet: null });
+  });
+
+  it("köylüler kazanınca Kumarbaz kazananlar arasında değildir", () => {
+    let s = until(newGame(false, { v: "VAMPIR", g: "KUMARBAZ", k: "KOYLU", k2: "KOYLU", k3: "KOYLU" }), day(1));
+    s = until(vote(s, "k", "v"), (x) => x.phase.kind === "GAME_OVER");
+    expect(s.phase).toMatchObject({ result: { winner: "KOYLU", winners: ["k", "k2", "k3"] } });
   });
 });

@@ -1,8 +1,8 @@
 // Oyuncuya özel görünüm ve anlatıcı müziği. Başkasının rolü yalnızca kurallar izin verdiğinde görünür.
-import { dayCounts, decoyOptions, eligibleVoters, nightOptions, revengeOptions } from "./game.ts";
+import { betOptions, dayCounts, decoyOptions, eligibleVoters, nightOptions, revealOf, revengeOptions } from "./game.ts";
 import type { MusicPlan, MusicState } from "./narration.ts";
 import type { GameView, NightResult, PhaseView } from "./protocol.ts";
-import { ROLES, isEvil } from "./roles.ts";
+import { ROLES, gambleTarget, isEvil } from "./roles.ts";
 import type { GameState, NightTurnKind, PlayerId, RevealCategory, RoleId } from "./types.ts";
 
 export interface PublicStatus {
@@ -10,11 +10,11 @@ export interface PublicStatus {
   revealed: RevealCategory | null;
 }
 
-/** Herkesin gördüğü canlı/ölü durumu ve ölülerin açıklanan kategorisi (S1). */
+/** Herkesin gördüğü canlı/ölü durumu, ölülerin (ve silahını çeken Avcı'nın) açıklanan kategorisi (S1). */
 export function publicStatus(state: GameState): Record<PlayerId, PublicStatus> {
   const out: Record<PlayerId, PublicStatus> = {};
   for (const p of Object.values(state.players)) {
-    out[p.id] = { alive: p.alive, revealed: p.alive ? null : ROLES[p.role].reveal };
+    out[p.id] = { alive: p.alive, revealed: !p.alive || state.huntersFired.includes(p.id) ? revealOf(state, p.id) : null };
   }
   // Ölümü şu an açıklanan oyuncunun kategorisi açıklama ekranıyla birlikte görünür; diğerleri zaten ölü.
   return out;
@@ -30,7 +30,7 @@ export function viewFor(state: GameState, playerId: PlayerId): GameView | null {
   return {
     round: state.round,
     phase: phaseView(state, playerId),
-    me: { role: me.role, alive: me.alive, knownAllies: knownAllies(state, playerId), note: state.notes?.[playerId] ?? null },
+    me: { role: me.role, alive: me.alive, knownAllies: knownAllies(state, playerId), note: state.notes?.[playerId] ?? null, gamble: me.role === "KUMARBAZ" ? { hits: state.gambleHits, need: gambleTarget(state.startingCount) } : null },
     allRoles,
   };
 }
@@ -61,6 +61,10 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
         kind: "DAY",
         stage: p.stage,
         endsAt: p.endsAt,
+        bet:
+          p.stage === "BET" && me.alive
+            ? { options: betOptions(state, playerId), lynch: day?.bets[playerId]?.lynch ?? null, night: day?.bets[playerId]?.night ?? null }
+            : null,
         lastCall: day?.lastCall ?? false,
         drunkIds: p.stage === "DRUNK" ? (day?.drunks ?? []).filter((id) => state.players[id]!.alive) : [],
         canVote: open && eligible.includes(playerId) && day?.votes[playerId] === undefined,
@@ -73,11 +77,13 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
         tally: dayCounts(state, true),
         gossiped: [...new Set(day?.gossiped ?? [])].filter((id) => state.players[id]!.alive),
         silenced: (day?.silenced ?? []).filter((id) => state.players[id]!.alive),
+        singers: (day?.singers ?? []).filter((id) => state.players[id]!.alive),
+        cuffs: (day?.cuffs ?? []).filter((c) => c.every((id) => state.players[id]!.alive)),
         canFire: open && me.alive && me.role === "AVCI" && !state.huntersFired.includes(playerId),
       };
     }
     case "HUNTER_AIM":
-      return { kind: "HUNTER_AIM", endsAt: p.endsAt, hunterId: p.hunterId, amHunter: p.hunterId === playerId };
+      return { kind: "HUNTER_AIM", stage: p.stage ?? "AIM", endsAt: p.endsAt, hunterId: p.hunterId, amHunter: p.hunterId === playerId };
     case "VOTE_REVEAL": {
       // "Oylama bitti" ekranında sonuç henüz gönderilmez; kapalı oylamada sayılar hiç gönderilmez.
       if (p.stage === "CLOSED") return { kind: "VOTE_REVEAL", stage: p.stage, endsAt: p.endsAt, result: { kind: "NO_VOTES" }, verdict: null };
@@ -188,7 +194,7 @@ type TurnBody = {
   /** Seçimini yaptı; artık değiştiremez. */
   done: boolean;
   allyPicks: Record<PlayerId, PlayerId> | null;
-  /** Falcı: seçtiği ilk kişi (ikincisini bekliyor). */
+  /** Falcı / Kelepçeci: ilk kişi; Yarasa: kurban oyu (ikinci seçimi bekliyor). */
   firstPick: PlayerId | null;
   result: NightResult | null;
 };
@@ -205,8 +211,11 @@ function turnView(state: GameState, playerId: PlayerId, turn: NightTurnKind | nu
   const watch = night.watches[playerId];
   const fortune = night.fortunes[playerId];
   const spirit = night.spirits[playerId];
+  const scout = night.scouts[playerId];
   const myPick = {
     VAMPIR: night.vampireVotes[playerId],
+    TURKUCU: night.songs[playerId],
+    KELEPCECI: night.cuffs[playerId]?.[1],
     DUKTUR: night.protects[playerId],
     POLIS: seer?.target,
     SARHOS: night.drunks[playerId],
@@ -223,13 +232,15 @@ function turnView(state: GameState, playerId: PlayerId, turn: NightTurnKind | nu
     done,
     allyPicks:
       turn === "VAMPIR" ? Object.fromEntries(Object.entries(night.vampireVotes).filter(([v]) => v !== playerId && state.players[v]!.alive)) : null,
-    firstPick: night.fortuneFirst[playerId] ?? null,
+    firstPick: night.fortuneFirst[playerId] ?? (state.players[playerId]!.role === "YARASA" ? (night.vampireVotes[playerId] ?? null) : null),
     result: seer
       ? { kind: "SEER", ...seer }
       : fortune
         ? { kind: "FORTUNE", ...fortune }
         : spirit
           ? { kind: "SPIRIT", ...spirit }
+          : scout
+          ? { kind: "SCOUT", ...scout }
           : watch && showWatch
             ? { kind: "WATCH", ...watch }
             : null,
