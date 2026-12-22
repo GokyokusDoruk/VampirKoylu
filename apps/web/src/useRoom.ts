@@ -26,11 +26,13 @@ export function useRoom(session: Session, onEnded: (reason: string) => void) {
   const wsRef = useRef<WebSocket | null>(null);
   const onEndedRef = useRef(onEnded);
   onEndedRef.current = onEnded;
+  const reclaimRef = useRef<() => void>(() => undefined);
   const [generation, setGeneration] = useState(0);
 
   useEffect(() => {
     let stopped = false;
     let retry = 0;
+    let replaced = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const connect = () => {
@@ -69,6 +71,7 @@ export function useRoom(session: Session, onEnded: (reason: string) => void) {
         }
         if (e.code === CLOSE_REPLACED) {
           stopped = true;
+          replaced = true;
           setState((s) => ({ ...s, conn: "replaced" }));
           return;
         }
@@ -86,6 +89,8 @@ export function useRoom(session: Session, onEnded: (reason: string) => void) {
     // Telefon uyanınca / internet gelince beklemeden yeniden bağlan.
     const wake = () => {
       const ws = wsRef.current;
+      // Oyun başka sekmede açılınca bu sekme bırakılmıştı; oyuncu buraya dönünce kendiliğinden devralır.
+      if (replaced && document.visibilityState === "visible") return reclaimRef.current();
       if (!stopped && document.visibilityState === "visible" && (!ws || ws.readyState === WebSocket.CLOSED)) connect();
     };
     document.addEventListener("visibilitychange", wake);
@@ -114,6 +119,7 @@ export function useRoom(session: Session, onEnded: (reason: string) => void) {
     setState((s) => ({ ...s, conn: "connecting" }));
     setGeneration((g) => g + 1);
   }, []);
+  reclaimRef.current = reclaim;
 
   return { ...state, send, clearError, reclaim };
 }

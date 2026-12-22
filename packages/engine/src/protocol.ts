@@ -2,7 +2,7 @@
 import type { ClipId, MusicPlan } from "./narration.ts";
 import type {
   GameResult, InfoNote, Millis, NightTurnKind, PlayerId, RevealCategory, RoleId,
-  RevealFrame, RoomSettings, SeerResult, SetupStep, VoteResult,
+  RevealFrame, RoomSettings, SeerResult, SetupStep, VoteResult, VoteVerdict,
 } from "./types.ts";
 
 // ── Motor olayları (sunucu → motor) ─────────────────────────────────────
@@ -11,13 +11,12 @@ export type GameEvent =
   | { type: "TICK"; now: Millis }
   | { type: "ACK_ROLE"; by: PlayerId; now: Millis }
   | { type: "DAY_VOTE"; by: PlayerId; target: PlayerId; now: Millis }
-  | { type: "DAY_UNVOTE"; by: PlayerId; now: Millis }
-  | { type: "NIGHT_CONFIRM"; by: PlayerId; now: Millis }
   /** Anlatıcı telefon anonsu okumayı bitirdi. */
   | { type: "NARRATION_DONE"; clip: ClipId; now: Millis }
   | { type: "HUNTER_FIRE"; by: PlayerId; now: Millis }
   | { type: "HUNTER_TARGET"; by: PlayerId; target: PlayerId; now: Millis }
-  | { type: "HUNTER_CANCEL"; by: PlayerId; now: Millis }
+  /** Sabah kumarı: ilk dokunuş asılacak kişi, ikinci dokunuş gece ölecek kişi. */
+  | { type: "BET"; by: PlayerId; target: PlayerId; now: Millis }
   | { type: "NIGHT_PICK"; by: PlayerId; target: PlayerId; now: Millis }
   | { type: "REVENGE_PICK"; by: PlayerId; target: PlayerId; now: Millis }
   | { type: "REMOVE_PLAYER"; playerId: PlayerId; now: Millis };
@@ -64,11 +63,9 @@ export type ClientMessage =
 export type GameAction =
   | { type: "ACK_ROLE" }
   | { type: "DAY_VOTE"; target: PlayerId }
-  | { type: "DAY_UNVOTE" }
-  | { type: "NIGHT_CONFIRM" }
   | { type: "HUNTER_FIRE" }
   | { type: "HUNTER_TARGET"; target: PlayerId }
-  | { type: "HUNTER_CANCEL" }
+  | { type: "BET"; target: PlayerId }
   | { type: "NIGHT_PICK"; target: PlayerId }
   | { type: "REVENGE_PICK"; target: PlayerId };
 
@@ -112,6 +109,8 @@ export interface PlayerView {
   me: { id: PlayerId; isHost: boolean; isNarrator: boolean };
   players: PublicPlayer[];
   settings: RoomSettings;
+  /** Kurucu çıktı: oyun durdu, dönünce kaldığı yerden sürer. */
+  paused: boolean;
   game: GameView | null;
   /** Yalnızca anlatıcı telefonda dolu: şu an çalması gereken müzik (yeniden bağlanınca da doğru parça). */
   music: MusicPlan | null;
@@ -129,10 +128,20 @@ export interface GameView {
     knownAllies: PlayerId[];
     /** Rolün en son bilgisi (öldürdüğü / kurtardığı / sorguladığı / izlediği). */
     note: InfoNote | null;
+    /** Yalnızca Kumarbaz: doğru tahmini ve kazanmak için gereken. */
+    gamble: { hits: number; need: number } | null;
   };
   /** Ölüyse veya oyun bittiyse tüm roller (S6). */
   allRoles: Record<PlayerId, RoleId> | null;
 }
+
+/** Gece öğrenilen bilgi: Polis, Bekçi, Falcı, Medyum, Yarasa. */
+export type NightResult =
+  | { kind: "SEER"; target: PlayerId; result: SeerResult }
+  | { kind: "WATCH"; target: PlayerId; seen: PlayerId | null }
+  | { kind: "FORTUNE"; targets: [PlayerId, PlayerId]; same: boolean }
+  | { kind: "SPIRIT"; target: PlayerId; role: RoleId }
+  | { kind: "SCOUT"; target: PlayerId; role: RoleId };
 
 export type PhaseView =
   | {
@@ -146,24 +155,33 @@ export type PhaseView =
     }
   | {
       kind: "DAY";
-      stage: "INTRO" | "DRUNK" | "OPEN";
+      stage: "BET" | "INTRO" | "DRUNK" | "OPEN";
       endsAt: Millis;
-      /** DRUNK adımında herkese duyurulan sarhoş oyuncu. */
-      drunkId: PlayerId | null;
+      /** BET adımında canlı herkeste dolu (aynı ekran; yalnızca Kumarbaz'ın tahmini sayılır). */
+      bet: { options: PlayerId[]; lynch: PlayerId | null; night: PlayerId | null } | null;
+      /** DRUNK adımında herkese duyurulan sarhoş oyuncular. */
+      drunkIds: PlayerId[];
       lastCall: boolean;
       canVote: boolean;
       myVote: PlayerId | null;
       drunk: boolean;
       votedCount: number;
       eligibleCount: number;
+      /** Kalan oylar sonucu değiştiremez: oylama 3 sn içinde biter. */
+      decided: boolean;
       /** Yalnızca açık oylamada. */
       votes: Record<PlayerId, PlayerId> | null;
       /** Her iki oylamada da: hedef başına toplam oy ("kimse ölmesin" dahil). */
       tally: Record<PlayerId, number>;
+      /** Hakkında dedikodu çıkanlar (sayımda fazladan 1 oy) ve bugün konuşamayanlar; herkes görür. */
+      gossiped: PlayerId[];
+      silenced: PlayerId[];
+      singers: PlayerId[];
+      cuffs: [PlayerId, PlayerId][];
       canFire: boolean;
     }
-  | { kind: "HUNTER_AIM"; endsAt: Millis; hunterId: PlayerId; amHunter: boolean }
-  | { kind: "VOTE_REVEAL"; stage: "CLOSED" | "SUSPENSE" | "RESULT"; endsAt: Millis; result: VoteResult }
+  | { kind: "HUNTER_AIM"; stage: "REVEAL" | "AIM"; endsAt: Millis; hunterId: PlayerId; amHunter: boolean; /** Yalnızca Avcı'nın kendisine: seçtiği hedef. */ target: PlayerId | null }
+  | { kind: "VOTE_REVEAL"; stage: "CLOSED" | "VERDICT" | "SUSPENSE" | "RESULT"; endsAt: Millis; /** SUSPENSE / RESULT öncesinde boş (NO_VOTES) */ result: VoteResult; verdict: VoteVerdict | null }
   | {
       kind: "NIGHT";
       turn: NightTurnKind;
@@ -173,15 +191,14 @@ export type PhaseView =
       myTurn: {
         options: PlayerId[];
         myPick: PlayerId | null;
-        /** Bu tur seçimin onaylanmasını gerektirir mi (Vampir, Duktur, Polis). */
-        needsConfirm: boolean;
-        confirmed: boolean;
-        /** Vampirler: onaylamış vampirler. */
-        alliesConfirmed: PlayerId[];
+        /** Seçimini yaptı; artık değiştiremez. */
+        done: boolean;
         /** Vampirler: diğer vampirlerin anlık seçimleri. */
         allyPicks: Record<PlayerId, PlayerId> | null;
-        /** Polis / Bekçi sonucu — yalnızca tur sürerken (kanıt yok ilkesi). */
-        result: { kind: "SEER"; target: PlayerId; result: SeerResult } | { kind: "WATCH"; target: PlayerId; seen: PlayerId | null } | null;
+        /** Falcı / Kelepçeci: ilk kişi; Yarasa: kurban oyu (ikinci seçimi bekliyor). */
+        firstPick: PlayerId | null;
+        /** Yalnızca tur sürerken (kanıt yok ilkesi). */
+        result: NightResult | null;
       } | null;
     }
   | {
@@ -194,10 +211,12 @@ export type PhaseView =
         turn: NightTurnKind | null;
         options: PlayerId[];
         myPick: PlayerId | null;
-        confirmed: boolean;
-        alliesConfirmed: PlayerId[];
+        done: boolean;
         allyPicks: Record<PlayerId, PlayerId> | null;
-        result: { kind: "SEER"; target: PlayerId; result: SeerResult } | { kind: "WATCH"; target: PlayerId; seen: PlayerId | null } | null;
+        /** Falcı / Kelepçeci: ilk kişi; Yarasa: kurban oyu (ikinci seçimi bekliyor). */
+        firstPick: PlayerId | null;
+        /** Yalnızca tur sürerken (kanıt yok ilkesi). */
+        result: NightResult | null;
       } | null;
     }
   | { kind: "DAWN"; stage: "WAKE" | "RESULT"; endsAt: Millis; doctorSaved: boolean; nobodyDied: boolean }
@@ -207,6 +226,6 @@ export type PhaseView =
       /** Şu an ekranda oynayan sahne. */
       frame: RevealFrame | null;
       /** REVENGE sahnesinde: Enişte'nin seçenekleri (yalnızca Enişte'nin kendisi seçebilir). */
-      revenge: { enisteId: PlayerId; amEniste: boolean; options: PlayerId[] } | null;
+      revenge: { enisteId: PlayerId; amEniste: boolean; options: PlayerId[]; /** Yalnızca Enişte'ye: seçtiği kişi. */ target: PlayerId | null } | null;
     }
   | { kind: "GAME_OVER"; result: GameResult };

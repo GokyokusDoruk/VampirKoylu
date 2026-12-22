@@ -1,3 +1,4 @@
+import { ROLES, isEvil } from "./roles.ts";
 import type { RoleCounts, RoleId } from "./types.ts";
 
 export const MIN_PLAYERS = 4;
@@ -7,6 +8,9 @@ export const MAX_PLAYERS = 20;
 const FULL_SPECIALS: RoleCounts = {
   DUKTUR: 1, POLIS: 1, YEDEK_POLIS: 1, KUCUK_ENISTE: 1, BEKCI: 1, SARHOS: 1, AVCI: 1, SEVGILI: 2,
 };
+
+/** Kalabalık oyunda öneriye eklenme sırası (docs/01 §13). */
+const EXTRA_ORDER: readonly RoleId[] = ["MUHTAR", "KAYNANA", "FEDAI", "FALCI", "MEDYUM", "DEDIKODUCU"];
 
 /** docs/01 §1 — düzeltilmiş varsayılan tablo. */
 const TABLE: Record<number, RoleCounts> = {
@@ -27,8 +31,12 @@ export function defaultRoleCounts(playerCount: number): RoleCounts {
   }
   const fixed = TABLE[playerCount];
   if (fixed) return { ...fixed };
-  const vampires = playerCount <= 16 ? 3 : 4;
-  return { VAMPIR: vampires, ...FULL_SPECIALS, KOYLU: playerCount - vampires - 9 };
+  // 17 kişiden itibaren vampir takımı dört kişidir: 2 Vampir, Kurt Adam ve Yarasa.
+  const evil: RoleCounts = playerCount <= 16 ? { VAMPIR: 3 } : { VAMPIR: 2, KURT_ADAM: 1, YARASA: 1 };
+  const free = playerCount - totalRoles(evil) - 9;
+  // En az 1 düz köylü kalacak şekilde yeni roller sırayla eklenir.
+  const extras = EXTRA_ORDER.slice(0, Math.max(0, free - 1));
+  return { ...evil, ...FULL_SPECIALS, ...Object.fromEntries(extras.map((r) => [r, 1])), KOYLU: free - extras.length };
 }
 
 export function totalRoles(counts: RoleCounts): number {
@@ -39,6 +47,8 @@ export type RoleSetError =
   | "TOPLAM_UYUSMUYOR"
   | "VAMPIR_YOK"
   | "VAMPIR_AZINLIK_DEGIL"
+  | "MUHTAR_EN_FAZLA_1"
+  | "KUMARBAZ_EN_FAZLA_1"
   | "SEVGILI_0_VEYA_2_OLMALI"
   | "NEGATIF_SAYI";
 
@@ -48,8 +58,27 @@ export function validateRoleCounts(counts: RoleCounts, playerCount: number): Rol
   const get = (r: RoleId) => counts[r] ?? 0;
   if (Object.values(counts).some((n) => (n ?? 0) < 0 || !Number.isInteger(n ?? 0))) errors.push("NEGATIF_SAYI");
   if (totalRoles(counts) !== playerCount) errors.push("TOPLAM_UYUSMUYOR");
-  if (get("VAMPIR") < 1) errors.push("VAMPIR_YOK");
-  if (get("VAMPIR") * 2 >= playerCount) errors.push("VAMPIR_AZINLIK_DEGIL");
+  const evil = (Object.keys(counts) as RoleId[]).filter(isEvil).reduce((sum, r) => sum + get(r), 0);
+  if (evil < 1) errors.push("VAMPIR_YOK");
+  if (evil * 2 >= playerCount) errors.push("VAMPIR_AZINLIK_DEGIL");
+  if (get("MUHTAR") > 1) errors.push("MUHTAR_EN_FAZLA_1");
+  if (get("KUMARBAZ") > 1) errors.push("KUMARBAZ_EN_FAZLA_1");
   if (get("SEVGILI") !== 0 && get("SEVGILI") !== 2) errors.push("SEVGILI_0_VEYA_2_OLMALI");
   return errors;
+}
+
+export const ROLE_SET_ERROR_TEXT: Record<RoleSetError, string> = {
+  TOPLAM_UYUSMUYOR: "Rol sayısı oyuncu sayısına eşit olmalı",
+  VAMPIR_YOK: "En az 1 vampir olmalı",
+  VAMPIR_AZINLIK_DEGIL: "Vampir takımı oyuncuların yarısından az olmalı",
+  MUHTAR_EN_FAZLA_1: "En fazla 1 Muhtar olabilir",
+  KUMARBAZ_EN_FAZLA_1: "En fazla 1 Kumarbaz olabilir",
+  SEVGILI_0_VEYA_2_OLMALI: "Sevgili 0 ya da 2 olmalı",
+  NEGATIF_SAYI: "Rol sayıları geçersiz",
+};
+
+/** Lobide ayarlanan taslak: bilinen roller ve makul tam sayılar (toplam, oyun başlarken doğrulanır). */
+export function isRoleCountsDraft(value: unknown): value is RoleCounts {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  return Object.entries(value).every(([role, n]) => Object.hasOwn(ROLES, role) && Number.isInteger(n) && n >= 0 && n <= MAX_PLAYERS);
 }

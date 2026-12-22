@@ -16,6 +16,7 @@ export type ClipId =
   | "EYES_CLOSE" //         "Herkes gözünü kapatsın" (tanışma gecesi)
   | "SETUP_WAKE" //         "Herkes gözünü açsın" (tanışma gecesi sonu)
   | "NIGHT_END" //          "Herkes gözünü açsın. Gece bitti."
+  | "GAMBLE_START" //       sabah kumarı (Kumarbaz oyundaysa)
   | "CHAOS_START" //        kaos modu: gece herkes aynı anda seçer
   | "CHAOS_END" //          kaos modu: gece bitti
   | `TURN_WAKE_${SpokenTurn}` // ilk tur ("Gece başlıyor…" ardından)
@@ -27,6 +28,7 @@ export type ClipId =
 /** Anlatıcı telefonda oda kurucusunun seçtiği dosyalarla doldurulan müzik yuvaları. */
 export type MusicCue =
   | "NIGHT_AMBIENCE"
+  | "DAY_MUSIC" //        gündüz tartışması boyunca kısık sesle döner
   | "DOCTOR_THEME"
   | "ENISTE_DEATH"
   | "NIGHT_KILL" //       vampirler gece birini öldürmeyi başardı (sabah)
@@ -39,6 +41,7 @@ export type MusicCue =
 
 export const MUSIC_CUES: readonly MusicCue[] = [
   "NIGHT_AMBIENCE",
+  "DAY_MUSIC",
   "DOCTOR_THEME",
   "NIGHT_KILL",
   "VAMPIRE_DEATH",
@@ -88,23 +91,45 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   EYES_CLOSE: CLOSE_EYES,
   SETUP_WAKE: "Herkes gözünü açsın.",
   NIGHT_END: "Herkes gözünü açsın. Gece bitti.",
+  GAMBLE_START: "Kumar zamanı. Herkes tahminini yapsın.",
   CHAOS_START: "Kaos gecesi başlıyor. Herkes telefonundan seçimini yapsın.",
   CHAOS_END: "Gece bitti.",
   TURN_WAKE_VAMPIR: "Vampirler gözünü açsın.",
   TURN_WAKE_DUKTUR: "Duktuuuuur gözünü açsın.",
+  TURN_WAKE_FEDAI: "Fedai gözünü açsın.",
   TURN_WAKE_POLIS: "Polis gözünü açsın.",
   TURN_WAKE_SARHOS: "Sarhoş gözünü açsın.",
   TURN_WAKE_BEKCI: "Bekçi gözünü açsın.",
+  TURN_WAKE_FALCI: "Falcı gözünü açsın.",
+  TURN_WAKE_MEDYUM: "Medyum gözünü açsın.",
+  TURN_WAKE_DEDIKODUCU: "Dedikoducu gözünü açsın.",
+  TURN_WAKE_KAYNANA: "Kaynana gözünü açsın.",
+  TURN_WAKE_TURKUCU: "Türkücü gözünü açsın.",
+  TURN_WAKE_KELEPCECI: "Kelepçeci gözünü açsın.",
   TURN_NEXT_VAMPIR: `${CLOSE_EYES} Vampirler gözünü açsın.`,
   TURN_NEXT_DUKTUR: `${CLOSE_EYES} Duktuuuuur gözünü açsın.`,
+  TURN_NEXT_FEDAI: `${CLOSE_EYES} Fedai gözünü açsın.`,
   TURN_NEXT_POLIS: `${CLOSE_EYES} Polis gözünü açsın.`,
   TURN_NEXT_SARHOS: `${CLOSE_EYES} Sarhoş gözünü açsın.`,
   TURN_NEXT_BEKCI: `${CLOSE_EYES} Bekçi gözünü açsın.`,
+  TURN_NEXT_FALCI: `${CLOSE_EYES} Falcı gözünü açsın.`,
+  TURN_NEXT_MEDYUM: `${CLOSE_EYES} Medyum gözünü açsın.`,
+  TURN_NEXT_DEDIKODUCU: `${CLOSE_EYES} Dedikoducu gözünü açsın.`,
+  TURN_NEXT_KAYNANA: `${CLOSE_EYES} Kaynana gözünü açsın.`,
+  TURN_NEXT_TURKUCU: `${CLOSE_EYES} Türkücü gözünü açsın.`,
+  TURN_NEXT_KELEPCECI: `${CLOSE_EYES} Kelepçeci gözünü açsın.`,
   TURN_SLEEP_VAMPIR: CLOSE_EYES,
   TURN_SLEEP_DUKTUR: CLOSE_EYES,
+  TURN_SLEEP_FEDAI: CLOSE_EYES,
   TURN_SLEEP_POLIS: CLOSE_EYES,
   TURN_SLEEP_SARHOS: CLOSE_EYES,
   TURN_SLEEP_BEKCI: CLOSE_EYES,
+  TURN_SLEEP_FALCI: CLOSE_EYES,
+  TURN_SLEEP_MEDYUM: CLOSE_EYES,
+  TURN_SLEEP_DEDIKODUCU: CLOSE_EYES,
+  TURN_SLEEP_KAYNANA: CLOSE_EYES,
+  TURN_SLEEP_TURKUCU: CLOSE_EYES,
+  TURN_SLEEP_KELEPCECI: CLOSE_EYES,
 };
 
 /** TTS süresi tahmini (anlatıcıdan "bitti" haberi gelmezse kullanılır). */

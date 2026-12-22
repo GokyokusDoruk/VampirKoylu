@@ -185,3 +185,7 @@ Lobide "Kaos modu" açıksa (yalnızca oda kurucusu, oyun dışında) her gece r
 - Bekçi'nin sonucu tüm hamleler belli olunca hesaplanır. Kaos gecesinde rol şarkıları yok, yalnızca gece fonu çalar.
 - Kurallar (kısıtlar, sabah çözümü, ölüm zinciri) sıralı geceyle aynıdır.
 
+
+## 14. Gündüz tartışma müziği
+
+- `apps/web/public/audio/day_music.mp3` (`DAY_MUSIC`): tartışma boyunca %15 seviyede döner; Avcı nişan alırken susar, sonra kaldığı yerden sürer. Dosya diğer sesler gibi repoda yoktur; yoksa tartışma sessiz geçer.

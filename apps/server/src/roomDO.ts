@@ -1,9 +1,10 @@
 // Her oda kodu için bir Durable Object: bağlantılar, kalıcılık, yayın. Kurallar room.ts / @vk/engine'de.
 import { DurableObject } from "cloudflare:workers";
-import { nextDeadline, randomSeed, type ClientMessage, type Effect, type ErrorCode, type ErrorResponse, type GameEvent, type JoinResponse, type PlayerId, type ServerMessage } from "@vk/engine";
+import { nextDeadline, randomSeed, upgradeGame, type ClientMessage, type Effect, type ErrorCode, type ErrorResponse, type JoinResponse, type PlayerId, type ServerMessage } from "@vk/engine";
 import {
   createRoom,
   applyGameEvent,
+  applyPlayerAction,
   findByTokenHash,
   kickFromGame,
   joinRoom,
@@ -45,13 +46,17 @@ export const CLOSE_BAD_SESSION = 4002;
 
 export type CreateOutcome = { kind: "OK"; response: JoinResponse } | { kind: "TAKEN" } | { kind: "ERROR"; error: ErrorResponse };
 
+/** Oyunun bir sonraki son tarihi; oyun yoksa ya da kurucu beklendiği için durduysa null. */
+const runningDeadline = (room: RoomRecord) => (room.game && room.status === "IN_GAME" && room.pausedAt == null ? nextDeadline(room.game) : null);
+
 export class RoomDO extends DurableObject<Env> {
   private room: RoomRecord | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     void ctx.blockConcurrencyWhile(async () => {
-      this.room = (await ctx.storage.get<RoomRecord>("room")) ?? null;
+      const room = (await ctx.storage.get<RoomRecord>("room")) ?? null;
+      this.room = room?.game ? { ...room, game: upgradeGame(room.game) } : room;
     });
   }
 
@@ -145,10 +150,8 @@ export class RoomDO extends DurableObject<Env> {
         return this.applyStep(ws, startGame(room, playerId, Date.now(), randomSeed(), crypto.randomUUID()));
       case "PLAY_AGAIN":
         return this.apply(ws, playAgain(room, playerId));
-      case "GAME": {
-        const event = { ...msg.action, by: playerId, now: Date.now() } as GameEvent;
-        return this.applyStep(ws, applyGameEvent(room, event));
-      }
+      case "GAME":
+        return this.applyStep(ws, applyPlayerAction(room, playerId, msg.action, Date.now()));
     }
   }
 
@@ -164,7 +167,7 @@ export class RoomDO extends DurableObject<Env> {
     const room = this.room;
     if (!room) return;
     const now = Date.now();
-    const deadline = room.game && room.status === "IN_GAME" ? nextDeadline(room.game) : null;
+    const deadline = runningDeadline(room);
     if (now >= this.expiresAt(room)) {
       this.room = null;
       for (const ws of this.ctx.getWebSockets()) ws.close(CLOSE_BAD_SESSION, CLOSED_REASON);
@@ -190,7 +193,7 @@ export class RoomDO extends DurableObject<Env> {
     if (!member) return ws.close(CLOSE_BAD_SESSION, "Oturum geçersiz");
     this.closeSocketsOf(member.id, CLOSE_REPLACED, "Başka sekmeden bağlanıldı", ws);
     ws.serializeAttachment({ playerId: member.id } satisfies Attachment);
-    await this.save(markConnected(room, member.id));
+    await this.save(markConnected(room, member.id, Date.now()));
     this.send(ws, { t: "WELCOME", code: room.code, playerId: member.id });
     this.send(ws, { t: "AVATARS", avatars: Object.fromEntries(room.members.map((m) => [m.id, m.avatar])) });
     this.broadcastViews();
@@ -249,7 +252,7 @@ export class RoomDO extends DurableObject<Env> {
     const room = this.room;
     if (!room) return;
     const idleAt = this.expiresAt(room);
-    const deadline = room.game && room.status === "IN_GAME" ? nextDeadline(room.game) : null;
+    const deadline = runningDeadline(room);
     await this.ctx.storage.setAlarm(Math.max(Date.now() + 10, deadline === null ? idleAt : Math.min(deadline, idleAt)));
   }
 

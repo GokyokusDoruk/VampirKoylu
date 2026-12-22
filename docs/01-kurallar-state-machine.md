@@ -115,7 +115,7 @@ Her bakış adımı sabit süredir (öneri 10 sn) ve **erken bitmez** (§6.2).
 
 1. Sayaç biter → oylar sayılır.
 2. En çok oyu alan **tek kişi** varsa: tüm ekranlarda fotoğrafı + adı, gerilim şarkısı (`DOCTOR_THEME`) ~8 sn çalar → ardından rolü (KÜÇÜK ENİŞTE / SEVGİLİ / KÖYLÜ / VAMPİR) → DEATH_CHAIN.
-3. Eşitlik: eşit oyu alanlar (varsa "Kimse ölmesin" dahil) arasından tohumlu RNG ile biri seçilir, herkesin şansı eşittir; ekranda "OYLAR EŞİT — KURA ÇEKİLDİ" yazar. Hiç oy yoksa: "Kimse ölmedi".
+3. Eşitlik: eşit oyu alanlar (varsa "Kimse ölmesin" dahil) arasından tohumlu RNG ile biri seçilir, herkesin şansı eşittir; ekran yazıları §14'te.
 4. WIN_CHECK → "Geceye geçiliyor" → NIGHT.
 
 ### 3.6 NIGHT — sıralı turlar
@@ -229,9 +229,8 @@ Oy veremez, aksiyon alamaz, talimatları dinlemez (gözleri açık kalabilir). T
 
 Yalnızca zincir tamamen çözüldükten sonra kontrol edilir. Öncelik:
 1. Herkes ölü → **Berabere**
-2. İki Sevgili de canlı **ve** canlı sayısı ≤ eşik → **Sevgililer** (tek başına)
-3. Canlı vampir yok → **Köylüler** (Sevgililer dahil)
-4. Canlı vampir ≥ canlı vampir-olmayan → **Vampirler**. İstisna: sabah kontrolünde ertesi gündüz sarhoş olacak (ya da gündüz ortasında o gün sarhoş olan) bir vampir sayılmaz; o oy veremeyeceği için köylüler gündüz onu asabilir. Örn. 1–1, 2–2, 3–3'te vampirlerden biri sarhoşsa oyun gündüz oylamasıyla sürer; 2 vampir – 1 köylüde yine biter. Gündüz o vampir asılmazsa bir sonraki kontrolde eşitlik kuralı normal işler.
+2. Canlı vampir yok → **Köylüler** (Sevgililer dahil)
+3. Canlı vampir ≥ canlı vampir-olmayan → **Vampirler**. İstisna: sabah kontrolünde ertesi gündüz sarhoş olacak (ya da gündüz ortasında o gün sarhoş olan) bir vampir sayılmaz; o oy veremeyeceği için köylüler gündüz onu asabilir. Örn. 1–1, 2–2, 3–3'te vampirlerden biri sarhoşsa oyun gündüz oylamasıyla sürer; 2 vampir – 1 köylüde yine biter. Gündüz o vampir asılmazsa bir sonraki kontrolde eşitlik kuralı normal işler.
 
 ---
 
@@ -285,3 +284,89 @@ Açık soru kalmadı — Task 1 tamamlandı.
 - **Basılı tut:** Oyun ekranında boş bir yere basılı tutan oyuncu yalnızca kendi rolünü görür.
 - **Ölüler** telefonlarını kapatabilir (anlatıcı telefon hariç).
 - **Sesler:** Köylü ve Küçük Enişte ölüm sesleri için yuvalar; her yuvada başlangıç saniyesi ayarı; Köylü ölüm sesi bir kez, Küçük Enişte ölüm sesi iki kez çalar.
+
+---
+
+## 12. Tek dokunuş ve kurucunun rol seti (v5 — önceki bölümlerin üzerine)
+
+- **Onay yok, değiştirme yok:** Gece seçimi, gündüz oyu, Küçük Enişte ve Avcı hedefi tek dokunuşla kesinleşir. "Onayla", "Oyumu değiştir" ve seçimi geri alma kaldırıldı. (Avcı'nın "Ateş et" düğmesi kimliğini herkese gösterdiği için "Emin misin?" sorusu kaldı.)
+- **Tur bitişi:** O roldeki tüm canlı oyuncular seçince sayaç 3 sn'ye iner. Seçmeyen için aksiyon yok; hiçbir vampir seçmezse kurban rastgele.
+- **Son 10 saniye:** Henüz seçmemiş rol sahibinde (gündüz herkeste) ekranı kaplayan geri sayım çıkar; dokunuşları engellemez. Geri sayım gece başkalarına gösterilmez, yoksa ölü rolün kısa turu anlaşılır.
+- **Rol sayıları:** Kurucu lobide her rolün sayısını ayarlar; aynı özel rolden birden fazla olabilir (Sevgili 0 ya da 2). Toplam oyuncu sayısına eşit olmadan oyun başlamaz. §1'deki tablo öneri olarak gösterilir; kurucu dokunmadıysa otomatik uygulanır.
+- **Aynı rolden birden fazla:** Her oyuncunun hedefi, sonucu, "önceki gece" kısıtı ve mermisi kendine aittir. Birden fazla sarhoş birlikte duyurulur.
+- **Görseller:** Her rolün ayrı çizimi vardır (rol kartı, basılı tutma, lobi, oyun sonu). Ölünce yalnızca açıklanan kategorinin çizimi görünür (S1): Polis ölünce Köylü çizimi çıkar. Polis sonucunda Vampir / Köylü çizimi görünür.
+
+---
+
+## 13. Yeni roller (v6)
+
+| Rol | Takım | Ölünce ekranda | Gece turu | Kural |
+|---|---|---|---|---|
+| Kurt Adam | Vampir | VAMPİR (Kurt Adam olduğunu yalnızca Medyum öğrenir) | Vampirlerle birlikte | Vampirlerle tanışır ve avlanır; Polis onu Köylü görür. Vampir sayımına dahildir; Avcı onu vurursa yaşar. |
+| Muhtar (en fazla 1) | Köylü | KÖYLÜ | — | Gündüz oyu 2 sayılır ama belli olmasın diye tüm ekranlarda 1 görünür; fark yalnızca sonuçta hissedilir. |
+| Fedai | Köylü | KÖYLÜ | Evet | Seçtiği kişiye vampirler saldırırsa onun yerine ölür. Duktur hedefi koruduysa Fedai ölmez; Duktur Fedai'yi koruduysa ikisi de yaşar. Aynı kişiyi üst üste seçebilir. |
+| Falcı | Köylü | KÖYLÜ | Evet | Sırayla iki kişi seçer; aynı takımda olup olmadıklarını öğrenir. Gerçek takıma bakar: Kurt Adam vampir takımındadır, Sevgili köylü takımından sayılır. |
+| Medyum | Köylü | KÖYLÜ | Evet | Bir ölünün gerçek rolünü öğrenir. Ölen yokken turu kısa sürer. |
+| Dedikoducu | Köylü | KÖYLÜ | Evet | Seçtiği kişi ertesi gün fazladan 1 oyla başlar. Hiç kimse oy vermezse bu oy kimseyi astırmaz. |
+| Kaynana | Köylü | KÖYLÜ | Evet | Seçtiği kişi ertesi gün konuşamaz, oy verebilir. |
+
+- Dedikoducu ve Kaynana kendini ve önceki gece seçtiğini seçemez. Etkilenenler gündüz herkese gösterilir; kimin yaptığı gösterilmez.
+- **Gece sırası:** Vampirler → Duktur → Fedai → Polis → Falcı → Medyum → Sarhoş → Dedikoducu → Kaynana → Bekçi. Bekçi yeni ziyaretçileri de görür (Medyum kimseye uğramaz).
+- **Öneri:** 14 kişiden itibaren en az 1 düz köylü kalacak şekilde sırayla Muhtar, Kaynana, Fedai, Falcı, Medyum, Dedikoducu eklenir. 17 kişiden itibaren vampir takımı 2 Vampir, 1 Kurt Adam ve 1 Yarasa'dır. 20 kişi: 2 Vampir, 1 Kurt Adam, 1 Yarasa, 1 Köylü ve diğer rollerden birer tane (Sevgili 2).
+
+---
+
+## 14. Oylama sonucu yazıları
+
+"OYLAMA BİTTİ" → karar ekranı → (karar üstte kalır) "ÖLEN KİŞİ…" → ad.
+
+| Durum | Karar ekranı |
+|---|---|
+| Gerçek sayımda eşitlik | BERABERLİK VAR / "X ve Y" (kurayla biri seçilir) |
+| Ekranda eşit, Muhtar'ın ikinci oyu ayırdı | BERABERLİK YOK / "Muhtar beraberliği bozdu" |
+| Ekranda fark var, Muhtar'ın ikinci oyu eşitledi | BERABERLİK VAR / "Muhtar oyları eşitledi" / "X ve Y" |
+| Diğer | BERABERLİK YOK |
+
+"Kimse ölmesin" kazanırsa ad yerine "KİMSE ÖLMEDİ" yazar. Hiç oy yoksa karar ekranı atlanır: "KİMSE OY VERMEDİ / ÖLEN KİŞİ… / KİMSE ÖLMEDİ".
+
+---
+
+## 15. Kurucu çıkınca
+
+Oyun sırasında kurucunun bağlantısı kesilirse oyun durur: süreler donar, hamle kabul edilmez, herkeste "Oda kurucusu X çıktı — geri dönmesi bekleniyor" yazar. Kurucu dönünce (siteyi yeniden açarak ya da aynı oda kodu ve adla girerek) oyun kaldığı saniyeden sürer. Oyun sonunda da yeni oyun için kurucu beklenir; diğerleri isterse odadan ayrılabilir. Kurucu 30 dk içinde dönmez ve odada kimse kalmazsa oda kapanır.
+
+---
+
+## 16. Avcı, ölüm yazıları ve yeni roller (v7 — önceki bölümlerin üzerine)
+
+**Avcı**
+- Oyun boyunca tek mermisi vardır. Yalnızca oylama bitmeden silahını çekebilir; asılırken ya da gece ölürken ateş edemez.
+- Silahını çekince önce herkese "X AVCIYDI VE SİLAHINI DOĞRULTUYOR" yazar, sonra 20 sn içinde hedefini seçer; seçince 3 sn sayılır ve ateş edilir. Vazgeçemez; süre dolarsa mermisi boşa gider ve gündüz kaldığı yerden sürer.
+- Ateş ederse ölümler açıklanır, **bütün oylar silinir ve gündüz süresi baştan başlar**; yaşayanlar yeniden oy verir.
+- Silahını çekmeden ölen Avcı için "KÖYLÜYDÜ" yazar. Silahını çekmiş Avcı artık listede AVCI olarak görünür.
+
+**Ölüm yazıları** (gece ve gündüz aynı): vampir takımı "VAMPİRDİ", "KÜÇÜK ENİŞTEYDİ", "SEVGİLİYDİ", diğer herkes "KÖYLÜYDÜ". Sevgilinin eşi için: "Y DE SEVGİLİYDİ, AŞKINDAN ÖLDÜ".
+
+| Rol | Takım | Ölünce ekranda | Kural |
+|---|---|---|---|
+| Yarasa | Vampir | VAMPİR | Vampir turunda önce kurbana oy verir, sonra birinin gerçek rolünü öğrenir (yalnızca kendisi görür). Polis onu Vampir görür; Bekçi baktığı kişiye uğradığını görebilir. |
+| Türkücü | Köylü | KÖYLÜ | Seçtiği kişi ertesi gün yalnızca şarkı söyleyerek konuşabilir (kurala masa bakar). Kendini ve önceki gece seçtiğini seçemez. |
+| Kelepçeci | Köylü | KÖYLÜ | İki kişiyi kelepçeler. Ertesi gün ilk oy veren ikisinin de oyunu belirler; birbirlerine oy veremezler. Sarhoşun oyu yine yoktur; biri ölürse kelepçe çözülür. Önceki gece kelepçelediklerini seçemez. |
+| Kumarbaz (en fazla 1) | Tek başına | KÖYLÜ | Her sabah, tartışmadan önce bugün asılacak ve bu gece vampirlerin öldüreceği kişiyi tahmin eder. |
+
+**Kumarbaz**
+- Belli olmasın diye canlı herkes aynı ekranda tahmin yapar (en çok 20 sn, herkes bitirince 3 sn sayılır); yalnızca Kumarbaz'ınki sayılır. Kumarbaz ölse de ekran açılmaya devam eder.
+- Gereken doğru sayısı: 9 kişiye kadar 2, 10–15 kişide 3, 16–20 kişide 4 (`gambleTarget`). Sayısını rolüne bakarken görür.
+- Yaşarken hedefe ulaşırsa oyun o anda biter ve tek başına kazanır. Sayımda vampir olmayanlardandır; köylüler kazanınca kazanmış sayılmaz.
+
+**Gece sırası:** … Kaynana → Türkücü → Kelepçeci → Bekçi.
+
+---
+
+## 17. Süreler ve Sevgililer (v8 — önceki bölümlerin üzerine)
+
+- **Sevgililerin ayrı kazanma durumu yoktur**; köylülerle birlikte kazanır ya da kaybederler. Önceki bölümlerdeki "eşik" kuralı kalktı.
+- **Gündüz tartışması:** varsayılan 4 dakika. Oy verebilecek herkes oy verince ya da **kalan oylar sonucu değiştiremeyecek hâle gelince** 3 sn sayılır. İkinci durumda ekrandaki sayılara bakılır; oyunda Muhtar varsa (ölmüş olsa da) bir oy pay bırakılır ki Muhtar belli olmasın.
+- **Her hamle:** varsayılan 20 saniye; hamle tamamlanınca 3 sn sayılır. Gece rolleri (kaos gecesi dahil), kumar, Avcı'nın nişanı, Küçük Enişte'nin seçimi ve tanışma gecesindeki bakışlar için geçerlidir. Kurucu gündüz ve gece hamle sürelerini lobide değiştirebilir.
+- **Sahibi ölü rolün turu:** yine anons edilir ve her seferinde rastgele **6–10 saniye** sürer (son sayım dahil). Kaos gecesinde de ölü roller 6–10. saniyede "seçmiş" sayılır.
+- Avcı'nın ve Küçük Enişte'nin seçimi kesindir; son sayımda seçtikleri kişi yalnızca kendi ekranlarında görünür.

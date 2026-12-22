@@ -46,7 +46,7 @@ function lynch(s: GameState, target: string): GameState {
   s = until(s, dayOpen);
   for (const id of s.order) {
     const p = s.players[id]!;
-    if (p.alive && id !== target && s.day?.drunk !== id) s = ev(s, { type: "DAY_VOTE", by: id, target, now: t(s) });
+    if (p.alive && id !== target && !s.day?.drunks.includes(id)) s = ev(s, { type: "DAY_VOTE", by: id, target, now: t(s) });
   }
   return s;
 }
@@ -72,9 +72,20 @@ describe("ölüm zinciri senaryoları", () => {
     expect(viewFor(s, "k1")!.phase).toMatchObject({ revenge: { enisteId: "e", amEniste: false } });
     expect(() => ev(s, { type: "REVENGE_PICK", by: "k1", target: "v", now: t(s) })).toThrow();
     s = ev(s, { type: "REVENGE_PICK", by: "e", target: "k1", now: t(s) + 3_000 });
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // 3 sn son sayım
     expect(viewFor(s, "k2")!.phase).toMatchObject({ frame: { kind: "ENISTE_TAKES" } });
     s = until(s, (x) => x.phase.kind === "NIGHT");
     expect(s.players.k1!.death?.cause).toBe("INTIKAM");
+  });
+
+  it("Enişte seçince 3 sn sayılır; seçimi kesindir ve yalnızca kendisi görür", () => {
+    let s = until(lynch(newGame(CAST), "e"), revengeOf("e"));
+    s = ev(s, { type: "REVENGE_PICK", by: "e", target: "k1", now: t(s) + 2_000 });
+    expect(nextDeadline(s)! - t(s)).toBe(5_000);
+    expect(s.players.k1!.alive).toBe(true);
+    expect(viewFor(s, "e")!.phase).toMatchObject({ revenge: { target: "k1" } });
+    expect(viewFor(s, "k1")!.phase).toMatchObject({ revenge: { target: null } });
+    expect(() => ev(s, { type: "REVENGE_PICK", by: "e", target: "k2", now: t(s) })).toThrow("değiştiremezsin");
   });
 
   it("Z3: Enişte intikamla Sevgili'yi seçer → iki sevgili de ölür", () => {
@@ -100,7 +111,9 @@ describe("ölüm zinciri senaryoları", () => {
   it("Avcı köylüyü vurursa vicdan azabı sahnesi; Sevgili eşi için kendini öldürür sahnesi", () => {
     let s = until(newGame(CAST), dayOpen);
     s = ev(s, { type: "HUNTER_FIRE", by: "a", now: t(s) });
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
     s = ev(s, { type: "HUNTER_TARGET", by: "a", target: "k3", now: t(s) });
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // 3 sn son sayım
     const seen: string[] = [];
     let farewell: unknown;
     while (s.phase.kind === "DEATH_CHAIN") {
@@ -117,6 +130,7 @@ describe("ölüm zinciri senaryoları", () => {
   it("Z5: Avcı Enişte'yi vurur → Enişte ve Avcı ölür, sonra Enişte (ölü Avcı'yı değil) canlı birini seçer", () => {
     let s = until(newGame(CAST), dayOpen);
     s = ev(s, { type: "HUNTER_FIRE", by: "a", now: t(s) });
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
     s = ev(s, { type: "HUNTER_TARGET", by: "a", target: "e", now: t(s) });
     s = until(s, revengeOf("e"));
     expect(s.players.a!.alive).toBe(false);
@@ -131,6 +145,7 @@ describe("ölüm zinciri senaryoları", () => {
   it("Z6: Avcı Sevgili'yi vurur → Sevgili, Avcı ve partner ölür", () => {
     let s = until(newGame(CAST), dayOpen);
     s = ev(s, { type: "HUNTER_FIRE", by: "a", now: t(s) });
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
     s = ev(s, { type: "HUNTER_TARGET", by: "a", target: "l2", now: t(s) });
     s = until(s, dayOpen);
     expect(["a", "l1", "l2"].map((id) => s.players[id]!.alive)).toEqual([false, false, false]);
@@ -165,6 +180,7 @@ describe("ölüm zinciri senaryoları", () => {
     let s = until(newGame({ v: "VAMPIR", a: "AVCI", e: "KUCUK_ENISTE", k: "KOYLU" }), dayOpen);
     s = ev(s, { type: "REMOVE_PLAYER", playerId: "k", now: t(s) });
     s = ev(s, { type: "HUNTER_FIRE", by: "a", now: t(s) });
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
     s = ev(s, { type: "HUNTER_TARGET", by: "a", target: "e", now: t(s) });
     s = until(s, revengeOf("e"));
     s = ev(s, { type: "REVENGE_PICK", by: "e", target: "v", now: t(s) });
@@ -192,18 +208,12 @@ describe("kazanma önceliği (docs/01 §7)", () => {
     expect(checkWin(game({}, { v: "VAMPIR", k: "KOYLU", d: "DUKTUR", p: "POLIS" }), 0)?.winner).toBe("BERABERE");
   });
 
-  it("Sevgililer eşiğe ulaşınca vampir eşitliğinden önce kazanır", () => {
-    // 4 kişilik başlangıç → eşik 3. Kalan: v, l1, l2 → vampir 1 < 2 ama Sevgililer önce.
-    const s = game({ v: "VAMPIR", l1: "SEVGILI", l2: "SEVGILI" }, { k: "KOYLU" });
-    expect(checkWin(s, 0)).toMatchObject({ winner: "SEVGILILER", winners: ["l1", "l2"] });
+  it("Sevgililerin ayrı kazanma durumu yoktur: az kişi kalsa da oyun sürer ya da takımları kazanır", () => {
+    expect(checkWin(game({ v: "VAMPIR", l1: "SEVGILI", l2: "SEVGILI" }, { k: "KOYLU" }), 0)).toBeNull();
+    expect(checkWin(game({ l1: "SEVGILI", l2: "SEVGILI" }, { v: "VAMPIR", k: "KOYLU" }), 0)).toMatchObject({ winner: "KOYLU", winners: ["l1", "l2", "k"] });
   });
 
-  it("son vampir ölürken eşik de sağlanırsa Sevgililer kazanır", () => {
-    const s = game({ l1: "SEVGILI", l2: "SEVGILI", k: "KOYLU" }, { v: "VAMPIR" });
-    expect(checkWin(s, 0)?.winner).toBe("SEVGILILER");
-  });
-
-  it("eşik sağlanmadıysa vampirsiz köy kazanır ve Sevgililer de kazananlardadır", () => {
+  it("vampirsiz köy kazanır ve Sevgililer de kazananlardadır", () => {
     const s = game({ l1: "SEVGILI", l2: "SEVGILI", k: "KOYLU", d: "DUKTUR", p: "POLIS" }, { v: "VAMPIR", x: "KOYLU", y: "KOYLU" });
     const r = checkWin(s, 0)!;
     expect(r.winner).toBe("KOYLU");
@@ -211,11 +221,11 @@ describe("kazanma önceliği (docs/01 §7)", () => {
   });
 
   it("sarhoş vampir eşitlikte sayılmaz: 1–1, 2–2, 3–3 sürer; 2–1 biter", () => {
-    expect(checkWin(game({ v: "VAMPIR", k: "KOYLU" }, {}), 0, "v")).toBeNull();
-    expect(checkWin(game({ v: "VAMPIR", w: "VAMPIR", k: "KOYLU", k2: "KOYLU" }, {}), 0, "w")).toBeNull();
-    expect(checkWin(game({ v: "VAMPIR", w: "VAMPIR", x: "VAMPIR", k: "KOYLU", k2: "KOYLU", k3: "KOYLU" }, {}), 0, "x")).toBeNull();
-    expect(checkWin(game({ v: "VAMPIR", w: "VAMPIR", k: "KOYLU" }, {}), 0, "w")?.winner).toBe("VAMPIR");
-    expect(checkWin(game({ v: "VAMPIR", w: "VAMPIR", k: "KOYLU", k2: "KOYLU" }, {}), 0, "k")?.winner).toBe("VAMPIR");
+    expect(checkWin(game({ v: "VAMPIR", k: "KOYLU" }, {}), 0, ["v"])).toBeNull();
+    expect(checkWin(game({ v: "VAMPIR", w: "VAMPIR", k: "KOYLU", k2: "KOYLU" }, {}), 0, ["w"])).toBeNull();
+    expect(checkWin(game({ v: "VAMPIR", w: "VAMPIR", x: "VAMPIR", k: "KOYLU", k2: "KOYLU", k3: "KOYLU" }, {}), 0, ["x"])).toBeNull();
+    expect(checkWin(game({ v: "VAMPIR", w: "VAMPIR", k: "KOYLU" }, {}), 0, ["w"])?.winner).toBe("VAMPIR");
+    expect(checkWin(game({ v: "VAMPIR", w: "VAMPIR", k: "KOYLU", k2: "KOYLU" }, {}), 0, ["k"])?.winner).toBe("VAMPIR");
   });
 
   it("vampirler sayıca eşitlenince kazanır; Polis öldüyse seerDied", () => {
@@ -233,6 +243,7 @@ function playChain(s: GameState, revenge?: { by: string; target: string }): { fr
     frames.push(f);
     if (f.kind === "REVENGE" && revenge) {
       s = reduce(s, { type: "REVENGE_PICK", by: revenge.by, target: revenge.target, now: t(s) + 4_000 }).state;
+      s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // 3 sn son sayım
       continue;
     }
     s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state;
@@ -258,7 +269,7 @@ describe("ölüm açıklaması sahne sırası (masadaki akış)", () => {
     ]);
   });
 
-  it("Küçük Enişte: … → ENİŞTEYDİ → 30 sn geri sayım → yanında … Z götürdü → VEDA ETTİLER → sayı", () => {
+  it("Küçük Enişte: … → ENİŞTEYDİ → 20 sn geri sayım → yanında … Z götürdü → VEDA ETTİLER → sayı", () => {
     let s = nightKill(newGame(CAST), "e");
     const { frames } = playChain(s, { by: "e", target: "k2" });
     expect(frames).toEqual([
@@ -269,9 +280,9 @@ describe("ölüm açıklaması sahne sırası (masadaki akış)", () => {
       { kind: "ROLE", playerId: "k2", category: "KOYLU", intro: false },
       expect.objectContaining({ kind: "FAREWELL", playerIds: ["e", "k2"], vampiresLeft: 1 }),
     ]);
-    // geri sayım 30 saniye
+    // geri sayım 20 saniye
     s = until(s, revengeOf("e"));
-    expect(nextDeadline(s)! - t(s)).toBe(30_000);
+    expect(nextDeadline(s)! - t(s)).toBe(20_000);
   });
 
   it("Enişte vampiri götürürse sayı düşer; seçmezse 'götürmedi' sahnesi gelir", () => {
@@ -331,6 +342,7 @@ describe("şaşırma şarkısı", () => {
   const shoot = (target: string) => {
     let s = until(newGame(CAST), dayOpen);
     s = ev(s, { type: "HUNTER_FIRE", by: "a", now: t(s) });
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
     return ev(s, { type: "HUNTER_TARGET", by: "a", target, now: t(s) });
   };
 
@@ -338,7 +350,7 @@ describe("şaşırma şarkısı", () => {
     let s = until(shoot("k1"), roleFrame("k1"));
     const start = t(s);
     expect(musicFor(s)!.fx).toMatchObject({ cue: "SURPRISE", plays: 1, since: start + 2_300 });
-    s = until(s, roleFrame("a"));
+    s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "REMORSE");
     expect(musicFor(s)!.fx).toMatchObject({ cue: "SURPRISE", since: start + 2_300 });
   });
 

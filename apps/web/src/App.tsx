@@ -56,6 +56,18 @@ export function App() {
 
 function Room({ session, onEnd }: { session: Session; onEnd: (reason: string | null) => void }) {
   const room = useRoom(session, onEnd);
-  if (room.view?.game && room.view.status !== "LOBBY") return <GameScreen room={room} view={room.view} />;
+  if (room.conn === "replaced") {
+    return (
+      <main className="screen center">
+        <section className="card stack">
+          <p>Oyun başka bir sekmede açık.</p>
+          <button className="btn primary" onClick={room.reclaim}>
+            Burada devam et
+          </button>
+        </section>
+      </main>
+    );
+  }
+  if (room.view?.game && room.view.status !== "LOBBY") return <GameScreen room={room} view={room.view} onLeave={() => onEnd(null)} />;
   return <LobbyScreen room={room} onLeave={() => onEnd(null)} />;
 }

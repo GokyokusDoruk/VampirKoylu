@@ -1,15 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   ROLES,
+  ROLE_SET_ERROR_TEXT,
   defaultRoleCounts,
+  totalRoles,
+  validateRoleCounts,
   type ClientMessage,
   type PlayerView,
+  type RoleCounts,
   type RoleId,
   type RoomSettings,
 } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
+import { RoleArt } from "../RoleArt.tsx";
 import { unlockNarration } from "../narrator.ts";
 import { PUBLIC_ORIGIN } from "../config.ts";
 import type { RoomState } from "../useRoom.ts";
@@ -18,7 +23,7 @@ import type { RoomState } from "../useRoom.ts";
 const GRACE_MS = 2 * 60_000;
 
 interface Props {
-  room: RoomState & { send: (m: ClientMessage) => void; clearError: () => void; reclaim: () => void };
+  room: RoomState & { send: (m: ClientMessage) => void; clearError: () => void };
   onLeave: () => void;
 }
 
@@ -37,7 +42,7 @@ const mmss = (ms: number) => {
 };
 
 export function LobbyScreen({ room, onLeave }: Props) {
-  const { view, avatars, conn, error, send, clearError, reclaim } = room;
+  const { view, avatars, conn, error, send, clearError } = room;
   const now = useNow(room.clockOffset);
 
   useEffect(() => {
@@ -46,18 +51,6 @@ export function LobbyScreen({ room, onLeave }: Props) {
     return () => clearTimeout(id);
   }, [error, clearError]);
 
-  if (conn === "replaced") {
-    return (
-      <main className="screen center">
-        <section className="card stack">
-          <p>Bu oyun başka bir sekmede veya cihazda açıldı.</p>
-          <button className="btn primary" onClick={reclaim}>
-            Bu cihazda devam et
-          </button>
-        </section>
-      </main>
-    );
-  }
   if (!view) {
     return (
       <main className="screen center">
@@ -71,6 +64,8 @@ export function LobbyScreen({ room, onLeave }: Props) {
 
   const isHost = view.me.isHost;
   const count = view.players.length;
+  const custom = view.settings.customRoles;
+  const problem = count < MIN_PLAYERS ? `En az ${MIN_PLAYERS} oyuncu gerekli` : custom ? roleProblem(custom, count) : null;
   const share = async () => {
     const url = `${PUBLIC_ORIGIN}/?kod=${view.code}`;
     try {
@@ -123,7 +118,7 @@ export function LobbyScreen({ room, onLeave }: Props) {
         </ul>
       </section>
 
-      <RolePreview count={count} />
+      <RoleSetup count={count} custom={custom} editable={isHost && conn === "open"} onChange={(customRoles) => send({ t: "UPDATE_SETTINGS", settings: { customRoles } })} />
       <Settings view={view} editable={isHost} onChange={(s) => send({ t: "UPDATE_SETTINGS", settings: s })} />
 
       {error && (
@@ -136,16 +131,20 @@ export function LobbyScreen({ room, onLeave }: Props) {
         {isHost ? (
           <button
             className="btn primary big"
-            disabled={count < MIN_PLAYERS}
+            disabled={problem !== null}
             onClick={() => {
               unlockNarration(); // anlatıcı sesi bu dokunuşla açılır
               send({ t: "START_GAME" });
             }}
           >
-            {count < MIN_PLAYERS ? `En az ${MIN_PLAYERS} oyuncu gerekli` : "Oyunu Başlat"}
+            {problem ?? "Oyunu Başlat"}
           </button>
         ) : (
-          <p className="muted center-text">Oda kurucusunun oyunu başlatması bekleniyor…</p>
+          <p className="muted center-text">
+            {view.players.some((p) => p.isHost && !p.connected)
+              ? `Oda kurucusu ${view.players.find((p) => p.isHost)?.name} çıktı; geri dönmesi bekleniyor…`
+              : "Oda kurucusunun oyunu başlatması bekleniyor…"}
+          </p>
         )}
         <button
           className="btn ghost"
@@ -161,28 +160,101 @@ export function LobbyScreen({ room, onLeave }: Props) {
   );
 }
 
-function RolePreview({ count }: { count: number }) {
-  if (count < MIN_PLAYERS) return null;
-  const counts = defaultRoleCounts(count);
+const ROLE_ORDER: readonly RoleId[] = ["VAMPIR", "KURT_ADAM", "YARASA", "KOYLU", "MUHTAR", "DUKTUR", "FEDAI", "POLIS", "YEDEK_POLIS", "FALCI", "MEDYUM", "BEKCI", "SARHOS", "DEDIKODUCU", "KAYNANA", "TURKUCU", "KELEPCECI", "AVCI", "KUCUK_ENISTE", "SEVGILI", "KUMARBAZ"];
+
+/** Rol setindeki ilk sorun (yoksa null): oyun bu düzelmeden başlamaz. */
+function roleProblem(counts: RoleCounts, players: number): string | null {
+  const diff = players - totalRoles(counts);
+  if (diff > 0) return `${diff} rol eksik`;
+  if (diff < 0) return `${-diff} rol fazla`;
+  const first = validateRoleCounts(counts, players)[0];
+  return first ? ROLE_SET_ERROR_TEXT[first] : null;
+}
+
+/** Rol sayıları: kurucu ayarlar. Hiç dokunmadıysa (custom = null) oyuncu sayısına göre öneri geçerlidir. */
+function RoleSetup({ count, custom, editable, onChange }: { count: number; custom: RoleCounts | null; editable: boolean; onChange: (c: RoleCounts | null) => void }) {
+  const suggestion = defaultRoleCounts(Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, count)));
+  // Sunucu cevabı gelmeden yapılan art arda dokunuşlar kaybolmasın: değişiklikler yerel taslakta birikir.
+  const [draft, setDraft] = useState<RoleCounts | null>(custom);
+  const draftRef = useRef(draft);
+  const change = (next: RoleCounts | null) => {
+    draftRef.current = next;
+    setDraft(next);
+    onChange(next);
+  };
+  const counts = (editable ? draft : custom) ?? suggestion;
+  const step = (role: RoleId, by: number) => {
+    const base = draftRef.current ?? suggestion;
+    change({ ...base, [role]: Math.max(0, (base[role] ?? 0) + by) });
+  };
+  const automatic = (editable ? draft : custom) === null;
+  const problem = automatic || count < MIN_PLAYERS ? null : roleProblem(counts, count);
+  const shown = editable ? ROLE_ORDER : ROLE_ORDER.filter((r) => (counts[r] ?? 0) > 0);
+
   return (
     <section>
-      <h2>Bu oyundaki roller</h2>
-      <ul className="roles">
-        {(Object.entries(counts) as [RoleId, number][])
-          .filter(([, n]) => n > 0)
-          .map(([role, n]) => (
-            <li key={role} className={ROLES[role].team === "VAMPIR" ? "vamp" : ""}>
-              {ROLES[role].label}
-              {n > 1 && <b> ×{n}</b>}
+      <h2>
+        Roller {!editable && <span className="muted">(oda kurucusu ayarlar)</span>}
+      </h2>
+      <ul className="role-setup">
+        {shown.map((role) => {
+          const n = counts[role] ?? 0;
+          const by = role === "SEVGILI" ? 2 : 1; // Sevgililer çifttir
+          const max = role === "SEVGILI" ? 2 : role === "MUHTAR" || role === "KUMARBAZ" ? 1 : MAX_PLAYERS;
+          const label = ROLES[role].label;
+          return (
+            <li key={role} className={n === 0 ? "none" : ""}>
+              <RoleArt role={role} size={40} />
+              <span className="pname">{label}</span>
+              {editable && (
+                <button className="step" aria-label={`${label} azalt`} disabled={n <= 0} onClick={() => step(role, -by)}>
+                  −
+                </button>
+              )}
+              <b className="role-n">{n}</b>
+              {editable && (
+                <button className="step" aria-label={`${label} artır`} disabled={n >= max} onClick={() => step(role, by)}>
+                  +
+                </button>
+              )}
             </li>
-          ))}
+          );
+        })}
       </ul>
+      <p className={`role-total${problem ? " bad" : ""}`} role="status">
+        Toplam <b>{totalRoles(counts)}</b> rol / <b>{count}</b> oyuncu{problem ? ` — ${problem}` : ""}
+      </p>
+      {count >= MIN_PLAYERS && (
+        <div className="role-tip">
+          <p>
+            💡 <b>{count} kişi için önerimiz:</b>{" "}
+            {ROLE_ORDER.filter((r) => suggestion[r])
+              .map((r) => `${suggestion[r]} ${ROLES[r].label}`)
+              .join(", ")}
+          </p>
+          {editable && !automatic && (
+            <button className="btn small-btn" onClick={() => change(null)}>
+              Öneriyi uygula
+            </button>
+          )}
+        </div>
+      )}
+      <p className="muted small">
+        Rol çizimleri:{" "}
+        <a href="https://game-icons.net" target="_blank" rel="noreferrer">
+          game-icons.net
+        </a>{" "}
+        (Lorc, Delapouite ve diğerleri),{" "}
+        <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">
+          CC BY 3.0
+        </a>
+      </p>
     </section>
   );
 }
 
 const DAY_OPTIONS = [120_000, 180_000, 240_000, 360_000, 480_000, 600_000];
-const TURN_OPTIONS = [30_000, 45_000, 60_000, 90_000, 120_000, 180_000];
+const TURN_OPTIONS = [20_000, 30_000, 45_000, 60_000, 90_000, 120_000, 180_000];
 const fmt = (ms: number) => (ms >= 60_000 ? `${ms / 60_000} dk` : `${ms / 1000} sn`);
 
 function Settings({ view, editable, onChange }: { view: PlayerView; editable: boolean; onChange: (s: Partial<RoomSettings>) => void }) {

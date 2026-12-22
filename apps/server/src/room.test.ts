@@ -1,5 +1,6 @@
+import { nextDeadline } from "@vk/engine";
 import { describe, expect, it } from "vitest";
-import { createRoom, joinRoom, kickFromLobby, leaveRoom, markDisconnected, normalizeName, roomView, updateSettings, type RoomRecord } from "./room.ts";
+import { applyPlayerAction, createRoom, joinRoom, kickFromLobby, leaveRoom, markConnected, markDisconnected, normalizeName, roomView, updateSettings, type RoomRecord } from "./room.ts";
 
 const never = () => false;
 const always = () => true;
@@ -21,7 +22,7 @@ describe("oda kurma ve katılma", () => {
     const r = lobby();
     expect(r.hostId).toBe("host");
     expect(r.narratorId).toBe("host");
-    expect(r.settings.dayDurationMs).toBe(360_000);
+    expect(r.settings.dayDurationMs).toBe(240_000);
   });
 
   it("adı temizler ve sınırları uygular", () => {
@@ -266,3 +267,65 @@ describe("kaos modu ayarı", () => {
   });
 });
 
+
+describe("kurucunun rol sayıları", () => {
+  const four = () => add(add(add(lobby(), "p1", "Ece"), "p2", "Can"), "p3", "Ali");
+
+  it("kurucu her rolün sayısını ayarlar ve oyun o dağılımla başlar", () => {
+    const set = updateSettings(four(), "host", { customRoles: { VAMPIR: 1, DUKTUR: 2, KOYLU: 1 } });
+    if (!set.ok) throw new Error(set.message);
+    const res = startGame(set.value, "host", 0, 1, "g");
+    if (!res.ok) throw new Error(res.message);
+    expect(Object.values(res.value.room.game!.players).map((p) => p.role).sort()).toEqual(["DUKTUR", "DUKTUR", "KOYLU", "VAMPIR"]);
+  });
+
+  it("toplam tutmazsa taslak kaydedilir ama oyun başlamaz", () => {
+    const set = updateSettings(four(), "host", { customRoles: { VAMPIR: 1, KOYLU: 1 } });
+    if (!set.ok) throw new Error(set.message);
+    expect(startGame(set.value, "host", 0, 1, "g")).toMatchObject({ ok: false, message: "Rol sayısı oyuncu sayısına eşit olmalı" });
+  });
+
+  it("bilinmeyen rol ya da geçersiz sayı reddedilir; kurucu olmayan değiştiremez", () => {
+    for (const bad of [{ KRAL: 1 }, { VAMPIR: -1 }, { VAMPIR: 1.5 }, { VAMPIR: 99 }, [], "x"]) {
+      expect(updateSettings(four(), "host", { customRoles: bad as never }).ok).toBe(false);
+    }
+    expect(updateSettings(four(), "p1", { customRoles: { VAMPIR: 1 } }).ok).toBe(false);
+  });
+});
+
+describe("kurucu oyun sırasında çıkınca", () => {
+  const game = () => {
+    let r = lobby();
+    for (const id of ["b", "c", "d"]) r = add(r, id, `Ad ${id}`);
+    const res = startGame(r, "host", 1_000, 7, "g");
+    if (!res.ok) throw new Error(res.message);
+    return res.value.room;
+  };
+
+  it("oyun durur, hamle kabul edilmez; dönünce kalan süreyle sürer", () => {
+    const r = game();
+    const left = nextDeadline(r.game!)! - 5_000;
+    const paused = markDisconnected(r, "host", 5_000);
+    expect(roomView(paused, "b", (id) => id !== "host")).toMatchObject({ paused: true });
+    expect(applyPlayerAction(paused, "b", { type: "ACK_ROLE" }, 6_000)).toMatchObject({ ok: false });
+    expect(markDisconnected(paused, "b", 7_000).pausedAt).toBe(5_000);
+    expect(markConnected(paused, "b", 8_000).pausedAt).toBe(5_000); // yalnızca kurucunun dönüşü başlatır
+    const back = markConnected(paused, "host", 65_000);
+    expect(roomView(back, "b", always).paused).toBe(false);
+    expect(nextDeadline(back.game!)! - 65_000).toBe(left);
+    expect(applyPlayerAction(back, "b", { type: "ACK_ROLE" }, 66_000).ok).toBe(true);
+  });
+
+  it("başka oyuncunun kopması oyunu durdurmaz; lobide duraklama yoktur", () => {
+    expect(roomView(markDisconnected(game(), "b", 5_000), "c", always).paused).toBe(false);
+    expect(roomView(markDisconnected(lobby(), "host", 5_000), "host", always).paused).toBe(false);
+  });
+
+  it("telefon yalnızca oyuncu hamlesi gönderebilir (REMOVE_PLAYER, TICK olmaz)", () => {
+    const r = game();
+    for (const type of ["REMOVE_PLAYER", "TICK", "NARRATION_DONE"]) {
+      expect(applyPlayerAction(r, "b", { type, playerId: "c" } as never, 5_000)).toMatchObject({ ok: false });
+    }
+    expect(applyPlayerAction(r, "b", undefined, 5_000)).toMatchObject({ ok: false });
+  });
+});

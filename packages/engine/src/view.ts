@@ -1,20 +1,20 @@
 // Oyuncuya özel görünüm ve anlatıcı müziği. Başkasının rolü yalnızca kurallar izin verdiğinde görünür.
-import { decoyOptions, eligibleVoters, nightOptions, revengeOptions } from "./game.ts";
+import { betOptions, dayCounts, decoyOptions, eligibleVoters, nightOptions, revealOf, revengeOptions, voteDecided } from "./game.ts";
 import type { MusicPlan, MusicState } from "./narration.ts";
-import type { GameView, PhaseView } from "./protocol.ts";
-import { ROLES } from "./roles.ts";
-import type { GameState, NightTurnKind, PlayerId, RevealCategory, RoleId, SeerResult } from "./types.ts";
+import type { GameView, NightResult, PhaseView } from "./protocol.ts";
+import { ROLES, gambleTarget, isEvil } from "./roles.ts";
+import type { GameState, NightTurnKind, PlayerId, RevealCategory, RoleId } from "./types.ts";
 
 export interface PublicStatus {
   alive: boolean;
   revealed: RevealCategory | null;
 }
 
-/** Herkesin gördüğü canlı/ölü durumu ve ölülerin açıklanan kategorisi (S1). */
+/** Herkesin gördüğü canlı/ölü durumu, ölülerin (ve silahını çeken Avcı'nın) açıklanan kategorisi (S1). */
 export function publicStatus(state: GameState): Record<PlayerId, PublicStatus> {
   const out: Record<PlayerId, PublicStatus> = {};
   for (const p of Object.values(state.players)) {
-    out[p.id] = { alive: p.alive, revealed: p.alive ? null : ROLES[p.role].reveal };
+    out[p.id] = { alive: p.alive, revealed: !p.alive || state.huntersFired.includes(p.id) ? revealOf(state, p.id) : null };
   }
   // Ölümü şu an açıklanan oyuncunun kategorisi açıklama ekranıyla birlikte görünür; diğerleri zaten ölü.
   return out;
@@ -30,14 +30,14 @@ export function viewFor(state: GameState, playerId: PlayerId): GameView | null {
   return {
     round: state.round,
     phase: phaseView(state, playerId),
-    me: { role: me.role, alive: me.alive, knownAllies: knownAllies(state, playerId), note: state.notes?.[playerId] ?? null },
+    me: { role: me.role, alive: me.alive, knownAllies: knownAllies(state, playerId), note: state.notes?.[playerId] ?? null, gamble: me.role === "KUMARBAZ" ? { hits: state.gambleHits, need: gambleTarget(state.startingCount) } : null },
     allRoles,
   };
 }
 
 function knownAllies(state: GameState, playerId: PlayerId): PlayerId[] {
   const me = state.players[playerId]!;
-  if (me.role === "VAMPIR") return state.order.filter((id) => id !== playerId && state.players[id]!.role === "VAMPIR");
+  if (isEvil(me.role)) return state.order.filter((id) => id !== playerId && isEvil(state.players[id]!.role));
   if (me.loverId) return [me.loverId];
   return [];
 }
@@ -48,7 +48,7 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
   switch (p.kind) {
     case "SETUP": {
       let reveal: PlayerId[] | null = null;
-      if ((p.step === "VAMPIRES_LOOK" && me.role === "VAMPIR") || (p.step === "LOVERS_LOOK" && me.role === "SEVGILI")) reveal = knownAllies(state, playerId);
+      if ((p.step === "VAMPIRES_LOOK" && isEvil(me.role)) || (p.step === "LOVERS_LOOK" && me.role === "SEVGILI")) reveal = knownAllies(state, playerId);
       const look = p.step === "VAMPIRES_LOOK" || p.step === "LOVERS_LOOK";
       const acknowledged = look ? (state.lookAcks ?? []).includes(playerId) : state.acknowledged.includes(playerId);
       return { kind: "SETUP", step: p.step, endsAt: p.endsAt, acknowledged, reveal };
@@ -61,31 +61,43 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
         kind: "DAY",
         stage: p.stage,
         endsAt: p.endsAt,
+        bet:
+          p.stage === "BET" && me.alive
+            ? { options: betOptions(state, playerId), lynch: day?.bets[playerId]?.lynch ?? null, night: day?.bets[playerId]?.night ?? null }
+            : null,
         lastCall: day?.lastCall ?? false,
-        drunkId: p.stage === "DRUNK" ? (day?.drunk ?? null) : null,
+        drunkIds: p.stage === "DRUNK" ? (day?.drunks ?? []).filter((id) => state.players[id]!.alive) : [],
         canVote: open && eligible.includes(playerId) && day?.votes[playerId] === undefined,
         myVote: day?.votes[playerId] ?? null,
-        drunk: day?.drunk === playerId,
+        drunk: day?.drunks.includes(playerId) ?? false,
         votedCount: day ? eligible.filter((id) => day.votes[id] !== undefined).length : 0,
         eligibleCount: eligible.length,
+        decided: voteDecided(state),
         // Açık oylamada kim kime oy verdi herkes görür; kapalıda hiç gösterilmez.
         votes: state.config.votingMode === "OPEN" && day ? { ...day.votes } : null,
-        tally: countVotes(day?.votes ?? {}),
-        canFire: open && me.alive && me.role === "AVCI" && !state.hunterBulletUsed,
+        tally: dayCounts(state, true),
+        gossiped: [...new Set(day?.gossiped ?? [])].filter((id) => state.players[id]!.alive),
+        silenced: (day?.silenced ?? []).filter((id) => state.players[id]!.alive),
+        singers: (day?.singers ?? []).filter((id) => state.players[id]!.alive),
+        cuffs: (day?.cuffs ?? []).filter((c) => c.every((id) => state.players[id]!.alive)),
+        canFire: open && me.alive && me.role === "AVCI" && !state.huntersFired.includes(playerId),
       };
     }
     case "HUNTER_AIM":
-      return { kind: "HUNTER_AIM", endsAt: p.endsAt, hunterId: p.hunterId, amHunter: p.hunterId === playerId };
+      return { kind: "HUNTER_AIM", stage: p.stage ?? "AIM", endsAt: p.endsAt, hunterId: p.hunterId, amHunter: p.hunterId === playerId, target: p.hunterId === playerId ? (p.target ?? null) : null };
     case "VOTE_REVEAL": {
       // "Oylama bitti" ekranında sonuç henüz gönderilmez; kapalı oylamada sayılar hiç gönderilmez.
-      if (p.stage === "CLOSED") return { kind: "VOTE_REVEAL", stage: p.stage, endsAt: p.endsAt, result: { kind: "NO_VOTES" } };
+      if (p.stage === "CLOSED") return { kind: "VOTE_REVEAL", stage: p.stage, endsAt: p.endsAt, result: { kind: "NO_VOTES" }, verdict: null };
+      const verdict = p.verdict ?? null; // eski kayıtlarda yok
+      // Karar ekranında ölecek kişi henüz gönderilmez.
+      if (p.stage === "VERDICT") return { kind: "VOTE_REVEAL", stage: p.stage, endsAt: p.endsAt, result: { kind: "NO_VOTES" }, verdict };
       const r = p.result;
-      const result = state.config.votingMode === "OPEN" || r.kind === "NO_VOTES" ? r : { ...r, counts: {} };
-      return { kind: "VOTE_REVEAL", stage: p.stage, endsAt: p.endsAt, result };
+      const result = r.kind === "NO_VOTES" ? r : { ...r, counts: state.config.votingMode === "OPEN" ? dayCounts(state, true) : {} };
+      return { kind: "VOTE_REVEAL", stage: p.stage, endsAt: p.endsAt, result, verdict };
     }
     case "NIGHT": {
       const myTurnActive = p.stage === "ACT" && me.alive && ROLES[me.role].nightTurn === p.turn && state.night !== null;
-      const myTurn = myTurnActive ? { ...turnView(state, playerId, p.turn, true), needsConfirm: true } : null;
+      const myTurn = myTurnActive ? turnView(state, playerId, p.turn, true) : null;
       return { kind: "NIGHT", turn: p.turn, stage: p.stage, endsAt: p.endsAt, myTurn };
     }
     case "NIGHT_CHAOS": {
@@ -115,7 +127,7 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
         frame: p.chain.frame,
         revenge:
           p.chain.activeRevenge !== null
-            ? { enisteId: p.chain.activeRevenge, amEniste: p.chain.activeRevenge === playerId, options: revengeOptions(state) }
+            ? { enisteId: p.chain.activeRevenge, amEniste: p.chain.activeRevenge === playerId, options: revengeOptions(state), target: p.chain.activeRevenge === playerId ? (p.chain.revengeTarget ?? null) : null }
             : null,
       };
     }
@@ -139,8 +151,9 @@ export function musicFor(state: GameState): MusicPlan | null {
   });
   switch (p.kind) {
     case "DAY": {
-      // Gündüz müziği yok: yalnızca sarhoş duyurusunda onun şarkısı çalar; tartışma sessizdir.
       if (p.stage === "DRUNK") return { bed: null, fx: once("DRUNK_DAY", state.phaseStartedAt) };
+      // Tartışma müziği: konuşmayı bastırmayacak kadar kısık döngü. Avcı molasından sonra kaldığı yerden sürer.
+      if (p.stage === "OPEN") return { bed: loop("DAY_MUSIC", 0.15, state.day?.openedAt ?? state.phaseStartedAt), fx: null };
       return null;
     }
     case "NIGHT": {
@@ -176,61 +189,61 @@ export function musicFor(state: GameState): MusicPlan | null {
   }
 }
 
-/** Hedef başına oy sayısı. */
-function countVotes(votes: Record<PlayerId, PlayerId>): Record<PlayerId, number> {
-  const out: Record<PlayerId, number> = {};
-  for (const target of Object.values(votes)) out[target] = (out[target] ?? 0) + 1;
-  return out;
-}
-
 type TurnBody = {
   options: PlayerId[];
   myPick: PlayerId | null;
-  confirmed: boolean;
-  alliesConfirmed: PlayerId[];
+  /** Seçimini yaptı; artık değiştiremez. */
+  done: boolean;
   allyPicks: Record<PlayerId, PlayerId> | null;
-  result: { kind: "SEER"; target: PlayerId; result: SeerResult } | { kind: "WATCH"; target: PlayerId; seen: PlayerId | null } | null;
+  /** Falcı / Kelepçeci: ilk kişi; Yarasa: kurban oyu (ikinci seçimi bekliyor). */
+  firstPick: PlayerId | null;
+  result: NightResult | null;
 };
 
 /**
  * Gece seçim ekranının gövdesi. turn=null: rolü olmayanın sahte seçimi (kaos modu).
  * showWatch: Bekçi'nin sonucu gösterilsin mi (sıralı gecede seçer seçmez; kaosta gece sonunda).
  */
-function turnView(state: GameState, playerId: PlayerId, turn: NightTurnKind | null, showWatch: boolean): TurnBody & { needsConfirm: true } {
+function turnView(state: GameState, playerId: PlayerId, turn: NightTurnKind | null, showWatch: boolean): TurnBody {
   const night = state.night!;
-  const confirmedList = night.confirmed ?? [];
-  const confirmed = confirmedList.includes(playerId);
-  const pending = night.pending?.[playerId] ?? null;
-  if (!turn) {
-    return { options: decoyOptions(state, playerId), myPick: pending, needsConfirm: true, confirmed, alliesConfirmed: [], allyPicks: null, result: null };
-  }
-  const allyPicks =
-    turn === "VAMPIR"
-      ? Object.fromEntries(Object.entries(night.vampireVotes).filter(([v]) => v !== playerId && state.players[v]!.alive))
-      : null;
-  const recorded =
-    turn === "VAMPIR"
-      ? (night.vampireVotes[playerId] ?? null)
-      : turn === "DUKTUR"
-        ? night.protect
-        : turn === "POLIS"
-          ? (night.seer?.target ?? null)
-          : turn === "SARHOS"
-            ? night.drunk
-            : (night.watch?.target ?? null);
-  const result =
-    turn === "POLIS" && night.seer
-      ? { kind: "SEER" as const, target: night.seer.target, result: night.seer.result }
-      : turn === "BEKCI" && night.watch && showWatch
-        ? { kind: "WATCH" as const, target: night.watch.target, seen: night.watch.seen }
-        : null;
+  const done = night.done.includes(playerId);
+  if (!turn) return { options: decoyOptions(state, playerId), myPick: night.decoys[playerId] ?? null, done, allyPicks: null, firstPick: null, result: null };
+  const seer = night.seers[playerId];
+  const watch = night.watches[playerId];
+  const fortune = night.fortunes[playerId];
+  const spirit = night.spirits[playerId];
+  const scout = night.scouts[playerId];
+  const myPick = {
+    VAMPIR: night.vampireVotes[playerId],
+    TURKUCU: night.songs[playerId],
+    KELEPCECI: night.cuffs[playerId]?.[1],
+    DUKTUR: night.protects[playerId],
+    POLIS: seer?.target,
+    SARHOS: night.drunks[playerId],
+    BEKCI: watch?.target,
+    FEDAI: night.guards[playerId],
+    DEDIKODUCU: night.gossips[playerId],
+    KAYNANA: night.silences[playerId],
+    FALCI: fortune?.targets[1],
+    MEDYUM: spirit?.target,
+  }[turn];
   return {
     options: nightOptions(state, playerId),
-    myPick: turn !== "VAMPIR" && !confirmed ? pending : recorded,
-    needsConfirm: true,
-    confirmed,
-    alliesConfirmed: turn === "VAMPIR" ? confirmedList.filter((v) => v !== playerId) : [],
-    allyPicks,
-    result,
+    myPick: myPick ?? null,
+    done,
+    allyPicks:
+      turn === "VAMPIR" ? Object.fromEntries(Object.entries(night.vampireVotes).filter(([v]) => v !== playerId && state.players[v]!.alive)) : null,
+    firstPick: night.fortuneFirst[playerId] ?? (state.players[playerId]!.role === "YARASA" ? (night.vampireVotes[playerId] ?? null) : null),
+    result: seer
+      ? { kind: "SEER", ...seer }
+      : fortune
+        ? { kind: "FORTUNE", ...fortune }
+        : spirit
+          ? { kind: "SPIRIT", ...spirit }
+          : scout
+          ? { kind: "SCOUT", ...scout }
+          : watch && showWatch
+            ? { kind: "WATCH", ...watch }
+            : null,
   };
 }
