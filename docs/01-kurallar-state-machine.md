@@ -285,3 +285,14 @@ Açık soru kalmadı — Task 1 tamamlandı.
 - **Basılı tut:** Oyun ekranında boş bir yere basılı tutan oyuncu yalnızca kendi rolünü görür.
 - **Ölüler** telefonlarını kapatabilir (anlatıcı telefon hariç).
 - **Sesler:** Köylü ve Küçük Enişte ölüm sesleri için yuvalar; her yuvada başlangıç saniyesi ayarı; Köylü ölüm sesi bir kez, Küçük Enişte ölüm sesi iki kez çalar.
+
+---
+
+## 12. Tek dokunuş ve kurucunun rol seti (v5 — önceki bölümlerin üzerine)
+
+- **Onay yok, değiştirme yok:** Gece seçimi, gündüz oyu, Küçük Enişte ve Avcı hedefi tek dokunuşla kesinleşir. "Onayla", "Oyumu değiştir" ve seçimi geri alma kaldırıldı. (Avcı'nın "Ateş et" düğmesi kimliğini herkese gösterdiği için "Emin misin?" sorusu kaldı.)
+- **Tur bitişi:** O roldeki tüm canlı oyuncular seçince sayaç 3 sn'ye iner. Seçmeyen için aksiyon yok; hiçbir vampir seçmezse kurban rastgele.
+- **Son 10 saniye:** Henüz seçmemiş rol sahibinde (gündüz herkeste) ekranı kaplayan geri sayım çıkar; dokunuşları engellemez. Geri sayım gece başkalarına gösterilmez, yoksa ölü rolün kısa turu anlaşılır.
+- **Rol sayıları:** Kurucu lobide her rolün sayısını ayarlar; aynı özel rolden birden fazla olabilir (Sevgili 0 ya da 2). Toplam oyuncu sayısına eşit olmadan oyun başlamaz. §1'deki tablo öneri olarak gösterilir; kurucu dokunmadıysa otomatik uygulanır.
+- **Aynı rolden birden fazla:** Her oyuncunun hedefi, sonucu, "önceki gece" kısıtı ve mermisi kendine aittir. Birden fazla sarhoş birlikte duyurulur.
+- **Görseller:** Her rolün ayrı çizimi vardır (rol kartı, basılı tutma, lobi, oyun sonu). Ölünce yalnızca açıklanan kategorinin çizimi görünür (S1): Polis ölünce Köylü çizimi çıkar. Polis sonucunda Vampir / Köylü çizimi görünür.

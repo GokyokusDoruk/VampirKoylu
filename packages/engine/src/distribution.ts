@@ -1,3 +1,4 @@
+import { ROLES } from "./roles.ts";
 import type { RoleCounts, RoleId } from "./types.ts";
 
 export const MIN_PLAYERS = 4;
@@ -52,4 +53,18 @@ export function validateRoleCounts(counts: RoleCounts, playerCount: number): Rol
   if (get("VAMPIR") * 2 >= playerCount) errors.push("VAMPIR_AZINLIK_DEGIL");
   if (get("SEVGILI") !== 0 && get("SEVGILI") !== 2) errors.push("SEVGILI_0_VEYA_2_OLMALI");
   return errors;
+}
+
+export const ROLE_SET_ERROR_TEXT: Record<RoleSetError, string> = {
+  TOPLAM_UYUSMUYOR: "Rol sayısı oyuncu sayısına eşit olmalı",
+  VAMPIR_YOK: "En az 1 vampir olmalı",
+  VAMPIR_AZINLIK_DEGIL: "Vampirler oyuncuların yarısından az olmalı",
+  SEVGILI_0_VEYA_2_OLMALI: "Sevgili 0 ya da 2 olmalı",
+  NEGATIF_SAYI: "Rol sayıları geçersiz",
+};
+
+/** Lobide ayarlanan taslak: bilinen roller ve makul tam sayılar (toplam, oyun başlarken doğrulanır). */
+export function isRoleCountsDraft(value: unknown): value is RoleCounts {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  return Object.entries(value).every(([role, n]) => Object.hasOwn(ROLES, role) && Number.isInteger(n) && n >= 0 && n <= MAX_PLAYERS);
 }

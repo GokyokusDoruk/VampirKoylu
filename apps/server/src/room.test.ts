@@ -266,3 +266,28 @@ describe("kaos modu ayarı", () => {
   });
 });
 
+
+describe("kurucunun rol sayıları", () => {
+  const four = () => add(add(add(lobby(), "p1", "Ece"), "p2", "Can"), "p3", "Ali");
+
+  it("kurucu her rolün sayısını ayarlar ve oyun o dağılımla başlar", () => {
+    const set = updateSettings(four(), "host", { customRoles: { VAMPIR: 1, DUKTUR: 2, KOYLU: 1 } });
+    if (!set.ok) throw new Error(set.message);
+    const res = startGame(set.value, "host", 0, 1, "g");
+    if (!res.ok) throw new Error(res.message);
+    expect(Object.values(res.value.room.game!.players).map((p) => p.role).sort()).toEqual(["DUKTUR", "DUKTUR", "KOYLU", "VAMPIR"]);
+  });
+
+  it("toplam tutmazsa taslak kaydedilir ama oyun başlamaz", () => {
+    const set = updateSettings(four(), "host", { customRoles: { VAMPIR: 1, KOYLU: 1 } });
+    if (!set.ok) throw new Error(set.message);
+    expect(startGame(set.value, "host", 0, 1, "g")).toMatchObject({ ok: false, message: "Rol sayısı oyuncu sayısına eşit olmalı" });
+  });
+
+  it("bilinmeyen rol ya da geçersiz sayı reddedilir; kurucu olmayan değiştiremez", () => {
+    for (const bad of [{ KRAL: 1 }, { VAMPIR: -1 }, { VAMPIR: 1.5 }, { VAMPIR: 99 }, [], "x"]) {
+      expect(updateSettings(four(), "host", { customRoles: bad as never }).ok).toBe(false);
+    }
+    expect(updateSettings(four(), "p1", { customRoles: { VAMPIR: 1 } }).ok).toBe(false);
+  });
+});

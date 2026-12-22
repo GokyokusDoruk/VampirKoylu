@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GameError, createGame, makeConfig, nextDeadline, reduce } from "./game.ts";
+import { GameError, createGame, makeConfig, nextDeadline, reduce, upgradeGame } from "./game.ts";
 import { musicFor, viewFor } from "./view.ts";
 import type { GameEvent } from "./protocol.ts";
 import type { GameState, PlayerId, RoleId, RoomSettings } from "./types.ts";
@@ -39,9 +39,8 @@ const inTurn = (turn: string, stage = "ACT") => (s: GameState) => s.phase.kind =
 const isDay = (round: number, stage = "INTRO") => (s: GameState) => s.phase.kind === "DAY" && s.phase.round === round && s.phase.stage === stage;
 const toFirstNight = (s: GameState) => until(s, inTurn("VAMPIR"));
 const now = (s: GameState) => s.phaseStartedAt;
-/** Seçim + onay (Vampir / Duktur / Polis). */
-const pickConfirm = (s: GameState, by: string, target: string, at = now(s)) =>
-  reduce(reduce(s, { type: "NIGHT_PICK", by, target, now: at }).state, { type: "NIGHT_CONFIRM", by, now: at }).state;
+/** Tek dokunuş kesindir. */
+const choose = (s: GameState, by: string, target: string, at = now(s)) => reduce(s, { type: "NIGHT_PICK", by, target, now: at }).state;
 
 const BASIC: Record<PlayerId, RoleId> = { v: "VAMPIR", d: "DUKTUR", p: "POLIS", k: "KOYLU", s: "SARHOS", b: "BEKCI", e: "KUCUK_ENISTE" };
 
@@ -93,28 +92,26 @@ describe("gece turları", () => {
     expect(s.nightTurns).toEqual(["VAMPIR", "DUKTUR", "BEKCI"]);
   });
 
-  it("onaylanınca sayaç 3 saniyeye iner; son saniyelerde onaylanırsa süre uzamaz", () => {
+  it("seçince sayaç 3 saniyeye iner; son saniyelerde seçilirse süre uzamaz", () => {
     let s = until(toFirstNight(newGame(BASIC)), inTurn("DUKTUR"));
     const t0 = now(s);
-    s = send(s, { type: "NIGHT_PICK", by: "d", target: "k", now: t0 + 3000 }).state;
-    expect(s.phase).toMatchObject({ endsAt: t0 + 30_000 }); // onaysız seçim turu kısaltmaz
-    s = send(s, { type: "NIGHT_CONFIRM", by: "d", now: t0 + 3000 }).state;
+    s = choose(s, "d", "k", t0 + 3000);
     expect(s.phase).toMatchObject({ turn: "DUKTUR", stage: "ACT", endsAt: t0 + 6_000 });
 
     s = until(s, inTurn("POLIS"));
     const t1 = now(s);
-    s = pickConfirm(s, "p", "v", t1 + 27_000);
+    s = choose(s, "p", "v", t1 + 27_000);
     expect(s.phase).toMatchObject({ endsAt: t1 + 30_000 });
   });
 
-  it("Sarhoş ve Bekçi onaylayınca da 3 saniye sayılır", () => {
+  it("Sarhoş ve Bekçi seçince de 3 saniye sayılır", () => {
     let s = until(toFirstNight(newGame(BASIC)), inTurn("SARHOS"));
     const s0 = now(s);
-    s = pickConfirm(s, "s", "e", s0 + 100);
+    s = choose(s, "s", "e", s0 + 100);
     expect(s.phase).toMatchObject({ endsAt: s0 + 3_100 });
     s = until(s, inTurn("BEKCI"));
     const b0 = now(s);
-    s = pickConfirm(s, "b", "e", b0 + 1000);
+    s = choose(s, "b", "e", b0 + 1000);
     expect(s.phase).toMatchObject({ endsAt: b0 + 4_000 });
   });
 
@@ -138,7 +135,7 @@ describe("rol kısıtları", () => {
   it("Duktur kendini ve önceki gece koruduğunu koruyamaz", () => {
     let s = until(toFirstNight(newGame(BASIC)), inTurn("DUKTUR"));
     expect(viewFor(s, "d")!.phase).toMatchObject({ myTurn: { options: expect.not.arrayContaining(["d"]) } });
-    s = pickConfirm(s, "d", "k");
+    s = choose(s, "d", "k");
     s = until(s, isDay(2)); // gece 1 → gündüz 2
     s = until(s, inTurn("DUKTUR"));
     expect(() => send(s, { type: "NIGHT_PICK", by: "d", target: "k", now: now(s) })).toThrow("seçilemez");
@@ -150,7 +147,7 @@ describe("rol kısıtları", () => {
     s = send(s, { type: "NIGHT_PICK", by: "v", target: "k", now: now(s) }).state;
     s = until(s, inTurn("SARHOS"));
     expect(() => send(s, { type: "NIGHT_PICK", by: "s", target: "s", now: now(s) })).toThrow();
-    s = pickConfirm(s, "s", "e");
+    s = choose(s, "s", "e");
     s = until(s, isDay(2, "OPEN"));
     expect(viewFor(s, "e")!.phase).toMatchObject({ kind: "DAY", drunk: true });
     expect(viewFor(s, "k")!.phase).toMatchObject({ kind: "DAY", drunk: false });
@@ -169,7 +166,7 @@ describe("rol kısıtları", () => {
 describe("Polis ve Bekçi", () => {
   it("Polis yalnızca Vampir/Köylü görür; Sevgili Köylü görünür; sonuç yalnızca tur sürerken görünür", () => {
     let s = until(toFirstNight(newGame({ ...BASIC, k: "SEVGILI", x: "SEVGILI" })), inTurn("POLIS"));
-    s = pickConfirm(s, "p", "k");
+    s = choose(s, "p", "k");
     expect(viewFor(s, "p")!.phase).toMatchObject({ myTurn: { result: { kind: "SEER", target: "k", result: "KOYLU" } } });
     s = until(s, inTurn("SARHOS"));
     expect(viewFor(s, "p")!.phase).toMatchObject({ myTurn: null });
@@ -179,11 +176,11 @@ describe("Polis ve Bekçi", () => {
     let s = toFirstNight(newGame(BASIC));
     s = send(s, { type: "NIGHT_PICK", by: "v", target: "k", now: now(s) }).state;
     s = until(s, inTurn("BEKCI"));
-    s = pickConfirm(s, "b", "k");
+    s = choose(s, "b", "k");
     expect(viewFor(s, "b")!.phase).toMatchObject({ myTurn: { result: { kind: "WATCH", target: "k", seen: "v" } } });
 
     let t = until(toFirstNight(newGame(BASIC)), inTurn("BEKCI"));
-    t = pickConfirm(t, "b", "e");
+    t = choose(t, "b", "e");
     expect(viewFor(t, "b")!.phase).toMatchObject({ myTurn: { result: { seen: null } } });
   });
 });
@@ -204,7 +201,7 @@ describe("sabah çözümü", () => {
     let s = toFirstNight(newGame(BASIC));
     s = send(s, { type: "NIGHT_PICK", by: "v", target: "k", now: now(s) }).state;
     s = until(s, inTurn("DUKTUR"));
-    s = pickConfirm(s, "d", "k");
+    s = choose(s, "d", "k");
     s = until(s, (x) => x.phase.kind === "DAWN" && x.phase.stage === "RESULT");
     expect(viewFor(s, "k")!.phase).toMatchObject({ kind: "DAWN", doctorSaved: true, nobodyDied: false });
     expect(s.players.k!.alive).toBe(true);
@@ -214,8 +211,8 @@ describe("sabah çözümü", () => {
     let s = toFirstNight(newGame({ ...BASIC, x: "KOYLU" }));
     s = send(s, { type: "NIGHT_PICK", by: "v", target: "d", now: now(s) }).state;
     s = until(s, inTurn("DUKTUR"));
-    s = pickConfirm(s, "d", "k");
-    expect(s.night!.protect).toBe("k");
+    s = choose(s, "d", "k");
+    expect(s.night!.protects).toEqual({ d: "k" });
   });
 
   it("Sevgili ölünce partneri de üzüntüden ölür", () => {
@@ -267,13 +264,13 @@ describe("müzik", () => {
     expect(musicFor(s)!.fx).toBeNull(); // anons sırasında tur şarkısı yok
   });
 
-  it("gündüz anonsu sırasında da, tartışma açılınca da müzik yok", () => {
+  it("gündüz anonsu sırasında müzik yok; tartışma açılınca kısık müzik döner", () => {
     let s = toFirstNight(newGame(BASIC));
     s = send(s, { type: "NIGHT_PICK", by: "v", target: "k", now: now(s) }).state;
     s = until(s, isDay(2));
     expect(musicFor(s)).toBeNull();
     s = until(s, isDay(2, "OPEN"));
-    expect(musicFor(s)).toBeNull();
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "DAY_MUSIC", loop: true, volume: 0.15 }, fx: null });
   });
 
   it("sabah: önce anons (sessiz), sonra gece ölüm sesi zincir boyunca; Duktur kurtardıysa yüksek alkış", () => {
@@ -291,7 +288,7 @@ describe("müzik", () => {
     let d = toFirstNight(newGame(BASIC));
     d = send(d, { type: "NIGHT_PICK", by: "v", target: "k", now: now(d) }).state;
     d = until(d, inTurn("DUKTUR"));
-    d = pickConfirm(d, "d", "k");
+    d = choose(d, "d", "k");
     d = until(d, result);
     expect(musicFor(d)!.fx).toMatchObject({ cue: "APPLAUSE", plays: 3 });
     expect(musicFor(d)!.fx!.volume).toBeGreaterThan(1);
@@ -316,35 +313,33 @@ describe("müzik", () => {
   });
 });
 
-describe("onaylama ve rastgele kurban", () => {
-  it("Duktur seçip onaylamazsa kimseyi korumamış sayılır", () => {
+describe("tek dokunuş ve rastgele kurban", () => {
+  it("her gece rolünde seçim kesindir: başkasına da aynı kişiye de yeniden dokunulamaz", () => {
+    const cases: [string, string][] = [["VAMPIR", "v"], ["DUKTUR", "d"], ["POLIS", "p"], ["SARHOS", "s"], ["BEKCI", "b"]];
     let s = toFirstNight(newGame(BASIC));
-    s = send(s, { type: "NIGHT_PICK", by: "v", target: "k", now: now(s) }).state;
-    s = until(s, inTurn("DUKTUR"));
-    s = send(s, { type: "NIGHT_PICK", by: "d", target: "k", now: now(s) }).state;
-    s = until(s, (x) => x.phase.kind === "DAWN");
-    expect(s.phase).toMatchObject({ doctorSaved: false, deaths: [{ playerId: "k" }] });
+    for (const [turn, by] of cases) {
+      s = until(s, inTurn(turn));
+      expect(viewFor(s, by)!.phase).toMatchObject({ myTurn: { myPick: null, done: false, result: null } });
+      s = choose(s, by, "k");
+      expect(viewFor(s, by)!.phase).toMatchObject({ myTurn: { myPick: "k", done: true } });
+      expect(() => choose(s, by, "e")).toThrow("değiştiremezsin");
+      expect(() => choose(s, by, "k")).toThrow("değiştiremezsin");
+    }
   });
 
-  it("Polis onaylamazsa sonuç görmez; onaylayınca görür ve seçim değişmez", () => {
-    let s = until(toFirstNight(newGame(BASIC)), inTurn("POLIS"));
-    s = send(s, { type: "NIGHT_PICK", by: "p", target: "k", now: now(s) }).state;
-    s = send(s, { type: "NIGHT_PICK", by: "p", target: "v", now: now(s) }).state; // fikir değiştirdi
-    expect(viewFor(s, "p")!.phase).toMatchObject({ myTurn: { myPick: "v", confirmed: false, result: null } });
-    s = send(s, { type: "NIGHT_CONFIRM", by: "p", now: now(s) }).state;
-    expect(viewFor(s, "p")!.phase).toMatchObject({ myTurn: { confirmed: true, result: { target: "v", result: "VAMPIR" } } });
-    expect(() => send(s, { type: "NIGHT_PICK", by: "p", target: "k", now: now(s) })).toThrow("onayladın");
+  it("Polis seçer seçmez sonucu görür", () => {
+    const s = choose(until(toFirstNight(newGame(BASIC)), inTurn("POLIS")), "p", "v");
+    expect(viewFor(s, "p")!.phase).toMatchObject({ myTurn: { done: true, result: { target: "v", result: "VAMPIR" } } });
   });
 
-  it("tüm vampirler onaylayınca son 3 saniye başlar; biri onaylamazsa süre dolana kadar sürer", () => {
+  it("tüm vampirler seçince son 3 saniye başlar; biri seçmezse süre dolana kadar sürer", () => {
     const roles: Record<string, RoleId> = { v1: "VAMPIR", v2: "VAMPIR", a: "KOYLU", b: "KOYLU", c: "KOYLU", d: "DUKTUR", e: "POLIS" };
     let s = toFirstNight(newGame(roles));
     const t0 = now(s);
-    s = pickConfirm(s, "v1", "a", t0 + 2000);
-    s = send(s, { type: "NIGHT_PICK", by: "v2", target: "a", now: t0 + 2000 }).state;
+    s = choose(s, "v1", "a", t0 + 2000);
     expect(s.phase).toMatchObject({ endsAt: t0 + 30_000 });
-    expect(viewFor(s, "v2")!.phase).toMatchObject({ myTurn: { alliesConfirmed: ["v1"], confirmed: false } });
-    s = send(s, { type: "NIGHT_CONFIRM", by: "v2", now: t0 + 2000 }).state;
+    expect(viewFor(s, "v2")!.phase).toMatchObject({ myTurn: { allyPicks: { v1: "a" }, done: false } });
+    s = choose(s, "v2", "a", t0 + 2000);
     expect(s.phase).toMatchObject({ endsAt: t0 + 5_000 });
   });
 
@@ -356,18 +351,68 @@ describe("onaylama ve rastgele kurban", () => {
   });
 });
 
-describe("seçimi geri alma", () => {
-  it("her gece rolünde seçili kişiye tekrar dokunmak seçimi kaldırır; onay için seçim gerekir", () => {
-    const cases: [string, string, string][] = [["VAMPIR", "v", "k"], ["DUKTUR", "d", "k"], ["POLIS", "p", "k"], ["SARHOS", "s", "k"], ["BEKCI", "b", "k"]];
-    let s = toFirstNight(newGame(BASIC));
-    for (const [turn, by, target] of cases) {
-      s = until(s, inTurn(turn));
-      s = send(s, { type: "NIGHT_PICK", by, target, now: now(s) }).state;
-      expect(viewFor(s, by)!.phase).toMatchObject({ myTurn: { myPick: target, needsConfirm: true } });
-      s = send(s, { type: "NIGHT_PICK", by, target, now: now(s) }).state;
-      expect(viewFor(s, by)!.phase).toMatchObject({ myTurn: { myPick: null, result: null } });
-      expect(() => send(s, { type: "NIGHT_CONFIRM", by, now: now(s) })).toThrow("Önce birini seç");
-    }
+describe("aynı rolden birden fazla", () => {
+  const MULTI: Record<PlayerId, RoleId> = { v: "VAMPIR", d1: "DUKTUR", d2: "DUKTUR", p1: "POLIS", p2: "POLIS", s1: "SARHOS", s2: "SARHOS", b1: "BEKCI", b2: "BEKCI", a1: "AVCI", a2: "AVCI", k: "KOYLU" };
+
+  it("iki Duktur ayrı ayrı korur; tur ikisi de seçince biter; önceki gece kısıtı kişiye özeldir", () => {
+    let s = choose(toFirstNight(newGame(MULTI)), "v", "k");
+    s = until(s, inTurn("DUKTUR"));
+    const t0 = now(s);
+    s = choose(s, "d1", "k", t0 + 1000);
+    expect(s.phase).toMatchObject({ endsAt: t0 + 30_000 });
+    expect(viewFor(s, "d2")!.phase).toMatchObject({ myTurn: { done: false, myPick: null } });
+    s = choose(s, "d2", "a1", t0 + 1000);
+    expect(s.phase).toMatchObject({ endsAt: t0 + 4_000 });
+    s = until(s, (x) => x.phase.kind === "DAWN" && x.phase.stage === "RESULT");
+    expect(s.phase).toMatchObject({ doctorSaved: true });
+    s = until(s, inTurn("DUKTUR"));
+    expect(() => choose(s, "d1", "k")).toThrow("seçilemez");
+    expect(() => choose(s, "d2", "k")).not.toThrow();
+  });
+
+  it("iki Polis ve iki Bekçi yalnızca kendi sonucunu görür", () => {
+    let s = until(choose(toFirstNight(newGame(MULTI)), "v", "k"), inTurn("POLIS"));
+    s = choose(s, "p1", "v");
+    expect(viewFor(s, "p2")!.phase).toMatchObject({ myTurn: { result: null } });
+    s = choose(s, "p2", "a1");
+    expect(viewFor(s, "p1")!.phase).toMatchObject({ myTurn: { result: { target: "v", result: "VAMPIR" } } });
+    expect(viewFor(s, "p2")!.phase).toMatchObject({ myTurn: { result: { target: "a1", result: "KOYLU" } } });
+    s = until(s, inTurn("BEKCI"));
+    s = choose(choose(s, "b1", "k"), "b2", "a1");
+    expect(viewFor(s, "b1")!.phase).toMatchObject({ myTurn: { result: { target: "k", seen: "v" } } });
+    expect(viewFor(s, "b2")!.phase).toMatchObject({ myTurn: { result: { target: "a1", seen: "p2" } } });
+  });
+
+  it("iki Sarhoş iki kişiyi sarhoş eder: ikisi de duyurulur ve oy veremez", () => {
+    let s = until(choose(toFirstNight(newGame(MULTI)), "v", "k"), inTurn("SARHOS"));
+    s = until(choose(choose(s, "s1", "p1"), "s2", "a1"), isDay(2, "DRUNK"));
+    expect(viewFor(s, "b1")!.phase).toMatchObject({ drunkIds: ["p1", "a1"] });
+    s = until(s, isDay(2, "OPEN"));
+    for (const id of ["p1", "a1"]) expect(viewFor(s, id)!.phase).toMatchObject({ drunk: true, canVote: false });
+  });
+
+  it("iki Avcının ayrı mermisi vardır", () => {
+    let s = until(newGame({ ...MULTI, w: "VAMPIR", w2: "VAMPIR" }), isDay(1, "OPEN"));
+    s = send(s, { type: "HUNTER_FIRE", by: "a1", now: now(s) }).state;
+    s = send(s, { type: "HUNTER_TARGET", by: "a1", target: "w", now: now(s) }).state;
+    s = until(s, isDay(1, "OPEN"));
+    expect(viewFor(s, "a1")!.phase).toMatchObject({ canFire: false });
+    expect(viewFor(s, "a2")!.phase).toMatchObject({ canFire: true });
+  });
+});
+
+describe("eski kayıtlı oyun", () => {
+  it("güncellemeden önce başlamış oyun yeni biçime çevrilir ve sürer", () => {
+    const s = until(toFirstNight(newGame(BASIC)), inTurn("DUKTUR"));
+    const { huntersFired: _h, ...rest } = s;
+    const { protects: _p, seers: _s, drunks: _d, watches: _w, decoys: _c, done: _n, ...night } = s.night!;
+    const { drunks: _dd, ...day } = s.day!;
+    const old = { ...rest, hunterBulletUsed: true, lastProtected: "k", lastDrunk: null, day: { ...day, drunk: "e" }, night: { ...night, protect: null, seer: null, drunk: null, watch: null, confirmed: ["v"] } };
+    const up = upgradeGame({ ...old, players: { ...old.players, a: { id: "a", role: "AVCI", alive: true, death: null, loverId: null } } } as unknown as GameState);
+    expect(up).toMatchObject({ huntersFired: ["a"], lastProtected: { d: "k" }, lastDrunk: {}, day: { drunks: ["e"] }, night: { done: ["v"] } });
+    expect(() => choose(up, "d", "k")).toThrow("seçilemez");
+    expect(until(choose(up, "d", "e"), isDay(2)).phase.kind).toBe("DAY");
+    expect(upgradeGame(s)).toBe(s); // yeni biçime dokunulmaz
   });
 });
 
@@ -376,15 +421,15 @@ describe("gündüz sarhoş duyurusu", () => {
     let s = toFirstNight(newGame(BASIC));
     s = send(s, { type: "NIGHT_PICK", by: "v", target: "k", now: now(s) }).state;
     s = until(s, inTurn("SARHOS"));
-    s = pickConfirm(s, "s", "e");
+    s = choose(s, "s", "e");
     s = until(s, isDay(2));
-    expect(viewFor(s, "b")!.phase).toMatchObject({ stage: "INTRO", drunkId: null });
+    expect(viewFor(s, "b")!.phase).toMatchObject({ stage: "INTRO", drunkIds: [] });
     s = until(s, isDay(2, "DRUNK"));
-    expect(viewFor(s, "b")!.phase).toMatchObject({ stage: "DRUNK", drunkId: "e", canVote: false });
+    expect(viewFor(s, "b")!.phase).toMatchObject({ stage: "DRUNK", drunkIds: ["e"], canVote: false });
     expect(musicFor(s)).toMatchObject({ bed: null, fx: { cue: "DRUNK_DAY", plays: 1 } });
     expect(nextDeadline(s)! - now(s)).toBe(5_650);
     s = until(s, isDay(2, "OPEN"));
-    expect(musicFor(s)).toBeNull(); // sarhoş şarkısı bitince tartışma sessiz
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "DAY_MUSIC", loop: true, volume: 0.15 }, fx: null }); // şarkı bitince kısık tartışma müziği
   });
 
   it("sarhoş yoksa duyuru adımı olmaz", () => {
@@ -400,7 +445,7 @@ describe("sarhoş vampir eşitliği", () => {
     let s = toFirstNight(newGame(CAST5));
     s = send(s, { type: "NIGHT_PICK", by: "v", target: "k", now: now(s) }).state;
     s = until(s, inTurn("SARHOS"));
-    s = pickConfirm(s, "s", drunk);
+    s = choose(s, "s", drunk);
     return until(s, (x) => x.phase.kind === "GAME_OVER" || isDay(2)(x));
   };
 
@@ -467,26 +512,6 @@ describe("anons bitince sayaç ve şarkı", () => {
   });
 });
 
-describe("vampir onaydan sonra fikrini değiştirebilir", () => {
-  it("yeni hedef seçilir, onay düşer, başlayan son sayım uzamaz ve yeni hedef geçerli olur", () => {
-    let s = toFirstNight(newGame(BASIC));
-    const t0 = now(s);
-    s = pickConfirm(s, "v", "k", t0 + 1000);
-    const end = nextDeadline(s)!;
-    s = send(s, { type: "NIGHT_PICK", by: "v", target: "e", now: t0 + 3000 }).state;
-    expect(viewFor(s, "v")!.phase).toMatchObject({ myTurn: { myPick: "e", confirmed: false } });
-    expect(nextDeadline(s)).toBe(end);
-    s = until(s, inTurn("DUKTUR"));
-    expect(s.night!.vampireTarget).toBe("e");
-  });
-
-  it("diğer roller onaydan sonra değiştiremez", () => {
-    let s = until(toFirstNight(newGame(BASIC)), inTurn("DUKTUR"));
-    s = pickConfirm(s, "d", "k");
-    expect(() => send(s, { type: "NIGHT_PICK", by: "d", target: "e", now: now(s) })).toThrow("onayladın");
-  });
-});
-
 describe("ölü rolün turu canlı gibi görünür", () => {
   it("4–8 sn düşünme + 3 sn sayım sürer", () => {
     const lengths: number[] = [];
@@ -507,13 +532,13 @@ describe("ölü rolün turu canlı gibi görünür", () => {
 describe("rol notu (basılı tutunca görünen son bilgi)", () => {
   it("Polis, Duktur, Bekçi ve Vampir son bilgisini sonraki turlarda da görür", () => {
     let s = toFirstNight(newGame(BASIC));
-    s = pickConfirm(s, "v", "k");
+    s = choose(s, "v", "k");
     s = until(s, inTurn("DUKTUR"));
-    s = pickConfirm(s, "d", "e");
+    s = choose(s, "d", "e");
     s = until(s, inTurn("POLIS"));
-    s = pickConfirm(s, "p", "v");
+    s = choose(s, "p", "v");
     s = until(s, inTurn("BEKCI"));
-    s = pickConfirm(s, "b", "k");
+    s = choose(s, "b", "k");
     s = until(s, isDay(2));
     const note = (id: string) => viewFor(s, id)!.me.note;
     expect(note("v")).toMatchObject({ kind: "KILL", target: "k" });

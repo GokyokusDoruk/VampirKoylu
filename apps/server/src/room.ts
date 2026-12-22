@@ -3,9 +3,11 @@ import {
   GameError,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  ROLE_SET_ERROR_TEXT,
   assignRoles,
   createGame,
   defaultRoleCounts,
+  isRoleCountsDraft,
   makeConfig,
   musicFor,
   publicStatus,
@@ -170,6 +172,7 @@ export function updateSettings(room: RoomRecord, by: PlayerId, patch: Partial<Ro
   if (!inRange(s.nightTurnMinMs, 5_000, s.nightTurnMaxMs)) return fail("GECERSIZ_HAMLE", "En kısa tur süresi en uzun süreyi aşamaz");
   if (s.votingMode !== "OPEN" && s.votingMode !== "CLOSED") return fail("GECERSIZ_HAMLE", "Oylama tipi geçersiz");
   if (s.chaos !== undefined && typeof s.chaos !== "boolean") return fail("GECERSIZ_HAMLE", "Kaos modu ayarı geçersiz");
+  if (s.customRoles !== null && !isRoleCountsDraft(s.customRoles)) return fail("GECERSIZ_HAMLE", "Rol sayıları geçersiz");
   return ok({ ...room, settings: s });
 }
 
@@ -257,7 +260,7 @@ export function startGame(room: RoomRecord, by: PlayerId, now: Millis, seed: num
   if (ids.length < MIN_PLAYERS) return fail("GECERSIZ_HAMLE", `En az ${MIN_PLAYERS} oyuncu gerekli`);
   const counts = room.settings.customRoles ?? defaultRoleCounts(ids.length);
   const errors = validateRoleCounts(counts, ids.length);
-  if (errors.length > 0) return fail("GECERSIZ_HAMLE", `Rol seti geçersiz: ${errors.join(", ")}`);
+  if (errors.length > 0) return fail("GECERSIZ_HAMLE", errors.map((e) => ROLE_SET_ERROR_TEXT[e]).join(". "));
 
   const assignment = assignRoles(ids, counts, seed, room.forcedPolis);
   const { state, effects } = createGame({ id: gameId, playerIds: ids, assignment, config: makeConfig(room.settings), now });

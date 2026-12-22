@@ -1,6 +1,6 @@
 // Her oda kodu için bir Durable Object: bağlantılar, kalıcılık, yayın. Kurallar room.ts / @vk/engine'de.
 import { DurableObject } from "cloudflare:workers";
-import { nextDeadline, randomSeed, type ClientMessage, type Effect, type ErrorCode, type ErrorResponse, type GameEvent, type JoinResponse, type PlayerId, type ServerMessage } from "@vk/engine";
+import { nextDeadline, randomSeed, upgradeGame, type ClientMessage, type Effect, type ErrorCode, type ErrorResponse, type GameEvent, type JoinResponse, type PlayerId, type ServerMessage } from "@vk/engine";
 import {
   createRoom,
   applyGameEvent,
@@ -51,7 +51,8 @@ export class RoomDO extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     void ctx.blockConcurrencyWhile(async () => {
-      this.room = (await ctx.storage.get<RoomRecord>("room")) ?? null;
+      const room = (await ctx.storage.get<RoomRecord>("room")) ?? null;
+      this.room = room?.game ? { ...room, game: upgradeGame(room.game) } : room;
     });
   }
 

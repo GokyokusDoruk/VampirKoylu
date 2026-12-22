@@ -11,8 +11,6 @@ export type GameEvent =
   | { type: "TICK"; now: Millis }
   | { type: "ACK_ROLE"; by: PlayerId; now: Millis }
   | { type: "DAY_VOTE"; by: PlayerId; target: PlayerId; now: Millis }
-  | { type: "DAY_UNVOTE"; by: PlayerId; now: Millis }
-  | { type: "NIGHT_CONFIRM"; by: PlayerId; now: Millis }
   /** Anlatıcı telefon anonsu okumayı bitirdi. */
   | { type: "NARRATION_DONE"; clip: ClipId; now: Millis }
   | { type: "HUNTER_FIRE"; by: PlayerId; now: Millis }
@@ -64,8 +62,6 @@ export type ClientMessage =
 export type GameAction =
   | { type: "ACK_ROLE" }
   | { type: "DAY_VOTE"; target: PlayerId }
-  | { type: "DAY_UNVOTE" }
-  | { type: "NIGHT_CONFIRM" }
   | { type: "HUNTER_FIRE" }
   | { type: "HUNTER_TARGET"; target: PlayerId }
   | { type: "HUNTER_CANCEL" }
@@ -148,8 +144,8 @@ export type PhaseView =
       kind: "DAY";
       stage: "INTRO" | "DRUNK" | "OPEN";
       endsAt: Millis;
-      /** DRUNK adımında herkese duyurulan sarhoş oyuncu. */
-      drunkId: PlayerId | null;
+      /** DRUNK adımında herkese duyurulan sarhoş oyuncular. */
+      drunkIds: PlayerId[];
       lastCall: boolean;
       canVote: boolean;
       myVote: PlayerId | null;
@@ -173,11 +169,8 @@ export type PhaseView =
       myTurn: {
         options: PlayerId[];
         myPick: PlayerId | null;
-        /** Bu tur seçimin onaylanmasını gerektirir mi (Vampir, Duktur, Polis). */
-        needsConfirm: boolean;
-        confirmed: boolean;
-        /** Vampirler: onaylamış vampirler. */
-        alliesConfirmed: PlayerId[];
+        /** Seçimini yaptı; artık değiştiremez. */
+        done: boolean;
         /** Vampirler: diğer vampirlerin anlık seçimleri. */
         allyPicks: Record<PlayerId, PlayerId> | null;
         /** Polis / Bekçi sonucu — yalnızca tur sürerken (kanıt yok ilkesi). */
@@ -194,8 +187,7 @@ export type PhaseView =
         turn: NightTurnKind | null;
         options: PlayerId[];
         myPick: PlayerId | null;
-        confirmed: boolean;
-        alliesConfirmed: PlayerId[];
+        done: boolean;
         allyPicks: Record<PlayerId, PlayerId> | null;
         result: { kind: "SEER"; target: PlayerId; result: SeerResult } | { kind: "WATCH"; target: PlayerId; seen: PlayerId | null } | null;
       } | null;

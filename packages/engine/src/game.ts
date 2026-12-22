@@ -106,15 +106,47 @@ export function createGame(input: CreateGameInput): Transition {
     round: 1,
     day: null,
     night: null,
-    lastProtected: null,
-    lastDrunk: null,
-    hunterBulletUsed: false,
+    lastProtected: {},
+    lastDrunk: {},
+    huntersFired: [],
     deathSeq: 0,
     acknowledged: [],
   };
   const effects: Effect[] = [];
   enterSetup(state, "LOOK_ROLE", now, effects);
   return { state, effects };
+}
+
+/** Güncelleme sırasında süren (eski biçimde kayıtlı) oyunu yeni biçime çevirir; yeni biçime dokunmaz. */
+export function upgradeGame(saved: GameState): GameState {
+  if (Array.isArray(saved.huntersFired)) return saved;
+  type OldNight = { protect?: PlayerId | null; seer?: NightRecord["seers"][string] | null; drunk?: PlayerId | null; watch?: NightRecord["watches"][string] | null; confirmed?: PlayerId[] };
+  type Old = { hunterBulletUsed?: boolean; lastProtected?: unknown; lastDrunk?: unknown; day?: { drunk?: PlayerId | null } | null; night?: OldNight | null };
+  const state = structuredClone(saved);
+  const old = saved as unknown as Old;
+  const ofRole = (role: GamePlayer["role"]) => state.order.concat(Object.keys(state.players)).find((id) => state.players[id]?.role === role);
+  const by = <T>(role: GamePlayer["role"], value: T | null | undefined): Record<PlayerId, T> => {
+    const id = ofRole(role);
+    return id && value ? { [id]: value } : {};
+  };
+  const hunter = ofRole("AVCI");
+  state.huntersFired = old.hunterBulletUsed && hunter ? [hunter] : [];
+  state.lastProtected = by("DUKTUR", old.lastProtected as PlayerId | null);
+  state.lastDrunk = by("SARHOS", old.lastDrunk as PlayerId | null);
+  if (state.day) state.day.drunks = old.day?.drunk ? [old.day.drunk] : [];
+  if (state.night) {
+    const n = old.night ?? {};
+    state.night = {
+      ...state.night,
+      protects: by("DUKTUR", n.protect),
+      seers: by("POLIS", n.seer),
+      drunks: by("SARHOS", n.drunk),
+      watches: by("BEKCI", n.watch),
+      decoys: {},
+      done: n.confirmed ?? [],
+    };
+  }
+  return state;
 }
 
 // ── Olay işleme ──────────────────────────────────────────────────────────
@@ -141,14 +173,8 @@ export function reduce(prev: GameState, event: GameEvent): Transition {
     case "DAY_VOTE":
       dayVote(state, event.by, event.target, now, effects);
       break;
-    case "DAY_UNVOTE":
-      dayUnvote(state, event.by);
-      break;
     case "NARRATION_DONE":
       narrationDone(state, event.clip, now);
-      break;
-    case "NIGHT_CONFIRM":
-      nightConfirm(state, event.by, now);
       break;
     case "HUNTER_FIRE":
       hunterFire(state, event.by, now, effects);
@@ -193,7 +219,7 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
     case "SETUP":
       return advanceSetup(state, p.step, now, effects);
     case "DAY":
-      if (p.stage === "INTRO" && state.day!.drunk && state.players[state.day!.drunk]?.alive) {
+      if (p.stage === "INTRO" && state.day!.drunks.some((id) => state.players[id]?.alive)) {
         // Sarhoş herkese duyurulur; adım şarkı bitince kapanır.
         setPhase(state, { kind: "DAY", round: p.round, stage: "DRUNK", endsAt: now + state.config.drunkDayMs }, now);
         return;
@@ -350,8 +376,8 @@ function ackLook(state: GameState, p: Extract<Phase, { kind: "SETUP" }>, by: Pla
 function startDay(state: GameState, round: number, now: Millis, effects: Effect[]): void {
   state.round = round;
   state.nightStartedAt = null;
-  const drunk = round > 1 && state.lastDrunk && state.players[state.lastDrunk]?.alive ? state.lastDrunk : null;
-  state.day = { round, votes: {}, drunk, lastCall: false };
+  const drunks = round > 1 ? [...new Set(Object.values(state.lastDrunk))].filter((id) => state.players[id]?.alive) : [];
+  state.day = { round, votes: {}, drunks, lastCall: false };
   // Anons bitince sarhoş duyurusu / tartışma sayacı ve gündüz sesi başlar.
   setPhase(state, { kind: "DAY", round, stage: "INTRO", endsAt: now + announceTimeoutMs(state, "DAY_START") }, now);
   narrate(effects, "DAY_START");
@@ -360,7 +386,7 @@ function startDay(state: GameState, round: number, now: Millis, effects: Effect[
 /** Bugün oy kullanabilecekler: canlı ve sarhoş olmayan. */
 export function eligibleVoters(state: GameState): PlayerId[] {
   const day = state.day;
-  return state.order.filter((id) => state.players[id]!.alive && id !== day?.drunk);
+  return state.order.filter((id) => state.players[id]!.alive && !day?.drunks.includes(id));
 }
 
 function dayVote(state: GameState, by: PlayerId, target: PlayerId, now: Millis, effects: Effect[]): void {
@@ -369,20 +395,11 @@ function dayVote(state: GameState, by: PlayerId, target: PlayerId, now: Millis, 
   if (p.kind !== "DAY" || p.stage !== "OPEN" || !day) throw new GameError("Şu an oylama yok");
   const me = requirePlayer(state, by);
   if (!me.alive) throw new GameError("Ölüler oy veremez");
-  if (day.drunk === by) throw new GameError("Sarhoşsun, bugün oy kullanamazsın");
+  if (day.drunks.includes(by)) throw new GameError("Sarhoşsun, bugün oy kullanamazsın");
   if (day.votes[by] !== undefined) throw new GameError("Oyunu zaten verdin; oy geri alınamaz");
   if (target !== SKIP_VOTE && (target === by || !state.players[target]?.alive)) throw new GameError("Bu oyuncuya oy verilemez");
   day.votes[by] = target;
   checkAllVoted(state, now, effects);
-}
-
-/** "Oyumu değiştir": oy hakkı geri gelir. */
-function dayUnvote(state: GameState, by: PlayerId): void {
-  const p = state.phase;
-  const day = state.day;
-  if (p.kind !== "DAY" || p.stage !== "OPEN" || !day) throw new GameError("Şu an oylama yok");
-  if (day.votes[by] === undefined) throw new GameError("Henüz oy vermedin");
-  delete day.votes[by];
 }
 
 /** Herkes oy verdiyse sayaç son 10 saniyeye iner (S4). */
@@ -431,7 +448,7 @@ function hunterFire(state: GameState, by: PlayerId, now: Millis, effects: Effect
   if (p.kind !== "DAY" || p.stage !== "OPEN") throw new GameError("Avcı yalnızca gündüz ateş edebilir");
   const me = requirePlayer(state, by);
   if (!me.alive || me.role !== "AVCI") throw new GameError("Silahın yok");
-  if (state.hunterBulletUsed) throw new GameError("Mermin kalmadı");
+  if (state.huntersFired.includes(by)) throw new GameError("Mermin kalmadı");
   setPhase(
     state,
     { kind: "HUNTER_AIM", round: state.round, hunterId: by, endsAt: now + state.config.hunterAimMs, resumeRemainingMs: Math.max(0, p.endsAt - now) },
@@ -443,7 +460,7 @@ function hunterTarget(state: GameState, by: PlayerId, target: PlayerId, now: Mil
   const p = state.phase;
   if (p.kind !== "HUNTER_AIM" || p.hunterId !== by) throw new GameError("Şu an nişan almıyorsun");
   if (target === by || !state.players[target]?.alive) throw new GameError("Bu oyuncu vurulamaz");
-  state.hunterBulletUsed = true;
+  state.huntersFired.push(by);
   const deaths: PendingDeath[] = [{ playerId: target, cause: "AVCI_ATISI" }];
   if (ROLES[state.players[target]!.role].team !== "VAMPIR") deaths.push({ playerId: by, cause: "AVCI_BEDELI" });
   startDeathChain(state, deaths, { kind: "DAY_RESUME", remainingMs: p.resumeRemainingMs, lastCall: state.day?.lastCall ?? false }, now, effects);
@@ -481,10 +498,12 @@ function emptyNight(round: number): NightRecord {
     vampireVotes: {},
     vampireTarget: null,
     attackingVampire: null,
-    protect: null,
-    seer: null,
-    drunk: null,
-    watch: null,
+    protects: {},
+    seers: {},
+    drunks: {},
+    watches: {},
+    decoys: {},
+    done: [],
   };
 }
 
@@ -574,9 +593,9 @@ export function nightOptions(state: GameState, actor: PlayerId): PlayerId[] {
       case "VAMPIR":
         return p.role !== "VAMPIR";
       case "DUKTUR":
-        return id !== actor && id !== state.lastProtected;
+        return id !== actor && id !== state.lastProtected[actor];
       case "SARHOS":
-        return id !== actor && id !== state.lastDrunk;
+        return id !== actor && id !== state.lastDrunk[actor];
       case "POLIS":
       case "BEKCI":
         return id !== actor;
@@ -600,81 +619,57 @@ export function decoyOptions(state: GameState, by: PlayerId): PlayerId[] {
   return state.order.filter((id) => id !== by && state.players[id]!.alive);
 }
 
+/** Tek dokunuş kesindir: seçim o an kaydedilir ve değiştirilemez. */
 function nightPick(state: GameState, by: PlayerId, target: PlayerId, now: Millis): void {
-  void now;
-  const night = state.night;
-  if (!night) throw new GameError("Şu an gece seçimi yapılamaz");
-  const { turn } = actingTurn(state, by);
-  const options = turn ? nightOptions(state, by) : decoyOptions(state, by);
-  if (!options.includes(target)) throw new GameError("Bu oyuncu seçilemez");
-
-  night.confirmed ??= [];
-  night.pending ??= {};
-  if (night.confirmed.includes(by)) {
-    if (turn !== "VAMPIR") throw new GameError("Seçimini onayladın, artık değiştiremezsin");
-    // Vampir tur bitene kadar fikir değiştirebilir; başlayan son sayım uzamaz.
-    night.confirmed = night.confirmed.filter((v) => v !== by);
-  }
-
-  // Seçili kişiye bir daha dokunmak seçimi kaldırır; onaylanana kadar değiştirilebilir.
-  if (turn === "VAMPIR") {
-    if (night.vampireVotes[by] === target) delete night.vampireVotes[by];
-    else night.vampireVotes[by] = target;
-    return;
-  }
-  if (night.pending[by] === target) delete night.pending[by];
-  else night.pending[by] = target; // onaylanmazsa geçersiz (rolü olmayanın seçimi hiç işlemez)
-}
-
-/** Her gece turunda seçim onayla kesinleşir. */
-export const CONFIRM_TURNS: readonly NightTurnKind[] = ["VAMPIR", "DUKTUR", "POLIS", "SARHOS", "BEKCI"];
-
-function nightConfirm(state: GameState, by: PlayerId, now: Millis): void {
   const p = state.phase;
   const night = state.night;
-  if (!night) throw new GameError("Şu an onaylanacak seçim yok");
+  if (!night) throw new GameError("Şu an gece seçimi yapılamaz");
   const { turn, chaos } = actingTurn(state, by);
-  night.confirmed ??= [];
-  night.pending ??= {};
-  if (night.confirmed.includes(by)) return;
-  const target = turn === "VAMPIR" ? night.vampireVotes[by] : night.pending[by];
-  if (!target) throw new GameError("Önce birini seç");
-  night.confirmed.push(by);
-  if (!turn) return; // rolü olmayanın onayı yalnızca görünüş içindir
+  if (night.done.includes(by)) throw new GameError("Seçimini yaptın, artık değiştiremezsin");
+  const options = turn ? nightOptions(state, by) : decoyOptions(state, by);
+  if (!options.includes(target)) throw new GameError("Bu oyuncu seçilemez");
+  night.done.push(by);
 
-  if (turn !== "VAMPIR") {
-    state.notes ??= {};
-    if (turn === "DUKTUR") {
-      night.protect = target;
+  state.notes ??= {};
+  switch (turn) {
+    case null: // rolü olmayanın seçimi yalnızca görünüş içindir
+      night.decoys[by] = target;
+      return;
+    case "VAMPIR":
+      night.vampireVotes[by] = target;
+      break;
+    case "DUKTUR":
+      night.protects[by] = target;
       state.notes[by] = { kind: "SAVE", round: night.round, target };
+      break;
+    case "POLIS": {
+      const result = ROLES[state.players[target]!.role].seer;
+      night.seers[by] = { target, result };
+      state.notes[by] = { kind: "SEER", round: night.round, target, result };
+      break;
     }
-    if (turn === "POLIS") {
-      night.seer = { target, result: ROLES[state.players[target]!.role].seer };
-      state.notes[by] = { kind: "SEER", round: night.round, target, result: night.seer.result };
-    }
-    if (turn === "SARHOS") night.drunk = target;
-    if (turn === "BEKCI") {
+    case "SARHOS":
+      night.drunks[by] = target;
+      break;
+    case "BEKCI": {
       // Sıralı gecede hemen, kaos gecesinde tüm hamleler bitince (gece sonunda) hesaplanır.
-      night.watch = { target, seen: chaos ? null : pickVisitor(state, night, target, by) };
-      if (!chaos) state.notes[by] = { kind: "WATCH", round: night.round, target, seen: night.watch.seen };
+      const seen = chaos ? null : pickVisitor(state, night, target, by);
+      night.watches[by] = { target, seen };
+      if (!chaos) state.notes[by] = { kind: "WATCH", round: night.round, target, seen };
+      break;
     }
   }
 
-  if (chaos && p.kind === "NIGHT_CHAOS") {
-    // Tüm canlı aktif roller onaylayınca son sayım; sahibi ölü rollerin sahte süresinden önce bitmez.
+  if (p.kind === "NIGHT_CHAOS") {
+    // Tüm canlı aktif roller seçince son sayım; sahibi ölü rollerin sahte süresinden önce bitmez.
     const actors = state.order.filter((id) => state.players[id]!.alive && ROLES[state.players[id]!.role].nightTurn);
-    if (actors.every((id) => night.confirmed!.includes(id))) {
+    if (actors.every((id) => night.done.includes(id))) {
       const deadLatest = Math.max(0, ...Object.values(night.deadDoneAt ?? {}));
       p.endsAt = Math.min(p.endsAt, Math.max(now + state.config.roleLastCallMs, deadLatest));
     }
     return;
   }
-  if (p.kind !== "NIGHT") return;
-  if (turn === "VAMPIR") {
-    if (turnActors(state, "VAMPIR").every((v) => night.confirmed!.includes(v))) startLastCall(p, now, state.config.roleLastCallMs);
-    return;
-  }
-  startLastCall(p, now, state.config.roleLastCallMs);
+  if (p.kind === "NIGHT" && turnActors(state, p.turn).every((id) => night.done.includes(id))) startLastCall(p, now, state.config.roleLastCallMs);
 }
 
 /** Hamle tamamlandı: sayaç son saniyelere iner (süre zaten daha azsa uzamaz). */
@@ -710,10 +705,10 @@ function advanceChaos(state: GameState, now: Millis, effects: Effect[]): void {
     // Bekçi'nin sonucu tüm hamleler belli olunca hesaplanır.
     state.notes ??= {};
     for (const id of turnActors(state, "BEKCI")) {
-      if (night.watch && night.confirmed?.includes(id)) {
-        night.watch.seen = pickVisitor(state, night, night.watch.target, id);
-        state.notes[id] = { kind: "WATCH", round: night.round, target: night.watch.target, seen: night.watch.seen };
-      }
+      const watch = night.watches[id];
+      if (!watch) continue;
+      watch.seen = pickVisitor(state, night, watch.target, id);
+      state.notes[id] = { kind: "WATCH", round: night.round, target: watch.target, seen: watch.seen };
     }
     // Bekçi rolü oyunda varsa (canlı olsun olmasın) herkes için kısa bir sonuç ekranı: süreden ölüm anlaşılmaz.
     if (state.nightTurns.includes("BEKCI")) {
@@ -761,13 +756,12 @@ function noteKill(state: GameState, night: NightRecord, voters: PlayerId[]): voi
 /** Bekçi: hedefe bu gece gelenlerden rastgele biri (Bekçi turu en sonda olduğu için tüm ziyaretler bellidir). */
 function pickVisitor(state: GameState, night: NightRecord, target: PlayerId, watcher: PlayerId): PlayerId | null {
   const visitors: PlayerId[] = [];
-  const add = (turn: NightTurnKind, hit: boolean) => {
-    if (!hit) return;
-    for (const a of turnActors(state, turn)) if (a !== watcher && a !== target) visitors.push(a);
+  const add = (actor: PlayerId, visited: PlayerId) => {
+    if (visited === target && state.players[actor]?.alive && actor !== watcher && actor !== target) visitors.push(actor);
   };
-  add("DUKTUR", night.protect === target);
-  add("POLIS", night.seer?.target === target);
-  add("SARHOS", night.drunk === target);
+  for (const [actor, to] of Object.entries(night.protects)) add(actor, to);
+  for (const [actor, seer] of Object.entries(night.seers)) add(actor, seer.target);
+  for (const [actor, to] of Object.entries(night.drunks)) add(actor, to);
   if (night.vampireTarget === target && night.attackingVampire && night.attackingVampire !== target) {
     visitors.push(night.attackingVampire);
   }
@@ -782,10 +776,10 @@ function pickVisitor(state: GameState, night: NightRecord, target: PlayerId, wat
 function resolveDawn(state: GameState, now: Millis, effects: Effect[]): void {
   const night = state.night ?? emptyNight(state.round);
   const victim = night.vampireTarget;
-  const doctorSaved = victim !== null && night.protect === victim;
+  const doctorSaved = victim !== null && Object.values(night.protects).includes(victim);
   const deaths: PendingDeath[] = victim !== null && !doctorSaved ? [{ playerId: victim, cause: "VAMPIR" }] : [];
-  state.lastProtected = night.protect;
-  state.lastDrunk = night.drunk;
+  state.lastProtected = night.protects;
+  state.lastDrunk = night.drunks;
 
   const endClip: ClipId = state.config.chaos ? "CHAOS_END" : "NIGHT_END";
   setPhase(state, { kind: "DAWN", round: state.round, stage: "WAKE", endsAt: now + announceTimeoutMs(state, endClip), doctorSaved, deaths }, now);
@@ -974,8 +968,8 @@ function revengePick(state: GameState, by: PlayerId, target: PlayerId, now: Mill
 
 function afterChain(state: GameState, returnTo: ChainReturn, now: Millis, effects: Effect[]): void {
   // Sabah: ertesi gündüz sarhoş olacak kişi; gündüz ortası (Avcı): o günün sarhoşu; linçten sonra gündüz bitti.
-  const drunk = returnTo.kind === "AFTER_DAWN" ? state.lastDrunk : returnTo.kind === "DAY_RESUME" ? (state.day?.drunk ?? null) : null;
-  const result = checkWin(state, now, drunk ?? null);
+  const drunks = returnTo.kind === "AFTER_DAWN" ? Object.values(state.lastDrunk) : returnTo.kind === "DAY_RESUME" ? (state.day?.drunks ?? []) : [];
+  const result = checkWin(state, now, drunks);
   if (result) return endGame(state, result, now, effects);
   switch (returnTo.kind) {
     case "AFTER_DAWN":
@@ -1003,10 +997,10 @@ function removePlayer(state: GameState, playerId: PlayerId, now: Millis, effects
 
 /** docs/01 §7 — yalnızca zincir tamamen çözüldükten sonra çağrılır. */
 /**
- * @param drunk Bir sonraki (ya da süren) gündüz oy veremeyecek oyuncu. Bu bir vampirse eşitlik
+ * @param drunks Bir sonraki (ya da süren) gündüz oy veremeyecek oyuncular. Bunlardan vampir olanlar eşitlik
  * hesabında sayılmaz: köylüler o gündüz oy çokluğuyla vampiri asabilir, oyun sürer.
  */
-export function checkWin(state: GameState, now: Millis, drunk: PlayerId | null = null): GameResult | null {
+export function checkWin(state: GameState, now: Millis, drunks: readonly PlayerId[] = []): GameResult | null {
   const all = Object.values(state.players);
   const alive = all.filter((p) => p.alive);
   const seerDied = all.some((p) => p.role === "POLIS" && !p.alive);
@@ -1019,8 +1013,8 @@ export function checkWin(state: GameState, now: Millis, drunk: PlayerId | null =
   }
   const vampires = alive.filter((p) => ROLES[p.role].team === "VAMPIR").length;
   if (vampires === 0) return result("KOYLU", all.filter((p) => ROLES[p.role].team === "KOYLU").map((p) => p.id));
-  const drunkVampire = drunk !== null && alive.some((p) => p.id === drunk && ROLES[p.role].team === "VAMPIR") ? 1 : 0;
-  if (vampires - drunkVampire >= alive.length - vampires) return result("VAMPIR", all.filter((p) => ROLES[p.role].team === "VAMPIR").map((p) => p.id));
+  const drunkVampires = alive.filter((p) => drunks.includes(p.id) && ROLES[p.role].team === "VAMPIR").length;
+  if (vampires - drunkVampires >= alive.length - vampires) return result("VAMPIR", all.filter((p) => ROLES[p.role].team === "VAMPIR").map((p) => p.id));
   return null;
 }
 

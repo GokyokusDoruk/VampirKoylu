@@ -31,8 +31,6 @@ function until(state: GameState, pred: (s: GameState) => boolean, max = 300): Ga
 const t = (s: GameState) => s.phaseStartedAt;
 const chaosAct = (s: GameState) => s.phase.kind === "NIGHT_CHAOS" && s.phase.stage === "ACT";
 const pick = (s: GameState, by: string, target: string, now = t(s)) => reduce(s, { type: "NIGHT_PICK", by, target, now }).state;
-const confirm = (s: GameState, by: string, now = t(s)) => reduce(s, { type: "NIGHT_CONFIRM", by, now }).state;
-const pc = (s: GameState, by: string, target: string, now = t(s)) => confirm(pick(s, by, target, now), by, now);
 
 const ROLES7: Record<PlayerId, RoleId> = { v: "VAMPIR", d: "DUKTUR", p: "POLIS", s: "SARHOS", b: "BEKCI", k: "KOYLU", e: "KUCUK_ENISTE" };
 
@@ -58,59 +56,55 @@ describe("kaos gecesi", () => {
   it("tüm roller aynı pencerede, sırasız seçer; sonuç sıralı geceyle aynıdır", () => {
     let s = toChaosAct(newGame(ROLES7));
     // Bekçi ve Polis, vampirden önce de seçebilir
-    s = pc(s, "b", "k");
-    s = pc(s, "p", "v");
-    s = pc(s, "d", "k"); // Duktur kurbanı koruyacak
-    s = pc(s, "s", "e");
-    s = pc(s, "v", "k"); // vampir köylüyü seçti
+    s = pick(s, "b", "k");
+    s = pick(s, "p", "v");
+    s = pick(s, "d", "k"); // Duktur kurbanı koruyacak
+    s = pick(s, "s", "e");
+    s = pick(s, "v", "k"); // vampir köylüyü seçti
     s = until(s, (x) => x.phase.kind === "DAWN" && x.phase.stage === "RESULT");
     expect(s.phase).toMatchObject({ doctorSaved: true, deaths: [] });
-    expect(s.lastDrunk).toBe("e");
-    expect(s.lastProtected).toBe("k");
+    expect(s.lastDrunk).toEqual({ s: "e" });
+    expect(s.lastProtected).toEqual({ d: "k" });
   });
 
-  it("canlı aktif roller onaylayınca 3 sn sayılır; biri onaylamazsa pencere dolana kadar sürer", () => {
+  it("canlı aktif roller seçince 3 sn sayılır; biri seçmezse pencere dolana kadar sürer", () => {
     let s = toChaosAct(newGame(ROLES7));
     const t0 = t(s);
     const end = t0 + 45_000;
-    for (const [by, tg] of [["d", "k"], ["p", "v"], ["s", "e"], ["v", "k"]] as const) s = pc(s, by, tg, t0 + 2000);
+    for (const [by, tg] of [["d", "k"], ["p", "v"], ["s", "e"], ["v", "k"]] as const) s = pick(s, by, tg, t0 + 2000);
     expect(s.phase).toMatchObject({ endsAt: end }); // Bekçi henüz seçmedi
-    s = pc(s, "b", "k", t0 + 9000);
+    s = pick(s, "b", "k", t0 + 9000);
     expect(s.phase).toMatchObject({ endsAt: t0 + 12_000 });
   });
 
   it("rolü olmayanlar sahte seçim yapabilir ama hiçbir etkisi olmaz ve bitişi geciktirmez", () => {
     let s = toChaosAct(newGame(ROLES7));
     const t0 = t(s);
-    s = pc(s, "k", "v", t0 + 1000);
-    s = pc(s, "e", "d", t0 + 1000);
-    expect(s.night).toMatchObject({ protect: null, seer: null, drunk: null, watch: null, vampireTarget: null });
+    s = pick(s, "k", "v", t0 + 1000);
+    s = pick(s, "e", "d", t0 + 1000);
+    expect(s.night).toMatchObject({ protects: {}, seers: {}, drunks: {}, watches: {}, vampireTarget: null });
     expect(s.night!.vampireVotes).toEqual({});
-    for (const [by, tg] of [["d", "k"], ["p", "v"], ["s", "e"], ["v", "k"], ["b", "k"]] as const) s = pc(s, by, tg, t0 + 2000);
-    expect(s.phase).toMatchObject({ endsAt: t0 + 5000 }); // sahte onaylar beklenmedi
+    for (const [by, tg] of [["d", "k"], ["p", "v"], ["s", "e"], ["v", "k"], ["b", "k"]] as const) s = pick(s, by, tg, t0 + 2000);
+    expect(s.phase).toMatchObject({ endsAt: t0 + 5000 }); // sahte seçimler beklenmedi
   });
 
-  it("seçili kişiye tekrar dokunmak seçimi kaldırır; onaydan sonra rol değişmez (vampir değiştirebilir)", () => {
+  it("seçim kesindir: vampir dahil kimse değiştiremez", () => {
     let s = toChaosAct(newGame(ROLES7));
-    s = pick(s, "d", "k");
-    expect(viewFor(s, "d")!.phase).toMatchObject({ myTurn: { myPick: "k", confirmed: false } });
-    s = pick(s, "d", "k");
-    expect(viewFor(s, "d")!.phase).toMatchObject({ myTurn: { myPick: null } });
-    s = pc(s, "d", "k");
-    expect(() => pick(s, "d", "p")).toThrow("onayladın");
-    s = pc(s, "v", "k");
-    s = pick(s, "v", "e"); // vampir fikrini değiştirir
-    expect(viewFor(s, "v")!.phase).toMatchObject({ myTurn: { myPick: "e", confirmed: false } });
+    for (const [by, tg] of [["d", "k"], ["v", "k"], ["k", "e"]] as const) {
+      s = pick(s, by, tg);
+      expect(viewFor(s, by)!.phase).toMatchObject({ myTurn: { myPick: tg, done: true } });
+      expect(() => pick(s, by, "p")).toThrow("değiştiremezsin");
+    }
   });
 
   it("Bekçi sonucu gece sonunda hesaplanır: önce seçim penceresinde görünmez, sonuç ekranında görünür", () => {
     let s = toChaosAct(newGame(ROLES7));
-    s = pc(s, "b", "k");
-    expect(viewFor(s, "b")!.phase).toMatchObject({ stage: "ACT", myTurn: { confirmed: true, result: null } });
-    s = pc(s, "v", "k");
-    s = pc(s, "d", "k");
-    s = pc(s, "p", "v");
-    s = pc(s, "s", "e");
+    s = pick(s, "b", "k");
+    expect(viewFor(s, "b")!.phase).toMatchObject({ stage: "ACT", myTurn: { done: true, result: null } });
+    s = pick(s, "v", "k");
+    s = pick(s, "d", "k");
+    s = pick(s, "p", "v");
+    s = pick(s, "s", "e");
     s = until(s, (x) => x.phase.kind === "NIGHT_CHAOS" && x.phase.stage === "RESULT");
     // k'ya vampir ve Duktur geldi: Bekçi ikisinden birinin adını görür
     const view = viewFor(s, "b")!.phase;
@@ -125,7 +119,7 @@ describe("kaos gecesi", () => {
     s = reduce(s, { type: "REMOVE_PLAYER", playerId: "b", now: t(s) }).state; // Bekçi geceden önce ölmüş
     s = toChaosAct(s);
     const t0 = t(s);
-    for (const [by, tg] of [["d", "k"], ["p", "v"], ["s", "e"], ["v", "k"]] as const) s = pc(s, by, tg, t0 + 1000);
+    for (const [by, tg] of [["d", "k"], ["p", "v"], ["s", "e"], ["v", "k"]] as const) s = pick(s, by, tg, t0 + 1000);
     const dead = s.night!.deadDoneAt!.BEKCI!;
     expect(dead - t0).toBeGreaterThanOrEqual(4_000);
     expect(dead - t0).toBeLessThanOrEqual(8_000);
@@ -152,7 +146,7 @@ describe("kaos gecesi", () => {
     let s = toChaosAct(newGame(ROLES7));
     s = until(s, (x) => x.phase.kind === "DAWN" && x.phase.stage === "WAKE");
     expect(s.night!.vampireTarget).not.toBeNull();
-    expect(s.night!.protect).toBeNull();
+    expect(s.night!.protects).toEqual({});
   });
 
   it("sabah anonsu 'Gece bitti' (kaos) ve gündüz normal başlar", () => {

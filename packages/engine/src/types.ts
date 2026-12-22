@@ -113,10 +113,10 @@ export const SKIP_VOTE = "__SKIP__";
 
 export interface DayState {
   round: number;
-  /** oyVeren → hedef. Oy geri alınamaz; yalnızca Avcı atışıyla iade edilir. */
+  /** oyVeren → hedef. Tek dokunuş kesindir; oy yalnızca Avcı atışıyla iade edilir. */
   votes: Record<PlayerId, PlayerId>;
-  /** Bu gündüz oy kullanamayan (sarhoş) oyuncu. */
-  drunk: PlayerId | null;
+  /** Bu gündüz oy kullanamayan (sarhoş) oyuncular. */
+  drunks: PlayerId[];
   lastCall: boolean;
   /** Tartışma sayacının ilk açıldığı an (gündüz giriş sesi buradan çalar). */
   openedAt?: Millis;
@@ -132,19 +132,20 @@ export type VoteResult =
 
 export interface NightRecord {
   round: number;
-  /** vampir → hedef. Tur boyunca değiştirilebilir (S3). */
+  /** vampir → hedef. Tek dokunuş kesindir. */
   vampireVotes: Record<PlayerId, PlayerId>;
   vampireTarget: PlayerId | null;
   /** Bekçi için "ziyaretçi" sayılan vampir. */
   attackingVampire: PlayerId | null;
-  protect: PlayerId | null;
-  seer: { target: PlayerId; result: SeerResult } | null;
-  drunk: PlayerId | null;
-  watch: { target: PlayerId; seen: PlayerId | null } | null;
-  /** Vampir dışındaki rollerin onaylanmamış seçimi. */
-  pending?: Record<PlayerId, PlayerId>;
-  /** Seçimini onaylayanlar (Vampir, Duktur, Polis). */
-  confirmed?: PlayerId[];
+  // Aynı rolden birden fazla olabilir: kayıtlar seçimi yapan oyuncuya göre tutulur.
+  protects: Record<PlayerId, PlayerId>;
+  seers: Record<PlayerId, { target: PlayerId; result: SeerResult }>;
+  drunks: Record<PlayerId, PlayerId>;
+  watches: Record<PlayerId, { target: PlayerId; seen: PlayerId | null }>;
+  /** Kaos gecesinde rolü olmayanların sahte seçimi (yalnızca görünüş). */
+  decoys: Record<PlayerId, PlayerId>;
+  /** Seçimini yapanlar; seçim kesindir. */
+  done: PlayerId[];
   /** Kaos gecesi: sahibi ölü rollerin sahte "tamamlanma" anı (süreden ölüm anlaşılmasın). */
   deadDoneAt?: Record<string, Millis>;
 }
@@ -276,10 +277,11 @@ export interface GameState {
   night: NightRecord | null;
   /** Her oyuncunun en son aldığı rol bilgisi (eski kayıtlarda yok). */
   notes?: Record<PlayerId, InfoNote>;
-  /** "Üst üste aynı kişi" kısıtları için önceki gecenin hedefleri. */
-  lastProtected: PlayerId | null;
-  lastDrunk: PlayerId | null;
-  hunterBulletUsed: boolean;
+  /** "Üst üste aynı kişi" kısıtları için önceki gecenin hedefleri (seçen → hedef). */
+  lastProtected: Record<PlayerId, PlayerId>;
+  lastDrunk: Record<PlayerId, PlayerId>;
+  /** Mermisini kullanan Avcılar. */
+  huntersFired: PlayerId[];
   deathSeq: number;
   /** Rol setini görmüş oyuncular (tanışma gecesi "Gördüm"). */
   acknowledged: PlayerId[];

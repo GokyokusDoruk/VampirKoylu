@@ -17,9 +17,6 @@ for (const name of ["Ece", "Can", "İpek", "Mert", "Selin", "Deniz", "Zeynep"].s
     const ph = m.view.game.phase;
     if (ph.kind === "SETUP" && ph.step === "LOOK_ROLE" && !ph.acknowledged) { roles[name] = { role: m.view.game.me.role, id: m.view.me.id }; console.log(name, "rol:", m.view.game.me.role); w.send(JSON.stringify({ t: "GAME", action: { type: "ACK_ROLE" } })); }
     if (ph.kind === "SETUP" && ph.reveal && !ph.acknowledged) w.send(JSON.stringify({ t: "GAME", action: { type: "ACK_ROLE" } }));
-    if ((ph.kind === "NIGHT" || (ph.kind === "NIGHT_CHAOS" && ph.stage === "ACT")) && ph.myTurn && (ph.kind === "NIGHT_CHAOS" || ph.myTurn.needsConfirm) && ph.myTurn.myPick && !ph.myTurn.confirmed) {
-      setTimeout(() => w.send(JSON.stringify({ t: "GAME", action: { type: "NIGHT_CONFIRM" } })), 1500);
-    }
     if ((ph.kind === "NIGHT" || (ph.kind === "NIGHT_CHAOS" && ph.stage === "ACT")) && ph.myTurn && !ph.myTurn.myPick) {
       const target = ph.myTurn.options[0]; console.log(name, ph.turn, "→ seçiyor", target?.slice(0, 6));
       w.send(JSON.stringify({ t: "GAME", action: { type: "NIGHT_PICK", target } }));

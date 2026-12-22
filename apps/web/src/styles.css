@@ -286,14 +286,11 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .small-btn { min-height: 34px; padding: 6px 10px; font-size: 12px; }
 
 /* Gündüz oylaması ve Avcı */
-.banner.last-call { background: var(--blood); color: #fff; font-weight: 800; letter-spacing: .06em; animation: pulse 1s ease-in-out infinite; }
 .vote-list li { padding: 0; }
 .row-btn { flex: 1; display: flex; align-items: center; gap: 12px; padding: 8px 10px; background: none; border: 0; text-align: left; cursor: pointer; min-width: 0; }
 .row-btn:disabled { cursor: default; }
-.vote-list li.selected { border-color: var(--moon); background: #2a1d33; }
 .vote-list li.voted { border-color: var(--blood2); }
 .voters { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
-.sticky-bottom { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); box-shadow: 0 8px 30px rgba(0, 0, 0, .6); }
 .btn.fire { background: #2b1a0c; border-color: #8a5a1c; color: #f0b25a; }
 .btn.fire.armed { background: #8a1c1c; border-color: #ff5a5a; color: #fff; animation: pulse .8s ease-in-out infinite; }
 .tally { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
@@ -309,7 +306,7 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .eyes-closed .moon { animation: breathe 5s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: .45; transform: scale(.96); } }
 @media (prefers-reduced-motion: reduce) {
-  .phase-fade, .eyes-closed .moon, .banner.last-call, .btn.fire.armed, .pulse { animation: none; }
+  .phase-fade, .eyes-closed .moon, .btn.fire.armed, .pulse { animation: none; }
 }
 
 /* Ölüm açıklaması sahneleri */
@@ -345,9 +342,6 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .pick .ally { display: block; line-height: 1.25; font-weight: 700; }
 .pick .ally.mine { color: var(--moon); }
 
-/* Sabit alt düğme: pasifken de opak kalsın, arkasındaki liste yazıları sızmasın */
-.btn.sticky-bottom:disabled { opacity: 1; background: #3a1620; border-color: var(--line); color: #b9a9ad; }
-.btn.sticky-bottom { z-index: 2; }
 .role-only-note { margin: 4px auto 0; max-width: 320px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); color: var(--moon); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 
 /* Vefat ve yılan oyunu */
@@ -461,3 +455,37 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .vampire-count.small { font-size: 64px; }
 
 .chaos-setting small { display: block; font-size: 12px; }
+
+/* Rol görselleri ve lobide rol sayıları */
+.role-art { flex: none; display: inline-block; vertical-align: middle; }
+.role-setup { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.role-setup li { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px 10px; }
+.role-setup li.none .role-art, .role-setup li.none .pname { opacity: .45; }
+.role-setup .pname { flex: 1; font-weight: 600; }
+.role-n { min-width: 26px; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; }
+.step { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); font-size: 22px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.step:disabled { opacity: .3; cursor: default; }
+.role-total { margin: 10px 0; text-align: center; }
+.role-total.bad { color: var(--blood2); font-weight: 600; }
+.role-tip { display: flex; flex-direction: column; align-items: center; gap: 8px; border: 1px dashed var(--line); border-radius: 14px; padding: 12px; font-size: 14px; line-height: 1.5; text-align: center; }
+.role-tip p { margin: 0; }
+
+/* Seçim yapılınca üstte kalan sonuç */
+.pick-done { position: sticky; top: max(10px, env(safe-area-inset-top)); z-index: 6; }
+.pick-done .result { background: #1d1424; border-color: var(--moon); box-shadow: 0 8px 30px rgba(0, 0, 0, .7); }
+
+/* Son 10 saniye: dokunuşları geçiren gerilim katmanı (--heat .1 → 1) */
+.tense { position: fixed; inset: 0; z-index: 15; pointer-events: none; display: grid; place-items: center; overflow: hidden; }
+.tense::before { content: ""; position: absolute; inset: 0; opacity: calc(.35 + .65 * var(--heat)); box-shadow: inset 0 0 90px 30px rgba(190, 12, 36, .85); animation: heartbeat 1s ease-in-out infinite; }
+.tense.final::before { animation-duration: .5s; }
+.tense span { font-family: Georgia, "Times New Roman", serif; font-weight: 700; line-height: 1; font-size: min(78vw, 60vh); color: rgba(255, 45, 70, .34); text-shadow: 0 0 60px rgba(224, 20, 50, .5); font-variant-numeric: tabular-nums; animation: slam .95s cubic-bezier(.2, .9, .3, 1) both; }
+.tense.final span { color: rgba(255, 45, 70, .5); }
+@keyframes heartbeat { 0%, 100% { transform: scale(1.06); } 18% { transform: scale(1); } 34% { transform: scale(1.04); } 50% { transform: scale(1.01); } }
+@keyframes slam { 0% { transform: scale(1.7); opacity: 0; } 22% { transform: scale(1); opacity: 1; } 75% { opacity: .9; } 100% { transform: scale(.92); opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .tense::before, .tense span { animation: none; } }
+
+/* Ölüm açıklaması: rol yazısının arkasında rolün resmi */
+.role-reveal { display: flex; flex-direction: column; align-items: center; }
+.role-reveal .role-art { width: min(46vw, 24vh, 200px); height: min(46vw, 24vh, 200px); filter: drop-shadow(0 0 26px rgba(224, 56, 79, .35)); }
+.role-reveal .big-banner { position: relative; margin-top: -34px; background: rgba(20, 12, 24, .9); }
+.result.seer { display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 22px; text-align: left; }
