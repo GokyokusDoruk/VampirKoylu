@@ -130,6 +130,13 @@ export interface GameView {
   allRoles: Record<PlayerId, RoleId> | null;
 }
 
+/** Gece öğrenilen bilgi: Polis, Bekçi, Falcı, Medyum. */
+export type NightResult =
+  | { kind: "SEER"; target: PlayerId; result: SeerResult }
+  | { kind: "WATCH"; target: PlayerId; seen: PlayerId | null }
+  | { kind: "FORTUNE"; targets: [PlayerId, PlayerId]; same: boolean }
+  | { kind: "SPIRIT"; target: PlayerId; role: RoleId };
+
 export type PhaseView =
   | {
       kind: "SETUP";
@@ -156,6 +163,9 @@ export type PhaseView =
       votes: Record<PlayerId, PlayerId> | null;
       /** Her iki oylamada da: hedef başına toplam oy ("kimse ölmesin" dahil). */
       tally: Record<PlayerId, number>;
+      /** Hakkında dedikodu çıkanlar (sayımda fazladan 1 oy) ve bugün konuşamayanlar; herkes görür. */
+      gossiped: PlayerId[];
+      silenced: PlayerId[];
       canFire: boolean;
     }
   | { kind: "HUNTER_AIM"; endsAt: Millis; hunterId: PlayerId; amHunter: boolean }
@@ -173,8 +183,10 @@ export type PhaseView =
         done: boolean;
         /** Vampirler: diğer vampirlerin anlık seçimleri. */
         allyPicks: Record<PlayerId, PlayerId> | null;
-        /** Polis / Bekçi sonucu — yalnızca tur sürerken (kanıt yok ilkesi). */
-        result: { kind: "SEER"; target: PlayerId; result: SeerResult } | { kind: "WATCH"; target: PlayerId; seen: PlayerId | null } | null;
+        /** Falcı: seçtiği ilk kişi (ikincisini bekliyor). */
+        firstPick: PlayerId | null;
+        /** Yalnızca tur sürerken (kanıt yok ilkesi). */
+        result: NightResult | null;
       } | null;
     }
   | {
@@ -189,7 +201,10 @@ export type PhaseView =
         myPick: PlayerId | null;
         done: boolean;
         allyPicks: Record<PlayerId, PlayerId> | null;
-        result: { kind: "SEER"; target: PlayerId; result: SeerResult } | { kind: "WATCH"; target: PlayerId; seen: PlayerId | null } | null;
+        /** Falcı: seçtiği ilk kişi (ikincisini bekliyor). */
+        firstPick: PlayerId | null;
+        /** Yalnızca tur sürerken (kanıt yok ilkesi). */
+        result: NightResult | null;
       } | null;
     }
   | { kind: "DAWN"; stage: "WAKE" | "RESULT"; endsAt: Millis; doctorSaved: boolean; nobodyDied: boolean }

@@ -30,15 +30,27 @@ Kayıtlar sitede herkese açık olur; kendi sesin olduğu için telif sorunu yok
 | `TURN_WAKE_POLIS` | Gece, Polis | Polis gözünü açsın. |
 | `TURN_WAKE_SARHOS` | Gece, Sarhoş | Sarhoş gözünü açsın. |
 | `TURN_WAKE_BEKCI` | Gece, Bekçi | Bekçi gözünü açsın. |
+| `TURN_WAKE_FALCI` | Gece, Falcı | Falcı gözünü açsın. |
+| `TURN_WAKE_MEDYUM` | Gece, Medyum | Medyum gözünü açsın. |
+| `TURN_WAKE_DEDIKODUCU` | Gece, Dedikoducu | Dedikoducu gözünü açsın. |
+| `TURN_WAKE_KAYNANA` | Gece, Kaynana | Kaynana gözünü açsın. |
 | `TURN_NEXT_DUKTUR` | Gece, Duktur (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Duktuuuur gözünü açsın. |
 | `TURN_NEXT_POLIS` | Gece, Polis (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Polis gözünü açsın. |
 | `TURN_NEXT_SARHOS` | Gece, Sarhoş (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Sarhoş gözünü açsın. |
 | `TURN_NEXT_BEKCI` | Gece, Bekçi (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Bekçi gözünü açsın. |
+| `TURN_NEXT_FALCI` | Gece, Falcı (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Falcı gözünü açsın. |
+| `TURN_NEXT_MEDYUM` | Gece, Medyum (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Medyum gözünü açsın. |
+| `TURN_NEXT_DEDIKODUCU` | Gece, Dedikoducu (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Dedikoducu gözünü açsın. |
+| `TURN_NEXT_KAYNANA` | Gece, Kaynana (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Kaynana gözünü açsın. |
 | `TURN_SLEEP_VAMPIR` | Her turdan sonra | Herkes gözünü kapatsın. |
 | `TURN_SLEEP_DUKTUR` | Her turdan sonra | Herkes gözünü kapatsın. |
 | `TURN_SLEEP_POLIS` | Her turdan sonra | Herkes gözünü kapatsın. |
 | `TURN_SLEEP_SARHOS` | Her turdan sonra | Herkes gözünü kapatsın. |
 | `TURN_SLEEP_BEKCI` | Her turdan sonra | Herkes gözünü kapatsın. |
+| `TURN_SLEEP_FALCI` | Her turdan sonra | Herkes gözünü kapatsın. |
+| `TURN_SLEEP_MEDYUM` | Her turdan sonra | Herkes gözünü kapatsın. |
+| `TURN_SLEEP_DEDIKODUCU` | Her turdan sonra | Herkes gözünü kapatsın. |
+| `TURN_SLEEP_KAYNANA` | Her turdan sonra | Herkes gözünü kapatsın. |
 | `NIGHT_END` | Sabah | Herkes gözünü açsın. Gece bitti. |
 
-İlk gece turu `TURN_WAKE_*` ile, sonraki turlar `TURN_NEXT_*` ile açılır (kapanış ve açılış tek cümle). `TURN_SLEEP_*` yalnızca **son turdan sonra** okunur; beş dosya da aynı cümledir, bir kez kaydedip beş ada kopyalayabilirsin.
+İlk gece turu `TURN_WAKE_*` ile, sonraki turlar `TURN_NEXT_*` ile açılır (kapanış ve açılış tek cümle). `TURN_SLEEP_*` yalnızca **son turdan sonra** okunur; bu dosyaların hepsi aynı cümledir, bir kez kaydedip hepsinin adına kopyalayabilirsin.

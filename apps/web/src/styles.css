@@ -489,3 +489,4 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .role-reveal .role-art { width: min(46vw, 24vh, 200px); height: min(46vw, 24vh, 200px); filter: drop-shadow(0 0 26px rgba(224, 56, 79, .35)); }
 .role-reveal .big-banner { position: relative; margin-top: -34px; background: rgba(20, 12, 24, .9); }
 .result.seer { display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 22px; text-align: left; }
+.day-mark { margin: 0; font-size: 15px; }

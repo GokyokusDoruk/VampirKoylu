@@ -296,3 +296,20 @@ Açık soru kalmadı — Task 1 tamamlandı.
 - **Rol sayıları:** Kurucu lobide her rolün sayısını ayarlar; aynı özel rolden birden fazla olabilir (Sevgili 0 ya da 2). Toplam oyuncu sayısına eşit olmadan oyun başlamaz. §1'deki tablo öneri olarak gösterilir; kurucu dokunmadıysa otomatik uygulanır.
 - **Aynı rolden birden fazla:** Her oyuncunun hedefi, sonucu, "önceki gece" kısıtı ve mermisi kendine aittir. Birden fazla sarhoş birlikte duyurulur.
 - **Görseller:** Her rolün ayrı çizimi vardır (rol kartı, basılı tutma, lobi, oyun sonu). Ölünce yalnızca açıklanan kategorinin çizimi görünür (S1): Polis ölünce Köylü çizimi çıkar. Polis sonucunda Vampir / Köylü çizimi görünür.
+
+---
+
+## 13. Yeni roller (v6)
+
+| Rol | Takım | Ölünce ekranda | Gece turu | Kural |
+|---|---|---|---|---|
+| Kurt Adam | Vampir | KURT ADAM | Vampirlerle birlikte | Vampirlerle tanışır ve avlanır; Polis onu Köylü görür. Vampir sayımına dahildir; Avcı onu vurursa yaşar. |
+| Muhtar | Köylü | KÖYLÜ | — | Gündüz oyu 2 sayılır ama belli olmasın diye tüm ekranlarda 1 görünür; fark yalnızca sonuçta hissedilir. |
+| Falcı | Köylü | KÖYLÜ | Evet | Sırayla iki kişi seçer; aynı takımda olup olmadıklarını öğrenir. Gerçek takıma bakar: Kurt Adam vampir takımındadır, Sevgili köylü takımından sayılır. |
+| Medyum | Köylü | KÖYLÜ | Evet | Bir ölünün gerçek rolünü öğrenir. Ölen yokken turu kısa sürer. |
+| Dedikoducu | Köylü | KÖYLÜ | Evet | Seçtiği kişi ertesi gün fazladan 1 oyla başlar. Hiç kimse oy vermezse bu oy kimseyi astırmaz. |
+| Kaynana | Köylü | KÖYLÜ | Evet | Seçtiği kişi ertesi gün konuşamaz, oy verebilir. |
+
+- Dedikoducu ve Kaynana kendini ve önceki gece seçtiğini seçemez. Etkilenenler gündüz herkese gösterilir; kimin yaptığı gösterilmez.
+- **Gece sırası:** Vampirler → Duktur → Polis → Falcı → Medyum → Sarhoş → Dedikoducu → Kaynana → Bekçi. Bekçi yeni ziyaretçileri de görür (Medyum kimseye uğramaz).
+- **Öneri:** 15 kişiden itibaren en az 2 düz köylü kalacak şekilde sırayla Muhtar, Kaynana, Falcı, Medyum, Dedikoducu eklenir. 17 kişiden itibaren dördüncü vampirin yerine Kurt Adam önerilir. 20 kişi: 3 Vampir, 1 Kurt Adam, 2 Köylü ve diğer rollerden birer tane (Sevgili 2).

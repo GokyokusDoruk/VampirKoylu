@@ -9,20 +9,26 @@ export type Millis = number;
 
 export type RoleId =
   | "VAMPIR"
+  | "KURT_ADAM"
   | "KOYLU"
+  | "MUHTAR"
   | "DUKTUR"
   | "POLIS"
   | "YEDEK_POLIS"
   | "KUCUK_ENISTE"
   | "BEKCI"
   | "SARHOS"
+  | "FALCI"
+  | "MEDYUM"
+  | "DEDIKODUCU"
+  | "KAYNANA"
   | "AVCI"
   | "SEVGILI";
 
 export type Team = "VAMPIR" | "KOYLU";
 
 /** Ölünce ekranda yazan kategori (karar S1). */
-export type RevealCategory = "VAMPIR" | "KOYLU" | "SEVGILI" | "KUCUK_ENISTE";
+export type RevealCategory = "VAMPIR" | "KURT_ADAM" | "KOYLU" | "SEVGILI" | "KUCUK_ENISTE";
 
 /** Polis'in gördüğü sonuç. */
 /** Rolün son bilgisi (basılı tutunca rolün altında görünür); kişiye özeldir. */
@@ -30,12 +36,14 @@ export type InfoNote =
   | { kind: "KILL"; round: number; target: PlayerId }
   | { kind: "SAVE"; round: number; target: PlayerId }
   | { kind: "SEER"; round: number; target: PlayerId; result: "VAMPIR" | "KOYLU" }
-  | { kind: "WATCH"; round: number; target: PlayerId; seen: PlayerId | null };
+  | { kind: "WATCH"; round: number; target: PlayerId; seen: PlayerId | null }
+  | { kind: "FORTUNE"; round: number; targets: [PlayerId, PlayerId]; same: boolean }
+  | { kind: "SPIRIT"; round: number; target: PlayerId; role: RoleId };
 
 export type SeerResult = "VAMPIR" | "KOYLU";
 
 /** Gece sırası (docs/01 §3.6). Bekçi sonuçları diğer ziyaretlere bağlı olduğu için en sonda. */
-export type NightTurnKind = "VAMPIR" | "DUKTUR" | "POLIS" | "SARHOS" | "BEKCI";
+export type NightTurnKind = "VAMPIR" | "DUKTUR" | "POLIS" | "FALCI" | "MEDYUM" | "SARHOS" | "DEDIKODUCU" | "KAYNANA" | "BEKCI";
 
 export type RoleCounts = Partial<Record<RoleId, number>>;
 
@@ -117,6 +125,10 @@ export interface DayState {
   votes: Record<PlayerId, PlayerId>;
   /** Bu gündüz oy kullanamayan (sarhoş) oyuncular. */
   drunks: PlayerId[];
+  /** Haklarında dedikodu çıkanlar: her kayıt sayımda 1 fazladan oydur (aynı kişi iki kez olabilir). */
+  gossiped: PlayerId[];
+  /** Kaynana'nın susturdukları: konuşamaz, oy verebilir. */
+  silenced: PlayerId[];
   lastCall: boolean;
   /** Tartışma sayacının ilk açıldığı an (gündüz giriş sesi buradan çalar). */
   openedAt?: Millis;
@@ -142,6 +154,12 @@ export interface NightRecord {
   seers: Record<PlayerId, { target: PlayerId; result: SeerResult }>;
   drunks: Record<PlayerId, PlayerId>;
   watches: Record<PlayerId, { target: PlayerId; seen: PlayerId | null }>;
+  gossips: Record<PlayerId, PlayerId>;
+  silences: Record<PlayerId, PlayerId>;
+  /** Falcı'nın ilk seçimi; ikinci dokunuşta fala dönüşür. */
+  fortuneFirst: Record<PlayerId, PlayerId>;
+  fortunes: Record<PlayerId, { targets: [PlayerId, PlayerId]; same: boolean }>;
+  spirits: Record<PlayerId, { target: PlayerId; role: RoleId }>;
   /** Kaos gecesinde rolü olmayanların sahte seçimi (yalnızca görünüş). */
   decoys: Record<PlayerId, PlayerId>;
   /** Seçimini yapanlar; seçim kesindir. */
@@ -280,6 +298,8 @@ export interface GameState {
   /** "Üst üste aynı kişi" kısıtları için önceki gecenin hedefleri (seçen → hedef). */
   lastProtected: Record<PlayerId, PlayerId>;
   lastDrunk: Record<PlayerId, PlayerId>;
+  lastGossip: Record<PlayerId, PlayerId>;
+  lastSilence: Record<PlayerId, PlayerId>;
   /** Mermisini kullanan Avcılar. */
   huntersFired: PlayerId[];
   deathSeq: number;

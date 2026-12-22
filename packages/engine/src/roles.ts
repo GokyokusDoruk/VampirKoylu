@@ -14,26 +14,39 @@ export interface RoleMeta {
 
 export const ROLES: Record<RoleId, RoleMeta> = {
   VAMPIR:       { label: "Vampir",       team: "VAMPIR", reveal: "VAMPIR",       seer: "VAMPIR", nightTurn: "VAMPIR" },
+  KURT_ADAM:    { label: "Kurt Adam",    team: "VAMPIR", reveal: "KURT_ADAM",    seer: "KOYLU",  nightTurn: "VAMPIR" },
   KOYLU:        { label: "Köylü",        team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: null },
+  MUHTAR:       { label: "Muhtar",       team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: null },
   DUKTUR:       { label: "Duktur",       team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: "DUKTUR" },
   POLIS:        { label: "Polis",        team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: "POLIS" },
   YEDEK_POLIS:  { label: "Yedek Polis",  team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: null },
   KUCUK_ENISTE: { label: "Küçük Enişte", team: "KOYLU",  reveal: "KUCUK_ENISTE", seer: "KOYLU",  nightTurn: null },
   BEKCI:        { label: "Bekçi",        team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: "BEKCI" },
   SARHOS:       { label: "Sarhoş",       team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: "SARHOS" },
+  FALCI:        { label: "Falcı",        team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: "FALCI" },
+  MEDYUM:       { label: "Medyum",       team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: "MEDYUM" },
+  DEDIKODUCU:   { label: "Dedikoducu",   team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: "DEDIKODUCU" },
+  KAYNANA:      { label: "Kaynana",      team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: "KAYNANA" },
   AVCI:         { label: "Avcı",         team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: null },
   SEVGILI:      { label: "Sevgili",      team: "KOYLU",  reveal: "SEVGILI",      seer: "KOYLU",  nightTurn: null },
 };
 
 export const REVEAL_LABELS: Record<RevealCategory, string> = {
   VAMPIR: "VAMPİR",
+  KURT_ADAM: "KURT ADAM",
   KOYLU: "KÖYLÜ",
   SEVGILI: "SEVGİLİ",
   KUCUK_ENISTE: "KÜÇÜK ENİŞTE",
 };
 
+/** Vampir takımı (Vampir ve Kurt Adam). */
+export const isEvil = (role: RoleId): boolean => ROLES[role].team === "VAMPIR";
+
+/** Oyunun sayımdaki ağırlığı: Muhtar'ın oyu 2 sayılır. */
+export const voteWeight = (role: RoleId): number => (role === "MUHTAR" ? 2 : 1);
+
 /** Gece turlarının sabit sırası (docs/01 §3.6). */
-export const NIGHT_TURN_ORDER: readonly NightTurnKind[] = ["VAMPIR", "DUKTUR", "POLIS", "SARHOS", "BEKCI"];
+export const NIGHT_TURN_ORDER: readonly NightTurnKind[] = ["VAMPIR", "DUKTUR", "POLIS", "FALCI", "MEDYUM", "SARHOS", "DEDIKODUCU", "KAYNANA", "BEKCI"];
 
 /** Sevgililerin tek başına kazandığı canlı sayısı eşiği (başlangıç sayısına göre). */
 export function loversThreshold(startingCount: number): number {
