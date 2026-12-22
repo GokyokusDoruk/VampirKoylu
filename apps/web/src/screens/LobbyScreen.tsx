@@ -23,7 +23,7 @@ import type { RoomState } from "../useRoom.ts";
 const GRACE_MS = 2 * 60_000;
 
 interface Props {
-  room: RoomState & { send: (m: ClientMessage) => void; clearError: () => void; reclaim: () => void };
+  room: RoomState & { send: (m: ClientMessage) => void; clearError: () => void };
   onLeave: () => void;
 }
 
@@ -42,7 +42,7 @@ const mmss = (ms: number) => {
 };
 
 export function LobbyScreen({ room, onLeave }: Props) {
-  const { view, avatars, conn, error, send, clearError, reclaim } = room;
+  const { view, avatars, conn, error, send, clearError } = room;
   const now = useNow(room.clockOffset);
 
   useEffect(() => {
@@ -51,18 +51,6 @@ export function LobbyScreen({ room, onLeave }: Props) {
     return () => clearTimeout(id);
   }, [error, clearError]);
 
-  if (conn === "replaced") {
-    return (
-      <main className="screen center">
-        <section className="card stack">
-          <p>Bu oyun başka bir sekmede veya cihazda açıldı.</p>
-          <button className="btn primary" onClick={reclaim}>
-            Bu cihazda devam et
-          </button>
-        </section>
-      </main>
-    );
-  }
   if (!view) {
     return (
       <main className="screen center">
@@ -152,7 +140,11 @@ export function LobbyScreen({ room, onLeave }: Props) {
             {problem ?? "Oyunu Başlat"}
           </button>
         ) : (
-          <p className="muted center-text">Oda kurucusunun oyunu başlatması bekleniyor…</p>
+          <p className="muted center-text">
+            {view.players.some((p) => p.isHost && !p.connected)
+              ? `Oda kurucusu ${view.players.find((p) => p.isHost)?.name} çıktı; geri dönmesi bekleniyor…`
+              : "Oda kurucusunun oyunu başlatması bekleniyor…"}
+          </p>
         )}
         <button
           className="btn ghost"
@@ -208,7 +200,7 @@ function RoleSetup({ count, custom, editable, onChange }: { count: number; custo
         {shown.map((role) => {
           const n = counts[role] ?? 0;
           const by = role === "SEVGILI" ? 2 : 1; // Sevgililer çifttir
-          const max = role === "SEVGILI" ? 2 : MAX_PLAYERS;
+          const max = role === "SEVGILI" ? 2 : role === "MUHTAR" ? 1 : MAX_PLAYERS;
           const label = ROLES[role].label;
           return (
             <li key={role} className={n === 0 ? "none" : ""}>

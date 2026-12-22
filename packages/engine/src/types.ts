@@ -141,7 +141,7 @@ export interface VoteVerdict {
   /** Gerçek sayımda eşit çıkanlar (SKIP_VOTE dahil); beraberlik yoksa boş. */
   tied: PlayerId[];
   /** Muhtar'ın gizli ikinci oyu ekranda görünen sonucu değiştirdiyse nasıl değiştirdiği. */
-  muhtar: "BROKE_TIE" | "MADE_TIE" | "CHANGED" | null;
+  muhtar: "BROKE_TIE" | "MADE_TIE" | null;
 }
 
 export type VoteResult =

@@ -17,9 +17,10 @@ const GRACE_MS = 2 * 60_000;
 interface Props {
   room: RoomState & { send: (m: ClientMessage) => void; clearError: () => void };
   view: PlayerView;
+  onLeave: () => void;
 }
 
-export function GameScreen({ room, view }: Props) {
+export function GameScreen({ room, view, onLeave }: Props) {
   const game = view.game!;
   const now = useNow(room.clockOffset);
   const act = (action: GameAction) => room.send({ t: "GAME", action });
@@ -55,6 +56,21 @@ export function GameScreen({ room, view }: Props) {
     );
   }
 
+  if (view.paused && !view.me.isHost) {
+    const host = players.find((p) => p.isHost);
+    return (
+      <main className={`screen game ${dark ? "night" : "day"}`}>
+        <Center>
+          <p className="label-lg">OYUN DURDU</p>
+          <Avatar name={host?.name ?? "?"} src={host && avatarOf(host.id)} size={120} dim />
+          <h1 className="title">Oda kurucusu {host?.name} çıktı</h1>
+          <p className="lead pulse">Geri dönmesi bekleniyor…</p>
+          <p className="muted">Döndüğünde oyun kaldığı saniyeden devam eder.</p>
+        </Center>
+      </main>
+    );
+  }
+
   return (
     <main className={`screen game ${dark ? "night" : "day"}`} {...hold.handlers}>
       {room.conn !== "open" && <div className="banner warn">Bağlantı koptu, yeniden bağlanılıyor…</div>}
@@ -83,6 +99,10 @@ export function GameScreen({ room, view }: Props) {
         act={act}
         byId={byId}
         avatarOf={avatarOf}
+        onLeave={() => {
+          room.send({ t: "LEAVE" });
+          onLeave();
+        }}
         onPlayAgain={() => room.send({ t: "PLAY_AGAIN" })}
         onKick={(id) => room.send({ t: "KICK", playerId: id })}
       />
@@ -105,10 +125,11 @@ interface BodyProps {
   byId: (id: PlayerId) => PublicPlayer | undefined;
   avatarOf: (id: PlayerId) => string | null | undefined;
   onPlayAgain: () => void;
+  onLeave: () => void;
   onKick: (id: PlayerId) => void;
 }
 
-function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick }: BodyProps) {
+function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave, onKick }: BodyProps) {
   const game = view.game!;
   const name = (id: PlayerId) => byId(id)?.name ?? "?";
   const left = "endsAt" in phase && phase.endsAt !== null ? phase.endsAt - now : null;
@@ -328,7 +349,16 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
               Yeni oyun (lobiye dön)
             </button>
           ) : (
-            <p className="muted center-text">Oda kurucusunun yeni oyunu açması bekleniyor…</p>
+            <>
+              <p className="muted center-text">
+                {view.players.some((p) => p.isHost && !p.connected)
+                  ? `Oda kurucusu ${view.players.find((p) => p.isHost)?.name} çıktı; geri dönmesi bekleniyor…`
+                  : "Oda kurucusunun yeni oyunu açması bekleniyor…"}
+              </p>
+              <button className="btn" onClick={onLeave}>
+                Odadan ayrıl
+              </button>
+            </>
           )}
         </>
       );
@@ -660,7 +690,7 @@ function useNarratorMusic(view: PlayerView, clockOffset: number, conn: string) {
 }
 
 /** Faz değişince içerik yumuşakça belirsin (aynı faz içindeki güncellemelerde değil). */
-const MUHTAR_TEXT = { BROKE_TIE: "Muhtar beraberliği bozdu", MADE_TIE: "Muhtar oyları eşitledi", CHANGED: "Muhtar sonucu değiştirdi" } as const;
+const MUHTAR_TEXT = { BROKE_TIE: "Muhtar beraberliği bozdu", MADE_TIE: "Muhtar oyları eşitledi" } as const;
 const listTr = new Intl.ListFormat("tr", { type: "conjunction" });
 
 /** "BERABERLİK VAR — X ve Y" / "BERABERLİK YOK — Muhtar beraberliği bozdu". */

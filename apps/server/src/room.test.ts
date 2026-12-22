@@ -1,5 +1,6 @@
+import { nextDeadline } from "@vk/engine";
 import { describe, expect, it } from "vitest";
-import { createRoom, joinRoom, kickFromLobby, leaveRoom, markDisconnected, normalizeName, roomView, updateSettings, type RoomRecord } from "./room.ts";
+import { applyPlayerAction, createRoom, joinRoom, kickFromLobby, leaveRoom, markConnected, markDisconnected, normalizeName, roomView, updateSettings, type RoomRecord } from "./room.ts";
 
 const never = () => false;
 const always = () => true;
@@ -289,5 +290,42 @@ describe("kurucunun rol sayıları", () => {
       expect(updateSettings(four(), "host", { customRoles: bad as never }).ok).toBe(false);
     }
     expect(updateSettings(four(), "p1", { customRoles: { VAMPIR: 1 } }).ok).toBe(false);
+  });
+});
+
+describe("kurucu oyun sırasında çıkınca", () => {
+  const game = () => {
+    let r = lobby();
+    for (const id of ["b", "c", "d"]) r = add(r, id, `Ad ${id}`);
+    const res = startGame(r, "host", 1_000, 7, "g");
+    if (!res.ok) throw new Error(res.message);
+    return res.value.room;
+  };
+
+  it("oyun durur, hamle kabul edilmez; dönünce kalan süreyle sürer", () => {
+    const r = game();
+    const left = nextDeadline(r.game!)! - 5_000;
+    const paused = markDisconnected(r, "host", 5_000);
+    expect(roomView(paused, "b", (id) => id !== "host")).toMatchObject({ paused: true });
+    expect(applyPlayerAction(paused, "b", { type: "ACK_ROLE" }, 6_000)).toMatchObject({ ok: false });
+    expect(markDisconnected(paused, "b", 7_000).pausedAt).toBe(5_000);
+    expect(markConnected(paused, "b", 8_000).pausedAt).toBe(5_000); // yalnızca kurucunun dönüşü başlatır
+    const back = markConnected(paused, "host", 65_000);
+    expect(roomView(back, "b", always).paused).toBe(false);
+    expect(nextDeadline(back.game!)! - 65_000).toBe(left);
+    expect(applyPlayerAction(back, "b", { type: "ACK_ROLE" }, 66_000).ok).toBe(true);
+  });
+
+  it("başka oyuncunun kopması oyunu durdurmaz; lobide duraklama yoktur", () => {
+    expect(roomView(markDisconnected(game(), "b", 5_000), "c", always).paused).toBe(false);
+    expect(roomView(markDisconnected(lobby(), "host", 5_000), "host", always).paused).toBe(false);
+  });
+
+  it("telefon yalnızca oyuncu hamlesi gönderebilir (REMOVE_PLAYER, TICK olmaz)", () => {
+    const r = game();
+    for (const type of ["REMOVE_PLAYER", "TICK", "NARRATION_DONE"]) {
+      expect(applyPlayerAction(r, "b", { type, playerId: "c" } as never, 5_000)).toMatchObject({ ok: false });
+    }
+    expect(applyPlayerAction(r, "b", undefined, 5_000)).toMatchObject({ ok: false });
   });
 });

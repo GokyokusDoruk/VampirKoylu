@@ -1,6 +1,6 @@
 // docs/01 §13: Kurt Adam, Muhtar, Falcı, Medyum, Dedikoducu, Kaynana
 import { describe, expect, it } from "vitest";
-import { createGame, makeConfig, nextDeadline, reduce, upgradeGame } from "./game.ts";
+import { createGame, makeConfig, nextDeadline, reduce, shiftGame, upgradeGame } from "./game.ts";
 import { viewFor } from "./view.ts";
 import type { GameState, PlayerId, RoleId } from "./types.ts";
 
@@ -200,5 +200,29 @@ describe("yeni roller: kaos ve Bekçi", () => {
     const { lastGossip: _a, lastSilence: _b, ...old } = structuredClone(s);
     for (const key of ["guards", "gossips", "silences", "fortuneFirst", "fortunes", "spirits"]) delete (old.night as unknown as Record<string, unknown>)[key];
     expect(until(pick(upgradeGame(old as GameState), "g", "k"), (x) => x.phase.kind === "DAWN").lastGossip).toEqual({ g: "k" });
+  });
+});
+
+describe("oyunu durdurup sürdürme", () => {
+  it("hangi anda durursa dursun kalan süreler ve oyunun gidişi aynı kalır", () => {
+    const GAP = 987_654;
+    for (const chaos of [false, true]) {
+      let s = newGame(chaos);
+      for (let i = 0; i < 400 && s.phase.kind !== "GAME_OVER"; i++) {
+        const at = nextDeadline(s)!;
+        // Her oyuncu fırsat buldukça ilk seçeneğine dokunur ki tüm sahneler (ölüm zinciri dahil) oluşsun.
+        for (const id of s.order) {
+          const p = viewFor(s, id)!.phase;
+          if ((p.kind === "NIGHT" || p.kind === "NIGHT_CHAOS") && p.myTurn && !p.myTurn.done && p.myTurn.options[0]) s = pick(s, id, p.myTurn.options[0]);
+          else if (p.kind === "DAY" && p.canVote && !p.myVote) s = vote(s, id, s.order.find((x) => x !== id && s.players[x]!.alive)!);
+        }
+        const next = reduce(s, { type: "TICK", now: Math.max(at, nextDeadline(s)!) }).state;
+        const later = reduce(shiftGame(s, GAP), { type: "TICK", now: Math.max(at, nextDeadline(s)!) + GAP }).state;
+        expect(later).toEqual(shiftGame(next, GAP));
+        expect(nextDeadline(shiftGame(next, GAP)) ?? 0).toBe(nextDeadline(next) === null ? 0 : nextDeadline(next)! + GAP);
+        s = next;
+      }
+      expect(s.phase.kind).toBe("GAME_OVER");
+    }
   });
 });

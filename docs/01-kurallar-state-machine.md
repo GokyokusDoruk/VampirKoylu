@@ -304,7 +304,7 @@ Açık soru kalmadı — Task 1 tamamlandı.
 | Rol | Takım | Ölünce ekranda | Gece turu | Kural |
 |---|---|---|---|---|
 | Kurt Adam | Vampir | KURT ADAM | Vampirlerle birlikte | Vampirlerle tanışır ve avlanır; Polis onu Köylü görür. Vampir sayımına dahildir; Avcı onu vurursa yaşar. |
-| Muhtar | Köylü | KÖYLÜ | — | Gündüz oyu 2 sayılır ama belli olmasın diye tüm ekranlarda 1 görünür; fark yalnızca sonuçta hissedilir. |
+| Muhtar (en fazla 1) | Köylü | KÖYLÜ | — | Gündüz oyu 2 sayılır ama belli olmasın diye tüm ekranlarda 1 görünür; fark yalnızca sonuçta hissedilir. |
 | Fedai | Köylü | KÖYLÜ | Evet | Seçtiği kişiye vampirler saldırırsa onun yerine ölür. Duktur hedefi koruduysa Fedai ölmez; Duktur Fedai'yi koruduysa ikisi de yaşar. Aynı kişiyi üst üste seçebilir. |
 | Falcı | Köylü | KÖYLÜ | Evet | Sırayla iki kişi seçer; aynı takımda olup olmadıklarını öğrenir. Gerçek takıma bakar: Kurt Adam vampir takımındadır, Sevgili köylü takımından sayılır. |
 | Medyum | Köylü | KÖYLÜ | Evet | Bir ölünün gerçek rolünü öğrenir. Ölen yokken turu kısa sürer. |
@@ -326,7 +326,12 @@ Açık soru kalmadı — Task 1 tamamlandı.
 | Gerçek sayımda eşitlik | BERABERLİK VAR / "X ve Y" (kurayla biri seçilir) |
 | Ekranda eşit, Muhtar'ın ikinci oyu ayırdı | BERABERLİK YOK / "Muhtar beraberliği bozdu" |
 | Ekranda fark var, Muhtar'ın ikinci oyu eşitledi | BERABERLİK VAR / "Muhtar oyları eşitledi" / "X ve Y" |
-| Birden fazla Muhtar öndekini değiştirdi | BERABERLİK YOK / "Muhtar sonucu değiştirdi" |
 | Diğer | BERABERLİK YOK |
 
 "Kimse ölmesin" kazanırsa ad yerine "KİMSE ÖLMEDİ" yazar. Hiç oy yoksa karar ekranı atlanır: "KİMSE OY VERMEDİ / ÖLEN KİŞİ… / KİMSE ÖLMEDİ".
+
+---
+
+## 15. Kurucu çıkınca
+
+Oyun sırasında kurucunun bağlantısı kesilirse oyun durur: süreler donar, hamle kabul edilmez, herkeste "Oda kurucusu X çıktı — geri dönmesi bekleniyor" yazar. Kurucu dönünce (siteyi yeniden açarak ya da aynı oda kodu ve adla girerek) oyun kaldığı saniyeden sürer. Oyun sonunda da yeni oyun için kurucu beklenir; diğerleri isterse odadan ayrılabilir. Kurucu 30 dk içinde dönmez ve odada kimse kalmazsa oda kapanır.

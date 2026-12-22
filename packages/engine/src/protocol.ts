@@ -108,6 +108,8 @@ export interface PlayerView {
   me: { id: PlayerId; isHost: boolean; isNarrator: boolean };
   players: PublicPlayer[];
   settings: RoomSettings;
+  /** Kurucu çıktı: oyun durdu, dönünce kaldığı yerden sürer. */
+  paused: boolean;
   game: GameView | null;
   /** Yalnızca anlatıcı telefonda dolu: şu an çalması gereken müzik (yeniden bağlanınca da doğru parça). */
   music: MusicPlan | null;

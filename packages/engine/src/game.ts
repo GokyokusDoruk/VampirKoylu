@@ -121,6 +121,20 @@ export function createGame(input: CreateGameInput): Transition {
 }
 
 /** Güncelleme sırasında süren (eski biçimde kayıtlı) oyunu yeni biçime çevirir; yeni biçime dokunmaz. */
+/** Kurucu yokken duran oyunu sürdürür: tüm anlar duraklama süresi kadar ileri alınır, kalan süreler değişmez. */
+export function shiftGame(state: GameState, ms: Millis): GameState {
+  const TIMES = new Set(["startedAt", "endedAt", "phaseStartedAt", "nightStartedAt", "endsAt", "openedAt", "since"]);
+  const walk = (v: unknown, key: string, all: boolean): unknown => {
+    if (typeof v === "number") return all || TIMES.has(key) ? v + ms : v;
+    if (Array.isArray(v)) return v.map((x) => walk(x, "", all));
+    if (v !== null && typeof v === "object") {
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k, all || k === "deadDoneAt")]));
+    }
+    return v;
+  };
+  return { ...(walk(state, "", false) as GameState), config: state.config };
+}
+
 export function upgradeGame(saved: GameState): GameState {
   if (Array.isArray(saved.huntersFired)) return saved.lastGossip && (!saved.night || saved.night.guards) ? saved : withNewRoleFields(structuredClone(saved));
   type OldNight = { protect?: PlayerId | null; seer?: NightRecord["seers"][string] | null; drunk?: PlayerId | null; watch?: NightRecord["watches"][string] | null; confirmed?: PlayerId[] };
@@ -462,7 +476,7 @@ function voteVerdict(state: GameState, top: PlayerId[]): VoteVerdict {
   const shown = topVoted(state, dayCounts(state, true));
   const same = shown.length === top.length && shown.every((id) => top.includes(id));
   if (top.length > 1) return { tied: top, muhtar: same ? null : "MADE_TIE" };
-  return { tied: [], muhtar: same ? null : shown.length > 1 ? "BROKE_TIE" : "CHANGED" };
+  return { tied: [], muhtar: same ? null : "BROKE_TIE" }; // tek Muhtar en fazla eşitliği bozabilir
 }
 
 function tallyVotes(state: GameState, now: Millis, effects: Effect[]): void {

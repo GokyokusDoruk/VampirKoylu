@@ -1,5 +1,7 @@
 // Oda (lobi) mantığı — saf fonksiyonlar. Durable Object yalnızca bunları çağırır ve sonucu kaydeder.
 import {
+  shiftGame,
+  type GameAction,
   GameError,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -62,6 +64,8 @@ export interface RoomRecord {
   game: GameState | null;
   /** Ölülerin yılan oyunu rekoru (oyun başında sıfırlanır). */
   snakeBest?: { playerId: PlayerId; score: number } | null;
+  /** Kurucu oyun sırasında çıktıysa çıktığı an; dönene kadar oyun durur. */
+  pausedAt?: Millis | null;
   /** Son bağlantı / mesaj anı; kimse yokken oda bu kadar sonra silinir. */
   lastActivityAt: Millis;
 }
@@ -151,13 +155,18 @@ export function findByTokenHash(room: RoomRecord, tokenHash: string): Member | u
   return room.members.find((m) => m.tokenHash === tokenHash);
 }
 
-export function markConnected(room: RoomRecord, playerId: PlayerId): RoomRecord {
+export function markConnected(room: RoomRecord, playerId: PlayerId, now: Millis): RoomRecord {
+  if (playerId === room.hostId && room.pausedAt != null) {
+    // Kurucu döndü: oyun kaldığı saniyeden sürer.
+    room = { ...room, pausedAt: null, game: room.game && shiftGame(room.game, now - room.pausedAt) };
+  }
   return { ...room, members: room.members.map((m) => (m.id === playerId ? { ...m, disconnectedSince: null } : m)) };
 }
 
 export function markDisconnected(room: RoomRecord, playerId: PlayerId, now: Millis): RoomRecord {
   return {
     ...room,
+    ...(playerId === room.hostId && room.status === "IN_GAME" ? { pausedAt: room.pausedAt ?? now } : {}),
     members: room.members.map((m) => (m.id === playerId && m.disconnectedSince === null ? { ...m, disconnectedSince: now } : m)),
   };
 }
@@ -223,6 +232,7 @@ export function roomView(room: RoomRecord, playerId: PlayerId, isConnected: (id:
       revealed: status?.[m.id]?.revealed ?? null,
     })),
     settings: room.settings,
+    paused: room.pausedAt != null,
     game: game ? viewFor(game, playerId) : null,
     music: game && isNarrator ? musicFor(game) : null,
     snakeBest: snakeBestView(room),
@@ -267,9 +277,18 @@ export function startGame(room: RoomRecord, by: PlayerId, now: Millis, seed: num
   return ok({ room: { ...room, status: "IN_GAME", game: state, forcedPolis: null, snakeBest: null, lastActivityAt: now }, effects });
 }
 
+const PLAYER_ACTIONS: ReadonlySet<string> = new Set<GameAction["type"]>(["ACK_ROLE", "DAY_VOTE", "HUNTER_FIRE", "HUNTER_TARGET", "HUNTER_CANCEL", "NIGHT_PICK", "REVENGE_PICK"]);
+
+/** Telefondan gelen hamle. Yalnızca oyuncu hamleleri geçer; TICK, REMOVE_PLAYER gibi olayları telefon gönderemez. */
+export function applyPlayerAction(room: RoomRecord, by: PlayerId, action: GameAction | undefined, now: Millis): Result<GameStep> {
+  if (!action || !PLAYER_ACTIONS.has(action.type)) return fail("GECERSIZ_HAMLE", "Geçersiz hamle");
+  return applyGameEvent(room, { ...action, by, now } as GameEvent);
+}
+
 /** Motor olayını uygular; oyun biterse oda POST_GAME olur ve Yedek Polis devri hazırlanır. */
 export function applyGameEvent(room: RoomRecord, event: GameEvent): Result<GameStep> {
   if (!room.game || room.status !== "IN_GAME") return fail("GECERSIZ_HAMLE", "Şu an oyun yok");
+  if (room.pausedAt != null) return fail("GECERSIZ_HAMLE", "Oda kurucusunun dönmesi bekleniyor");
   let next;
   try {
     next = reduce(room.game, event);
