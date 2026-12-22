@@ -167,6 +167,8 @@ export type PhaseView =
       drunk: boolean;
       votedCount: number;
       eligibleCount: number;
+      /** Kalan oylar sonucu değiştiremez: oylama 3 sn içinde biter. */
+      decided: boolean;
       /** Yalnızca açık oylamada. */
       votes: Record<PlayerId, PlayerId> | null;
       /** Her iki oylamada da: hedef başına toplam oy ("kimse ölmesin" dahil). */

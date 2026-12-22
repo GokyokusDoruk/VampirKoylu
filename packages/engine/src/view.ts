@@ -1,5 +1,5 @@
 // Oyuncuya özel görünüm ve anlatıcı müziği. Başkasının rolü yalnızca kurallar izin verdiğinde görünür.
-import { betOptions, dayCounts, decoyOptions, eligibleVoters, nightOptions, revealOf, revengeOptions } from "./game.ts";
+import { betOptions, dayCounts, decoyOptions, eligibleVoters, nightOptions, revealOf, revengeOptions, voteDecided } from "./game.ts";
 import type { MusicPlan, MusicState } from "./narration.ts";
 import type { GameView, NightResult, PhaseView } from "./protocol.ts";
 import { ROLES, gambleTarget, isEvil } from "./roles.ts";
@@ -72,6 +72,7 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
         drunk: day?.drunks.includes(playerId) ?? false,
         votedCount: day ? eligible.filter((id) => day.votes[id] !== undefined).length : 0,
         eligibleCount: eligible.length,
+        decided: voteDecided(state),
         // Açık oylamada kim kime oy verdi herkes görür; kapalıda hiç gösterilmez.
         votes: state.config.votingMode === "OPEN" && day ? { ...day.votes } : null,
         tally: dayCounts(state, true),

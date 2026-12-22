@@ -102,7 +102,7 @@ describe("gündüz oylaması", () => {
     const now = t(s) + 5_000;
     s = vote(s, "v", "k", now);
     s = vote(s, "d", "k", now);
-    s = vote(s, "p", "k", now);
+    s = vote(s, "p", "v", now);
     expect(viewFor(s, "p")!.phase).toMatchObject({ lastCall: false });
     s = vote(s, "k", "v", now);
     expect(s.phase).toMatchObject({ kind: "DAY", endsAt: now + 3_000 });
@@ -140,6 +140,38 @@ describe("gündüz oylaması", () => {
     closed = vote(closed, "d", "k1");
     closed = until(closed, (x) => x.phase.kind === "VOTE_REVEAL" && ["SUSPENSE", "RESULT"].includes(x.phase.stage));
     expect(viewFor(closed, "k1")!.phase).toMatchObject({ result: { kind: "ELIMINATED", drawn: true, counts: {} } });
+  });
+});
+
+describe("sonuç kesinleşince oylama erken biter", () => {
+  const left = (s: GameState) => (s.phase as { endsAt: number }).endsAt - t(s);
+  const cast = (roles: Record<PlayerId, RoleId>, votes: [string, string][]) =>
+    votes.reduce((s, [by, target]) => vote(s, by, target), until(newGame(roles), dayOpen()));
+
+  it("kalan oylar farkı kapatamıyorsa 3 sn sayılır; beraberlik ihtimali varsa beklenir", () => {
+    let s = cast(ROLES8, [["a", "v"], ["d", "v"], ["p", "v"], ["k1", "v"]]); // 4–0, 4 oy kaldı: eşitlenebilir
+    expect(left(s)).toBe(120_000);
+    expect(viewFor(s, "k2")!.phase).toMatchObject({ decided: false });
+    s = vote(s, "k2", "v"); // 5–0, 3 oy kaldı
+    expect(left(s)).toBe(3_000);
+    expect(viewFor(s, "k3")!.phase).toMatchObject({ decided: true, canVote: true });
+    s = until(s, (x) => x.phase.kind === "VOTE_REVEAL");
+    expect(s.phase).toMatchObject({ result: { kind: "ELIMINATED", target: "v" } });
+  });
+
+  it("'Kimse ölmesin' kesinleşince de biter", () => {
+    expect(left(cast(ROLES8, ["a", "d", "p", "k1", "k2"].map((id) => [id, "__SKIP__"])))).toBe(3_000);
+  });
+
+  it("Muhtar varken bir oy pay bırakılır: kime oy verdiği bitişten anlaşılmaz", () => {
+    const M: Record<PlayerId, RoleId> = { ...ROLES8, d: "MUHTAR", k4: "KOYLU" };
+    const others: [string, string][] = [["a", "v"], ["p", "v"], ["k1", "v"], ["k2", "v"]];
+    expect(left(cast({ ...M, d: "DUKTUR" }, [...others, ["d", "v"]]))).toBe(3_000); // Muhtar yoksa 5–0, 4 oy kala kesin
+    // 5–0, 4 oy kaldı: Muhtar oy vermiş olsun olmasın aynı anda biter.
+    expect(left(cast(M, [...others, ["d", "v"]]))).toBe(120_000);
+    expect(left(cast(M, [...others, ["k3", "v"]]))).toBe(120_000);
+    expect(left(cast(M, [...others, ["d", "v"], ["k3", "v"]]))).toBe(3_000);
+    expect(left(cast(M, [...others, ["w", "v"], ["k3", "v"]]))).toBe(3_000);
   });
 });
 

@@ -602,6 +602,7 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
         {phase.myVote ? `Oyun: ${name(phase.myVote)}` : phase.canVote ? "Tartışma başlasın! Oy vermek için bir isme dokun; oy geri alınamaz." : "Tartışma başlasın!"}{" "}
         <b>({phase.votedCount}/{phase.eligibleCount} oy)</b>
       </p>
+      {phase.decided && phase.votedCount < phase.eligibleCount && <p className="center-text day-mark">Sonuç kesinleşti: kalan oylar değiştiremez, oylama bitiyor.</p>}
 
       <ul className="players vote-list">
         {view.players.map((p) => {

@@ -507,13 +507,26 @@ function dayVote(state: GameState, by: PlayerId, target: PlayerId, now: Millis, 
   checkAllVoted(state, now, effects);
 }
 
-/** Herkes oy verdiyse sayaç son 10 saniyeye iner (S4). */
+/**
+ * Kalan oylar sonucu artık değiştiremez mi? Ekranda görünen sayılarla ve oyunda Muhtar varsa (ölmüş olsa da)
+ * bir oy payla bakılır: oylamanın erken bitmesi Muhtar'ın kime oy verdiğini ele vermez.
+ */
+export function voteDecided(state: GameState): boolean {
+  const votes = state.day?.votes ?? {};
+  if (Object.keys(votes).length === 0) return false; // dedikodu tek başına kimseyi astırmaz
+  const left = eligibleVoters(state).filter((id) => votes[id] === undefined).length;
+  const muhtars = Object.values(state.players).filter((p) => p.role === "MUHTAR").length;
+  const [first = 0, second = 0] = Object.values(dayCounts(state, true)).sort((a, b) => b - a);
+  return first - second > left + muhtars;
+}
+
+/** Herkes oy verdiyse ya da sonuç kesinleştiyse sayaç son 3 saniyeye iner. */
 function checkAllVoted(state: GameState, now: Millis, effects: Effect[]): void {
   const p = state.phase;
   const day = state.day;
   if (p.kind !== "DAY" || p.stage !== "OPEN" || !day) return;
   const voters = eligibleVoters(state);
-  if (voters.length === 0 || !voters.every((v) => day.votes[v] !== undefined)) return;
+  if (voters.length === 0 || !(voters.every((v) => day.votes[v] !== undefined) || voteDecided(state))) return;
   p.endsAt = Math.min(p.endsAt, now + state.config.roleLastCallMs);
   day.lastCall = true;
   void effects;
