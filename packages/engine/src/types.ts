@@ -13,6 +13,7 @@ export type RoleId =
   | "KOYLU"
   | "MUHTAR"
   | "DUKTUR"
+  | "FEDAI"
   | "POLIS"
   | "YEDEK_POLIS"
   | "KUCUK_ENISTE"
@@ -37,13 +38,14 @@ export type InfoNote =
   | { kind: "SAVE"; round: number; target: PlayerId }
   | { kind: "SEER"; round: number; target: PlayerId; result: "VAMPIR" | "KOYLU" }
   | { kind: "WATCH"; round: number; target: PlayerId; seen: PlayerId | null }
+  | { kind: "SACRIFICE"; round: number; target: PlayerId }
   | { kind: "FORTUNE"; round: number; targets: [PlayerId, PlayerId]; same: boolean }
   | { kind: "SPIRIT"; round: number; target: PlayerId; role: RoleId };
 
 export type SeerResult = "VAMPIR" | "KOYLU";
 
 /** Gece sırası (docs/01 §3.6). Bekçi sonuçları diğer ziyaretlere bağlı olduğu için en sonda. */
-export type NightTurnKind = "VAMPIR" | "DUKTUR" | "POLIS" | "FALCI" | "MEDYUM" | "SARHOS" | "DEDIKODUCU" | "KAYNANA" | "BEKCI";
+export type NightTurnKind = "VAMPIR" | "DUKTUR" | "FEDAI" | "POLIS" | "FALCI" | "MEDYUM" | "SARHOS" | "DEDIKODUCU" | "KAYNANA" | "BEKCI";
 
 export type RoleCounts = Partial<Record<RoleId, number>>;
 
@@ -162,6 +164,8 @@ export interface NightRecord {
   seers: Record<PlayerId, { target: PlayerId; result: SeerResult }>;
   drunks: Record<PlayerId, PlayerId>;
   watches: Record<PlayerId, { target: PlayerId; seen: PlayerId | null }>;
+  /** Fedai → uğruna öleceği kişi. */
+  guards: Record<PlayerId, PlayerId>;
   gossips: Record<PlayerId, PlayerId>;
   silences: Record<PlayerId, PlayerId>;
   /** Falcı'nın ilk seçimi; ikinci dokunuşta fala dönüşür. */

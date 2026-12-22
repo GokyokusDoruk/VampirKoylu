@@ -375,7 +375,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick 
   }
 }
 
-const ROLES_TURN = { VAMPIR: "Vampirler", DUKTUR: "Duktur", POLIS: "Polis", SARHOS: "Sarhoş", BEKCI: "Bekçi", FALCI: "Falcı", MEDYUM: "Medyum", DEDIKODUCU: "Dedikoducu", KAYNANA: "Kaynana" } as const;
+const ROLES_TURN = { VAMPIR: "Vampirler", DUKTUR: "Duktur", FEDAI: "Fedai", POLIS: "Polis", SARHOS: "Sarhoş", BEKCI: "Bekçi", FALCI: "Falcı", MEDYUM: "Medyum", DEDIKODUCU: "Dedikoducu", KAYNANA: "Kaynana" } as const;
 
 function Center({ children }: { children: ReactNode }) {
   return <div className="center-col">{children}</div>;
@@ -824,6 +824,8 @@ function noteText(n: InfoNote, name: (id: PlayerId) => string): string {
       return n.seen
         ? `${head}${name(n.target)} adlı oyuncuya ${name(n.seen)} uğradı`
         : `${head}${name(n.target)} adlı oyuncuya kimse uğramadı`;
+    case "SACRIFICE":
+      return `${head}${name(n.target)} yerine kendini feda ettin`;
     case "FORTUNE":
       return `${head}${name(n.targets[0])} ile ${name(n.targets[1])} ${n.same ? "aynı takımda" : "farklı takımlarda"}`;
     case "SPIRIT":

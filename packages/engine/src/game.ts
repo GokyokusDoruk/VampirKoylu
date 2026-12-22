@@ -122,7 +122,7 @@ export function createGame(input: CreateGameInput): Transition {
 
 /** Güncelleme sırasında süren (eski biçimde kayıtlı) oyunu yeni biçime çevirir; yeni biçime dokunmaz. */
 export function upgradeGame(saved: GameState): GameState {
-  if (Array.isArray(saved.huntersFired)) return saved.lastGossip ? saved : withNewRoleFields(structuredClone(saved));
+  if (Array.isArray(saved.huntersFired)) return saved.lastGossip && (!saved.night || saved.night.guards) ? saved : withNewRoleFields(structuredClone(saved));
   type OldNight = { protect?: PlayerId | null; seer?: NightRecord["seers"][string] | null; drunk?: PlayerId | null; watch?: NightRecord["watches"][string] | null; confirmed?: PlayerId[] };
   type Old = { hunterBulletUsed?: boolean; lastProtected?: unknown; lastDrunk?: unknown; day?: { drunk?: PlayerId | null } | null; night?: OldNight | null };
   const state = structuredClone(saved);
@@ -549,6 +549,7 @@ function emptyNight(round: number): NightRecord {
     seers: {},
     drunks: {},
     watches: {},
+    guards: {},
     gossips: {},
     silences: {},
     fortuneFirst: {},
@@ -662,6 +663,7 @@ export function nightOptions(state: GameState, actor: PlayerId): PlayerId[] {
         return id !== actor && id !== state.lastSilence[actor];
       case "FALCI":
         return id !== actor && id !== state.night?.fortuneFirst[actor];
+      case "FEDAI":
       case "POLIS":
       case "BEKCI":
         return id !== actor;
@@ -720,6 +722,9 @@ function nightPick(state: GameState, by: PlayerId, target: PlayerId, now: Millis
     }
     case "SARHOS":
       night.drunks[by] = target;
+      break;
+    case "FEDAI":
+      night.guards[by] = target;
       break;
     case "DEDIKODUCU":
       night.gossips[by] = target;
@@ -852,6 +857,7 @@ function pickVisitor(state: GameState, night: NightRecord, target: PlayerId, wat
   for (const [actor, to] of Object.entries(night.protects)) add(actor, to);
   for (const [actor, seer] of Object.entries(night.seers)) add(actor, seer.target);
   for (const [actor, to] of Object.entries(night.drunks)) add(actor, to);
+  for (const [actor, to] of Object.entries(night.guards)) add(actor, to);
   for (const [actor, to] of Object.entries(night.gossips)) add(actor, to);
   for (const [actor, to] of Object.entries(night.silences)) add(actor, to);
   for (const [actor, fortune] of Object.entries(night.fortunes)) for (const to of fortune.targets) add(actor, to);
@@ -868,8 +874,13 @@ function pickVisitor(state: GameState, night: NightRecord, target: PlayerId, wat
 
 function resolveDawn(state: GameState, now: Millis, effects: Effect[]): void {
   const night = state.night ?? emptyNight(state.round);
-  const victim = night.vampireTarget;
-  const doctorSaved = victim !== null && Object.values(night.protects).includes(victim);
+  const attacked = night.vampireTarget;
+  const isProtected = (id: PlayerId) => Object.values(night.protects).includes(id);
+  // Duktur kurtarmadıysa Fedai onun yerine ölür; Duktur Fedai'yi koruduysa ikisi de yaşar.
+  const guard = attacked !== null && !isProtected(attacked) ? state.order.find((id) => night.guards[id] === attacked && state.players[id]!.alive) : undefined;
+  if (guard) (state.notes ??= {})[guard] = { kind: "SACRIFICE", round: night.round, target: attacked! };
+  const victim = guard ?? attacked;
+  const doctorSaved = victim !== null && isProtected(victim);
   const deaths: PendingDeath[] = victim !== null && !doctorSaved ? [{ playerId: victim, cause: "VAMPIR" }] : [];
   state.lastProtected = night.protects;
   state.lastDrunk = night.drunks;

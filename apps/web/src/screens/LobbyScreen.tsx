@@ -168,7 +168,7 @@ export function LobbyScreen({ room, onLeave }: Props) {
   );
 }
 
-const ROLE_ORDER: readonly RoleId[] = ["VAMPIR", "KURT_ADAM", "KOYLU", "MUHTAR", "DUKTUR", "POLIS", "YEDEK_POLIS", "FALCI", "MEDYUM", "BEKCI", "SARHOS", "DEDIKODUCU", "KAYNANA", "AVCI", "KUCUK_ENISTE", "SEVGILI"];
+const ROLE_ORDER: readonly RoleId[] = ["VAMPIR", "KURT_ADAM", "KOYLU", "MUHTAR", "DUKTUR", "FEDAI", "POLIS", "YEDEK_POLIS", "FALCI", "MEDYUM", "BEKCI", "SARHOS", "DEDIKODUCU", "KAYNANA", "AVCI", "KUCUK_ENISTE", "SEVGILI"];
 
 /** Rol setindeki ilk sorun (yoksa null): oyun bu düzelmeden başlamaz. */
 function roleProblem(counts: RoleCounts, players: number): string | null {

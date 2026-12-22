@@ -10,7 +10,7 @@ const FULL_SPECIALS: RoleCounts = {
 };
 
 /** Kalabalık oyunda öneriye eklenme sırası (docs/01 §13). */
-const EXTRA_ORDER: readonly RoleId[] = ["MUHTAR", "KAYNANA", "FALCI", "MEDYUM", "DEDIKODUCU"];
+const EXTRA_ORDER: readonly RoleId[] = ["MUHTAR", "KAYNANA", "FEDAI", "FALCI", "MEDYUM", "DEDIKODUCU"];
 
 /** docs/01 §1 — düzeltilmiş varsayılan tablo. */
 const TABLE: Record<number, RoleCounts> = {
@@ -34,8 +34,8 @@ export function defaultRoleCounts(playerCount: number): RoleCounts {
   // 17 kişiden itibaren vampir takımının dördüncüsü Kurt Adam'dır.
   const evil: RoleCounts = playerCount <= 16 ? { VAMPIR: 3 } : { VAMPIR: 3, KURT_ADAM: 1 };
   const free = playerCount - totalRoles(evil) - 9;
-  // En az 2 düz köylü kalacak şekilde yeni roller sırayla eklenir.
-  const extras = EXTRA_ORDER.slice(0, Math.max(0, free - 2));
+  // En az 1 düz köylü kalacak şekilde yeni roller sırayla eklenir.
+  const extras = EXTRA_ORDER.slice(0, Math.max(0, free - 1));
   return { ...evil, ...FULL_SPECIALS, ...Object.fromEntries(extras.map((r) => [r, 1])), KOYLU: free - extras.length };
 }
 

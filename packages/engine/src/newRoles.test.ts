@@ -111,6 +111,38 @@ describe("Falcı", () => {
   });
 });
 
+describe("Fedai", () => {
+  const cast = { v: "VAMPIR", d: "DUKTUR", f: "FEDAI", b: "BEKCI", k: "KOYLU", k2: "KOYLU" } as const;
+  const night = (attack: string, protect: string | null, guard: string | null) => {
+    let s = createGame({
+      id: "g",
+      playerIds: Object.keys(cast),
+      assignment: { roles: cast, lovers: null, rng: 1 },
+      config: makeConfig({ dayDurationMs: 120_000, nightTurnMaxMs: 30_000, nightTurnMinMs: 20_000, votingMode: "CLOSED", customRoles: null, chaos: false }),
+      now: 0,
+    }).state;
+    s = pick(until(s, turn("VAMPIR")), "v", attack);
+    if (protect) s = pick(until(s, turn("DUKTUR")), "d", protect);
+    s = until(s, turn("FEDAI"));
+    expect(() => pick(s, "f", "f")).toThrow("seçilemez");
+    if (guard) s = pick(s, "f", guard);
+    s = until(s, (x) => x.phase.kind === "DAWN");
+    const p = s.phase as Extract<GameState["phase"], { kind: "DAWN" }>;
+    return { dead: p.deaths.map((x) => x.playerId), saved: p.doctorSaved, note: s.notes?.f };
+  };
+
+  it("koruduğu kişiye saldırılırsa onun yerine ölür", () => {
+    expect(night("k", null, "k")).toEqual({ dead: ["f"], saved: false, note: { kind: "SACRIFICE", round: 1, target: "k" } });
+    expect(night("k", null, "k2")).toMatchObject({ dead: ["k"], note: undefined });
+    expect(night("f", null, "k")).toMatchObject({ dead: ["f"] });
+  });
+
+  it("Duktur hedefi ya da Fedai'yi koruduysa kimse ölmez", () => {
+    expect(night("k", "k", "k")).toMatchObject({ dead: [], saved: true, note: undefined });
+    expect(night("k", "f", "k")).toMatchObject({ dead: [], saved: true });
+  });
+});
+
 describe("Medyum", () => {
   it("ölen yokken turu kısa sürer; ölenin gerçek rolünü öğrenir", () => {
     let s = until(newGame(), turn("MEDYUM"));
@@ -166,7 +198,7 @@ describe("yeni roller: kaos ve Bekçi", () => {
   it("yeni rollerden önce kaydedilmiş oyun sürer", () => {
     const s = until(newGame(), turn("DEDIKODUCU"));
     const { lastGossip: _a, lastSilence: _b, ...old } = structuredClone(s);
-    for (const key of ["gossips", "silences", "fortuneFirst", "fortunes", "spirits"]) delete (old.night as unknown as Record<string, unknown>)[key];
+    for (const key of ["guards", "gossips", "silences", "fortuneFirst", "fortunes", "spirits"]) delete (old.night as unknown as Record<string, unknown>)[key];
     expect(until(pick(upgradeGame(old as GameState), "g", "k"), (x) => x.phase.kind === "DAWN").lastGossip).toEqual({ g: "k" });
   });
 });

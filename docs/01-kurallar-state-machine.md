@@ -305,14 +305,15 @@ Açık soru kalmadı — Task 1 tamamlandı.
 |---|---|---|---|---|
 | Kurt Adam | Vampir | KURT ADAM | Vampirlerle birlikte | Vampirlerle tanışır ve avlanır; Polis onu Köylü görür. Vampir sayımına dahildir; Avcı onu vurursa yaşar. |
 | Muhtar | Köylü | KÖYLÜ | — | Gündüz oyu 2 sayılır ama belli olmasın diye tüm ekranlarda 1 görünür; fark yalnızca sonuçta hissedilir. |
+| Fedai | Köylü | KÖYLÜ | Evet | Seçtiği kişiye vampirler saldırırsa onun yerine ölür. Duktur hedefi koruduysa Fedai ölmez; Duktur Fedai'yi koruduysa ikisi de yaşar. Aynı kişiyi üst üste seçebilir. |
 | Falcı | Köylü | KÖYLÜ | Evet | Sırayla iki kişi seçer; aynı takımda olup olmadıklarını öğrenir. Gerçek takıma bakar: Kurt Adam vampir takımındadır, Sevgili köylü takımından sayılır. |
 | Medyum | Köylü | KÖYLÜ | Evet | Bir ölünün gerçek rolünü öğrenir. Ölen yokken turu kısa sürer. |
 | Dedikoducu | Köylü | KÖYLÜ | Evet | Seçtiği kişi ertesi gün fazladan 1 oyla başlar. Hiç kimse oy vermezse bu oy kimseyi astırmaz. |
 | Kaynana | Köylü | KÖYLÜ | Evet | Seçtiği kişi ertesi gün konuşamaz, oy verebilir. |
 
 - Dedikoducu ve Kaynana kendini ve önceki gece seçtiğini seçemez. Etkilenenler gündüz herkese gösterilir; kimin yaptığı gösterilmez.
-- **Gece sırası:** Vampirler → Duktur → Polis → Falcı → Medyum → Sarhoş → Dedikoducu → Kaynana → Bekçi. Bekçi yeni ziyaretçileri de görür (Medyum kimseye uğramaz).
-- **Öneri:** 15 kişiden itibaren en az 2 düz köylü kalacak şekilde sırayla Muhtar, Kaynana, Falcı, Medyum, Dedikoducu eklenir. 17 kişiden itibaren dördüncü vampirin yerine Kurt Adam önerilir. 20 kişi: 3 Vampir, 1 Kurt Adam, 2 Köylü ve diğer rollerden birer tane (Sevgili 2).
+- **Gece sırası:** Vampirler → Duktur → Fedai → Polis → Falcı → Medyum → Sarhoş → Dedikoducu → Kaynana → Bekçi. Bekçi yeni ziyaretçileri de görür (Medyum kimseye uğramaz).
+- **Öneri:** 14 kişiden itibaren en az 1 düz köylü kalacak şekilde sırayla Muhtar, Kaynana, Fedai, Falcı, Medyum, Dedikoducu eklenir. 17 kişiden itibaren dördüncü vampirin yerine Kurt Adam önerilir. 20 kişi: 3 Vampir, 1 Kurt Adam, 1 Köylü ve diğer rollerden birer tane (Sevgili 2).
 
 ---
 

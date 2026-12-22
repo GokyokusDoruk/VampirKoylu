@@ -211,6 +211,7 @@ function turnView(state: GameState, playerId: PlayerId, turn: NightTurnKind | nu
     POLIS: seer?.target,
     SARHOS: night.drunks[playerId],
     BEKCI: watch?.target,
+    FEDAI: night.guards[playerId],
     DEDIKODUCU: night.gossips[playerId],
     KAYNANA: night.silences[playerId],
     FALCI: fortune?.targets[1],

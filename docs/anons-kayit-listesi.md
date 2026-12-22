@@ -27,6 +27,7 @@ Kayıtlar sitede herkese açık olur; kendi sesin olduğu için telif sorunu yok
 | `CHAOS_END` | Kaos modu: sabah | Gece bitti. |
 | `TURN_WAKE_VAMPIR` | Gece, vampirler | Vampirler gözünü açsın. |
 | `TURN_WAKE_DUKTUR` | Gece, Duktur | Duktuuuur gözünü açsın. |
+| `TURN_WAKE_FEDAI` | Gece, Fedai | Fedai gözünü açsın. |
 | `TURN_WAKE_POLIS` | Gece, Polis | Polis gözünü açsın. |
 | `TURN_WAKE_SARHOS` | Gece, Sarhoş | Sarhoş gözünü açsın. |
 | `TURN_WAKE_BEKCI` | Gece, Bekçi | Bekçi gözünü açsın. |
@@ -35,6 +36,7 @@ Kayıtlar sitede herkese açık olur; kendi sesin olduğu için telif sorunu yok
 | `TURN_WAKE_DEDIKODUCU` | Gece, Dedikoducu | Dedikoducu gözünü açsın. |
 | `TURN_WAKE_KAYNANA` | Gece, Kaynana | Kaynana gözünü açsın. |
 | `TURN_NEXT_DUKTUR` | Gece, Duktur (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Duktuuuur gözünü açsın. |
+| `TURN_NEXT_FEDAI` | Gece, Fedai (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Fedai gözünü açsın. |
 | `TURN_NEXT_POLIS` | Gece, Polis (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Polis gözünü açsın. |
 | `TURN_NEXT_SARHOS` | Gece, Sarhoş (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Sarhoş gözünü açsın. |
 | `TURN_NEXT_BEKCI` | Gece, Bekçi (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Bekçi gözünü açsın. |
@@ -44,6 +46,7 @@ Kayıtlar sitede herkese açık olur; kendi sesin olduğu için telif sorunu yok
 | `TURN_NEXT_KAYNANA` | Gece, Kaynana (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Kaynana gözünü açsın. |
 | `TURN_SLEEP_VAMPIR` | Her turdan sonra | Herkes gözünü kapatsın. |
 | `TURN_SLEEP_DUKTUR` | Her turdan sonra | Herkes gözünü kapatsın. |
+| `TURN_SLEEP_FEDAI` | Her turdan sonra | Herkes gözünü kapatsın. |
 | `TURN_SLEEP_POLIS` | Her turdan sonra | Herkes gözünü kapatsın. |
 | `TURN_SLEEP_SARHOS` | Her turdan sonra | Herkes gözünü kapatsın. |
 | `TURN_SLEEP_BEKCI` | Her turdan sonra | Herkes gözünü kapatsın. |

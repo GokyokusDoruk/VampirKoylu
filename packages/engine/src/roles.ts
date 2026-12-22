@@ -18,6 +18,7 @@ export const ROLES: Record<RoleId, RoleMeta> = {
   KOYLU:        { label: "Köylü",        team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: null },
   MUHTAR:       { label: "Muhtar",       team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: null },
   DUKTUR:       { label: "Duktur",       team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: "DUKTUR" },
+  FEDAI:        { label: "Fedai",        team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: "FEDAI" },
   POLIS:        { label: "Polis",        team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: "POLIS" },
   YEDEK_POLIS:  { label: "Yedek Polis",  team: "KOYLU",  reveal: "KOYLU",        seer: "KOYLU",  nightTurn: null },
   KUCUK_ENISTE: { label: "Küçük Enişte", team: "KOYLU",  reveal: "KUCUK_ENISTE", seer: "KOYLU",  nightTurn: null },
@@ -46,7 +47,7 @@ export const isEvil = (role: RoleId): boolean => ROLES[role].team === "VAMPIR";
 export const voteWeight = (role: RoleId): number => (role === "MUHTAR" ? 2 : 1);
 
 /** Gece turlarının sabit sırası (docs/01 §3.6). */
-export const NIGHT_TURN_ORDER: readonly NightTurnKind[] = ["VAMPIR", "DUKTUR", "POLIS", "FALCI", "MEDYUM", "SARHOS", "DEDIKODUCU", "KAYNANA", "BEKCI"];
+export const NIGHT_TURN_ORDER: readonly NightTurnKind[] = ["VAMPIR", "DUKTUR", "FEDAI", "POLIS", "FALCI", "MEDYUM", "SARHOS", "DEDIKODUCU", "KAYNANA", "BEKCI"];
 
 /** Sevgililerin tek başına kazandığı canlı sayısı eşiği (başlangıç sayısına göre). */
 export function loversThreshold(startingCount: number): number {

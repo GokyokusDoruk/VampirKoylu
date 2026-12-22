@@ -10,6 +10,7 @@ export const ROLE_INFO: Record<RoleId, string> = {
   KUCUK_ENISTE: "Öldüğünde sinirlenirsin ve istediğin birini yanında götürürsün.",
   KURT_ADAM: "Vampirlerle birlikte avlanırsın; onları tanırsın. Polis sana bakarsa köylü görür.",
   MUHTAR: "Gündüz oyun gizlice 2 sayılır; ekranda herkes gibi 1 görünür.",
+  FEDAI: "Geceleri birini seçersin; vampirler o gece ona saldırırsa onun yerine sen ölürsün.",
   FALCI: "Geceleri iki kişi seçersin; aynı takımda olup olmadıklarını öğrenirsin.",
   MEDYUM: "Geceleri ölmüş birinin gerçek rolünü öğrenirsin.",
   DEDIKODUCU: "Geceleri birini seçersin; ertesi gün ona fazladan 1 oy yazılır. Aynı kişiyi üst üste seçemezsin.",
@@ -23,6 +24,7 @@ export const ROLE_INFO: Record<RoleId, string> = {
 export const TURN_PROMPT: Record<NightTurnKind, string> = {
   VAMPIR: "Bu gecenin kurbanını seç",
   DUKTUR: "Bu gece kimi koruyacaksın?",
+  FEDAI: "Kimin uğruna ölürsün?",
   POLIS: "Kimi sorgulayacaksın?",
   SARHOS: "Kimi sarhoş edeceksin?",
   BEKCI: "Kimi izleyeceksin?",

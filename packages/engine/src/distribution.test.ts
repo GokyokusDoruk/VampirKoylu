@@ -15,8 +15,8 @@ describe("varsayılan rol tablosu", () => {
     expect([4, 6, 7, 11, 12, 16, 17, 20].map(v)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
   });
 
-  it("20 kişide yeni rollerin hepsi önerilir ve en az 2 düz köylü kalır", () => {
-    expect(defaultRoleCounts(20)).toMatchObject({ VAMPIR: 3, KURT_ADAM: 1, MUHTAR: 1, KAYNANA: 1, FALCI: 1, MEDYUM: 1, DEDIKODUCU: 1, KOYLU: 2 });
+  it("20 kişide yeni rollerin hepsi önerilir ve en az 1 düz köylü kalır", () => {
+    expect(defaultRoleCounts(20)).toMatchObject({ VAMPIR: 3, KURT_ADAM: 1, MUHTAR: 1, KAYNANA: 1, FALCI: 1, MEDYUM: 1, DEDIKODUCU: 1, FEDAI: 1, KOYLU: 1 });
     expect(defaultRoleCounts(13)).toMatchObject({ VAMPIR: 3, KOYLU: 1 });
   });
 
