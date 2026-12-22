@@ -221,7 +221,7 @@ Gözler kapalıyken masa yalnızca anonsların aralığını duyar. Canlı oyunc
 Titreşim, bildirim sesi ve dokunma sesi yok. Gece tüm ekranlar aynı karanlık ekranı gösterir; sırası gelen oyuncunun ekranı yalnızca kısık ışıkla aktifleşir.
 
 ### 6.4 Ölü oyuncular
-Oy veremez, aksiyon alamaz, talimatları dinlemez (gözleri açık kalabilir). Telefonu izleyici moduna geçer. Gözleri açık olduğu için masada her şeyi zaten görür → ölülerin telefonunda tüm rolleri göstermek ek bir sızıntı yaratmaz *(S6)*.
+Oy veremez, aksiyon alamaz, talimatları dinlemez (gözleri açık kalabilir). Telefonu izleyici moduna geçer. Gözleri açık olduğu için masada her şeyi zaten görür → ölülerin telefonunda tüm rolleri göstermek ek bir sızıntı yaratmaz *(S6)*. **(v9 ile değişti: ölüler rolleri görmez, §18.)**
 
 ---
 
@@ -370,3 +370,10 @@ Oyun sırasında kurucunun bağlantısı kesilirse oyun durur: süreler donar, h
 - **Her hamle:** varsayılan 20 saniye; hamle tamamlanınca 3 sn sayılır. Gece rolleri (kaos gecesi dahil), kumar, Avcı'nın nişanı, Küçük Enişte'nin seçimi ve tanışma gecesindeki bakışlar için geçerlidir. Kurucu gündüz ve gece hamle sürelerini lobide değiştirebilir.
 - **Sahibi ölü rolün turu:** yine anons edilir ve her seferinde rastgele **6–10 saniye** sürer (son sayım dahil). Kaos gecesinde de ölü roller 6–10. saniyede "seçmiş" sayılır.
 - Avcı'nın ve Küçük Enişte'nin seçimi kesindir; son sayımda seçtikleri kişi yalnızca kendi ekranlarında görünür.
+
+## 18. Hayaletler (v9)
+
+- Ölen oyuncu, gündüz tartışmasında yaşayanların ismini **yeşile (KÖYLÜ)** ya da **kırmızıya (VAMPİR)** boyar. Sık dokundukça renk ve yazı canlanır; bırakınca 2,5 saniyede yarıya iner ve söner.
+- Aynı isme yeşil ve kırmızı dokunuşlar birbirini götürür. Kimin boyadığı kimseye gönderilmez.
+- **Ölüler artık kimsenin rolünü bilmez** (S6 kalktı): roller telefonlarına oyun bitene kadar gönderilmez. Boyamak yalnızca tahmindir, yanıltmak serbesttir.
+- Oyunun durumunu değiştirmez, kaydedilmez. Renkler saniyede en çok 5 kez yayınlanır.

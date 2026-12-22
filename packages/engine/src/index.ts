@@ -7,3 +7,4 @@ export * from "./rng.ts";
 export * from "./assignRoles.ts";
 export * from "./game.ts";
 export * from "./view.ts";
+export * from "./ghosts.ts";

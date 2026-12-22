@@ -526,3 +526,15 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
   .dead-actions .muted { display: none; }
   .center-col { gap: 10px; }
 }
+
+/* Hayaletler: ölenler isimleri boyar. --heat 0…1, ne kadar sık dokunulursa o kadar canlı. */
+.vote-list li.ghosted { --ghost: 111, 235, 125; background-color: rgba(var(--ghost), calc(var(--heat) * .22)); box-shadow: inset 4px 0 0 rgba(var(--ghost), var(--heat)), 0 0 calc(var(--heat) * 22px) rgba(var(--ghost), calc(var(--heat) * .7)); transition: background-color .25s linear, box-shadow .25s linear; }
+.vote-list li.ghosted.bad { --ghost: 255, 70, 95; }
+.ghost-word { display: block; font-size: 13px; font-weight: 800; letter-spacing: .18em; color: rgb(var(--ghost)); opacity: calc(.15 + var(--heat) * .85); transition: opacity .25s linear; }
+.ghost-help { display: flex; flex-direction: column; gap: 4px; text-align: center; font-size: 13px; color: var(--muted); }
+.ghost-help b { color: var(--text); font-size: 15px; }
+.ghost-taps { flex: none; display: flex; gap: 8px; padding-right: 10px; }
+.ghost-taps button { width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .25); cursor: pointer; touch-action: manipulation; transition: transform .08s; }
+.ghost-taps .good { background: #2f9e44; }
+.ghost-taps .bad { background: var(--blood2); }
+.ghost-taps button:active { transform: scale(.82); }

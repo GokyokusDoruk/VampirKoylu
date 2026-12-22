@@ -1,4 +1,5 @@
 // İstemci ↔ sunucu mesajları ve oyuncuya özel görünüm (docs/02 §4).
+import type { GhostColor, GhostHeat } from "./ghosts.ts";
 import type { ClipId, MusicPlan } from "./narration.ts";
 import type {
   GameResult, InfoNote, Millis, NightTurnKind, PlayerId, RevealCategory, RoleId,
@@ -57,6 +58,7 @@ export type ClientMessage =
   | { t: "LEAVE" }
   | { t: "NARRATION_DONE"; clip: ClipId }
   | { t: "SNAKE_SCORE"; score: number }
+  | { t: "GHOST_TAP"; target: PlayerId; color: GhostColor }
   | { t: "GAME"; action: GameAction };
 
 /** Oyuncunun oyun içi niyeti; sunucu `by` ve `now` ekleyip GameEvent'e çevirir. */
@@ -76,6 +78,8 @@ export type ServerMessage =
   | { t: "SNAPSHOT"; view: PlayerView; serverNow: Millis }
   | { t: "NARRATE"; clip: ClipId; serverNow: Millis } //  yalnızca anlatıcıya
   | { t: "AVATARS"; avatars: Record<PlayerId, string | null> }
+  /** Hayaletlerin boyadığı isimler; kimin boyadığı hiç gönderilmez. */
+  | { t: "GHOSTS"; heat: GhostHeat }
   | { t: "ERROR"; code: ErrorCode; message: string };
 
 export type ErrorCode =

@@ -1,6 +1,6 @@
 // Her oda kodu için bir Durable Object: bağlantılar, kalıcılık, yayın. Kurallar room.ts / @vk/engine'de.
 import { DurableObject } from "cloudflare:workers";
-import { nextDeadline, randomSeed, upgradeGame, type ClientMessage, type Effect, type ErrorCode, type ErrorResponse, type JoinResponse, type PlayerId, type ServerMessage } from "@vk/engine";
+import { GhostBoard, nextDeadline, randomSeed, upgradeGame, type ClientMessage, type Effect, type ErrorCode, type ErrorResponse, type JoinResponse, type PlayerId, type ServerMessage } from "@vk/engine";
 import {
   createRoom,
   applyGameEvent,
@@ -36,6 +36,7 @@ interface Attachment {
 const EMPTY_TTL_MS = 30 * 60_000;
 /** Bağlı telefon olsa da hiçbir hareket olmazsa (unutulmuş ekran) oda bu kadar sonra kapanır. */
 const STALE_TTL_MS = 3 * 60 * 60_000;
+const GHOST_BROADCAST_MS = 200;
 /** Oda kapanınca açık telefonlara gösterilen neden. */
 const CLOSED_REASON = "Oda uzun süre kullanılmadığı için kapandı";
 
@@ -51,6 +52,9 @@ const runningDeadline = (room: RoomRecord) => (room.game && room.status === "IN_
 
 export class RoomDO extends DurableObject<Env> {
   private room: RoomRecord | null = null;
+  /** Hayalet renkleri: saniyeler içinde söndüğü için kaydedilmez. */
+  private ghosts = new GhostBoard();
+  private ghostTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -146,6 +150,11 @@ export class RoomDO extends DurableObject<Env> {
         return this.applyStep(ws, applyGameEvent(room, { type: "NARRATION_DONE", clip: msg.clip, now: Date.now() }));
       case "SNAKE_SCORE":
         return this.apply(ws, recordSnake(room, playerId, msg.score));
+      case "GHOST_TAP":
+        // Geçersiz dokunuş (gece başladı, hedef öldü…) sessizce yok sayılır.
+        if (!room.game || room.status !== "IN_GAME" || room.pausedAt != null) return;
+        if (this.ghosts.tap(room.game, playerId, msg.target, msg.color, Date.now())) this.broadcastGhosts();
+        return;
       case "START_GAME":
         return this.applyStep(ws, startGame(room, playerId, Date.now(), randomSeed(), crypto.randomUUID()));
       case "PLAY_AGAIN":
@@ -281,6 +290,14 @@ export class RoomDO extends DurableObject<Env> {
     for (const s of this.sockets()) {
       this.send(s.ws, { t: "SNAPSHOT", view: roomView(room, s.playerId, connected), serverNow: now });
     }
+  }
+
+  /** Çok dokunuş tek yayında toplanır: saniyede en çok 5 mesaj. */
+  private broadcastGhosts(): void {
+    this.ghostTimer ??= setTimeout(() => {
+      this.ghostTimer = null;
+      this.broadcast({ t: "GHOSTS", heat: this.ghosts.heat(Date.now()) });
+    }, GHOST_BROADCAST_MS);
   }
 
   private broadcast(msg: ServerMessage): void {

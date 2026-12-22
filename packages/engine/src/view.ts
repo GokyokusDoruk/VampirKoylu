@@ -25,7 +25,7 @@ export function viewFor(state: GameState, playerId: PlayerId): GameView | null {
   if (!me) return null;
   const over = state.phase.kind === "GAME_OVER";
   const allRoles: Record<PlayerId, RoleId> | null =
-    !me.alive || over ? Object.fromEntries(Object.values(state.players).map((p) => [p.id, p.role])) : null;
+    over ? Object.fromEntries(Object.values(state.players).map((p) => [p.id, p.role])) : null;
 
   return {
     round: state.round,
