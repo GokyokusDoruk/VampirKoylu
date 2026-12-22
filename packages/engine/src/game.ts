@@ -698,12 +698,11 @@ function enterTurn(
   }
   const max = state.config.nightTurnMaxMs;
   if (readyActors(state, turn).length === 0) {
-    // Sahibi ölü (S12) ya da seçebileceği kimse yok (ölen yokken Medyum): oynuyormuş gibi 5–20 sn "düşünür", ardından canlı oyuncudaki gibi son sayım.
-    const { deadTurnMinMs: min, deadTurnMaxMs: deadMax, roleLastCallMs } = state.config;
+    // Sahibi ölü (S12) ya da seçebileceği kimse yok (ölen yokken Medyum): tur rastgele 4–8 sn sürer (son sayım dahil).
+    const { deadTurnMinMs: min, deadTurnMaxMs: deadMax } = state.config;
     const rng = createRng(state.rng);
-    const thinking = min + rng.int(deadMax - min + 1);
+    const duration = Math.min(max, min + rng.int(deadMax - min + 1));
     state.rng = rng.state;
-    const duration = Math.min(max, thinking + roleLastCallMs);
     setPhase(state, { kind: "NIGHT", round, turn, stage, endsAt: now + duration }, now);
     return;
   }
