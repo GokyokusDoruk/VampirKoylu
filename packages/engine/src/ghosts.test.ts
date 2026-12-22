@@ -60,6 +60,19 @@ describe("hayaletler", () => {
     expect(ghostHeat(1, 2000)).toBeLessThan(1);
   });
 
+  it("karşıt renkler birbirini götürür; fazla dokunulan renk kalır", () => {
+    const s = dayTwo();
+    s.players.c!.alive = false; // ikinci hayalet
+    const board = new GhostBoard();
+    for (let t = 0; t < 1000; t += 100) {
+      board.tap(s, "a", "b", "KOYLU", t);
+      board.tap(s, "c", "b", "VAMPIR", t);
+    }
+    expect(board.heat(1000)).toEqual({});
+    for (let t = 1000; t < 1500; t += 100) board.tap(s, "c", "b", "VAMPIR", t);
+    expect(board.heat(1500).b).toBeLessThan(0);
+  });
+
   it("yaşayan oyuncu, ölü hedef, bilinmeyen kişi ve yanlış renk kabul edilmez", () => {
     const s = dayTwo();
     const board = new GhostBoard();
