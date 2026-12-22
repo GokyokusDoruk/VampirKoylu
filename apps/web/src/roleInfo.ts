@@ -22,7 +22,7 @@ export const ROLE_INFO: Record<RoleId, string> = {
   BEKCI: "Geceleri birini izlersin; o gece ona gelenlerden birinin adını görürsün.",
   SARHOS: "Geceleri birini sarhoş edersin; ertesi gün oy kullanamaz. Aynı kişiyi üst üste seçemezsin.",
   AVCI: "Tek mermin var. Oylama bitmeden ateş edebilirsin; önce Avcı olduğun açıklanır. Vampiri vurursan yaşarsın, köylüyü vurursan ikiniz de ölürsünüz.",
-  SEVGILI: "Sevgilinle birbirinizi tanırsınız. Biriniz ölürse diğeri de ölür. Sona kadar ikiniz de yaşarsanız kazanırsınız.",
+  SEVGILI: "Sevgilinle birbirinizi tanırsınız. Biriniz ölürse diğeri de ölür. Köylülerle birlikte kazanırsınız.",
 };
 
 export const TURN_PROMPT: Record<NightTurnKind, string> = {

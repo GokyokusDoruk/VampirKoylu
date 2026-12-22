@@ -32,8 +32,8 @@ export const MAX_NAME_LENGTH = 16;
 export const MAX_AVATAR_CHARS = 60_000;
 
 export const DEFAULT_SETTINGS: RoomSettings = {
-  dayDurationMs: 360_000,
-  nightTurnMaxMs: 90_000,
+  dayDurationMs: 240_000,
+  nightTurnMaxMs: 20_000,
   nightTurnMinMs: 20_000,
   votingMode: "CLOSED",
   chaos: false,

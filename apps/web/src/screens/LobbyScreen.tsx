@@ -254,7 +254,7 @@ function RoleSetup({ count, custom, editable, onChange }: { count: number; custo
 }
 
 const DAY_OPTIONS = [120_000, 180_000, 240_000, 360_000, 480_000, 600_000];
-const TURN_OPTIONS = [30_000, 45_000, 60_000, 90_000, 120_000, 180_000];
+const TURN_OPTIONS = [20_000, 30_000, 45_000, 60_000, 90_000, 120_000, 180_000];
 const fmt = (ms: number) => (ms >= 60_000 ? `${ms / 60_000} dk` : `${ms / 1000} sn`);
 
 function Settings({ view, editable, onChange }: { view: PlayerView; editable: boolean; onChange: (s: Partial<RoomSettings>) => void }) {

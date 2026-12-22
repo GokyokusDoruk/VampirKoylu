@@ -72,9 +72,20 @@ describe("ölüm zinciri senaryoları", () => {
     expect(viewFor(s, "k1")!.phase).toMatchObject({ revenge: { enisteId: "e", amEniste: false } });
     expect(() => ev(s, { type: "REVENGE_PICK", by: "k1", target: "v", now: t(s) })).toThrow();
     s = ev(s, { type: "REVENGE_PICK", by: "e", target: "k1", now: t(s) + 3_000 });
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // 3 sn son sayım
     expect(viewFor(s, "k2")!.phase).toMatchObject({ frame: { kind: "ENISTE_TAKES" } });
     s = until(s, (x) => x.phase.kind === "NIGHT");
     expect(s.players.k1!.death?.cause).toBe("INTIKAM");
+  });
+
+  it("Enişte seçince 3 sn sayılır; seçimi kesindir ve yalnızca kendisi görür", () => {
+    let s = until(lynch(newGame(CAST), "e"), revengeOf("e"));
+    s = ev(s, { type: "REVENGE_PICK", by: "e", target: "k1", now: t(s) + 2_000 });
+    expect(nextDeadline(s)! - t(s)).toBe(5_000);
+    expect(s.players.k1!.alive).toBe(true);
+    expect(viewFor(s, "e")!.phase).toMatchObject({ revenge: { target: "k1" } });
+    expect(viewFor(s, "k1")!.phase).toMatchObject({ revenge: { target: null } });
+    expect(() => ev(s, { type: "REVENGE_PICK", by: "e", target: "k2", now: t(s) })).toThrow("değiştiremezsin");
   });
 
   it("Z3: Enişte intikamla Sevgili'yi seçer → iki sevgili de ölür", () => {
@@ -102,6 +113,7 @@ describe("ölüm zinciri senaryoları", () => {
     s = ev(s, { type: "HUNTER_FIRE", by: "a", now: t(s) });
     s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
     s = ev(s, { type: "HUNTER_TARGET", by: "a", target: "k3", now: t(s) });
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // 3 sn son sayım
     const seen: string[] = [];
     let farewell: unknown;
     while (s.phase.kind === "DEATH_CHAIN") {
@@ -196,18 +208,12 @@ describe("kazanma önceliği (docs/01 §7)", () => {
     expect(checkWin(game({}, { v: "VAMPIR", k: "KOYLU", d: "DUKTUR", p: "POLIS" }), 0)?.winner).toBe("BERABERE");
   });
 
-  it("Sevgililer eşiğe ulaşınca vampir eşitliğinden önce kazanır", () => {
-    // 4 kişilik başlangıç → eşik 3. Kalan: v, l1, l2 → vampir 1 < 2 ama Sevgililer önce.
-    const s = game({ v: "VAMPIR", l1: "SEVGILI", l2: "SEVGILI" }, { k: "KOYLU" });
-    expect(checkWin(s, 0)).toMatchObject({ winner: "SEVGILILER", winners: ["l1", "l2"] });
+  it("Sevgililerin ayrı kazanma durumu yoktur: az kişi kalsa da oyun sürer ya da takımları kazanır", () => {
+    expect(checkWin(game({ v: "VAMPIR", l1: "SEVGILI", l2: "SEVGILI" }, { k: "KOYLU" }), 0)).toBeNull();
+    expect(checkWin(game({ l1: "SEVGILI", l2: "SEVGILI" }, { v: "VAMPIR", k: "KOYLU" }), 0)).toMatchObject({ winner: "KOYLU", winners: ["l1", "l2", "k"] });
   });
 
-  it("son vampir ölürken eşik de sağlanırsa Sevgililer kazanır", () => {
-    const s = game({ l1: "SEVGILI", l2: "SEVGILI", k: "KOYLU" }, { v: "VAMPIR" });
-    expect(checkWin(s, 0)?.winner).toBe("SEVGILILER");
-  });
-
-  it("eşik sağlanmadıysa vampirsiz köy kazanır ve Sevgililer de kazananlardadır", () => {
+  it("vampirsiz köy kazanır ve Sevgililer de kazananlardadır", () => {
     const s = game({ l1: "SEVGILI", l2: "SEVGILI", k: "KOYLU", d: "DUKTUR", p: "POLIS" }, { v: "VAMPIR", x: "KOYLU", y: "KOYLU" });
     const r = checkWin(s, 0)!;
     expect(r.winner).toBe("KOYLU");
@@ -237,6 +243,7 @@ function playChain(s: GameState, revenge?: { by: string; target: string }): { fr
     frames.push(f);
     if (f.kind === "REVENGE" && revenge) {
       s = reduce(s, { type: "REVENGE_PICK", by: revenge.by, target: revenge.target, now: t(s) + 4_000 }).state;
+      s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // 3 sn son sayım
       continue;
     }
     s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state;
@@ -262,7 +269,7 @@ describe("ölüm açıklaması sahne sırası (masadaki akış)", () => {
     ]);
   });
 
-  it("Küçük Enişte: … → ENİŞTEYDİ → 30 sn geri sayım → yanında … Z götürdü → VEDA ETTİLER → sayı", () => {
+  it("Küçük Enişte: … → ENİŞTEYDİ → 20 sn geri sayım → yanında … Z götürdü → VEDA ETTİLER → sayı", () => {
     let s = nightKill(newGame(CAST), "e");
     const { frames } = playChain(s, { by: "e", target: "k2" });
     expect(frames).toEqual([
@@ -273,9 +280,9 @@ describe("ölüm açıklaması sahne sırası (masadaki akış)", () => {
       { kind: "ROLE", playerId: "k2", category: "KOYLU", intro: false },
       expect.objectContaining({ kind: "FAREWELL", playerIds: ["e", "k2"], vampiresLeft: 1 }),
     ]);
-    // geri sayım 30 saniye
+    // geri sayım 20 saniye
     s = until(s, revengeOf("e"));
-    expect(nextDeadline(s)! - t(s)).toBe(30_000);
+    expect(nextDeadline(s)! - t(s)).toBe(20_000);
   });
 
   it("Enişte vampiri götürürse sayı düşer; seçmezse 'götürmedi' sahnesi gelir", () => {

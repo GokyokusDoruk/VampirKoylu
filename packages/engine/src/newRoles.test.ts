@@ -46,6 +46,7 @@ describe("Kurt Adam", () => {
     s = reduce(s, { type: "HUNTER_FIRE", by: "a", now: t(s) }).state;
     s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
     s = reduce(s, { type: "HUNTER_TARGET", by: "a", target: "w", now: t(s) }).state;
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // 3 sn son sayım
     expect(viewFor(s, "k")!.phase).toMatchObject({ frame: { kind: "ROLE", category: "VAMPIR" } });
     expect(publicStatus(s).w).toEqual({ alive: false, revealed: "VAMPIR" });
     s = until(s, day(1));
@@ -333,7 +334,7 @@ describe("Kumarbaz", () => {
     expect(() => bet(s, "g", "g")).toThrow("seçilemez");
     for (const id of s.order) s = bet(bet(s, id, id === "k" ? "k2" : "k"), id, id === "k3" ? "k4" : "k3");
     expect(() => bet(s, "g", "k")).toThrow("değiştiremezsin");
-    expect(nextDeadline(s)! - t(s)).toBe(1_500);
+    expect(nextDeadline(s)! - t(s)).toBe(3_000);
     s = until(s, day(1));
     expect(viewFor(s, "k")!.phase).toMatchObject({ bet: null });
   });

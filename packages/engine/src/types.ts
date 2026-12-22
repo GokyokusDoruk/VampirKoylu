@@ -61,8 +61,8 @@ export type VotingMode = "OPEN" | "CLOSED";
 
 /** Oda kurucusunun lobide değiştirebildiği ayarlar. */
 export interface RoomSettings {
-  dayDurationMs: Millis; //          vars. 120 000
-  nightTurnMaxMs: Millis; //         vars. 30 000
+  dayDurationMs: Millis; //          vars. 240 000
+  nightTurnMaxMs: Millis; //         vars. 20 000
   nightTurnMinMs: Millis; //         vars. 20 000 (erken seçimde tur burada biter)
   votingMode: VotingMode;
   /** Kaos modu: geceleri tüm roller sırayla değil aynı anda oynar (eski odalarda yok = kapalı). */
@@ -77,13 +77,13 @@ export interface GameConfig extends Omit<RoomSettings, "customRoles" | "chaos"> 
   /** Kaos gecesinde seçim penceresi (herkes aynı anda). */
   chaosNightMs: Millis;
   lastCallMs: Millis; //             10 000 — süre dolarken "SON 10 SANİYE" uyarısı
-  revengeMs: Millis; //              10 000 — Küçük Enişte seçimi (herkeste geri sayım)
-  hunterAimMs: Millis; //            15 000
+  revengeMs: Millis; //              20 000 — Küçük Enişte seçimi (herkeste geri sayım)
+  hunterAimMs: Millis; //            20 000
   /** "X AVCIYDI" ekranı; ardından nişan alır. */
   hunterRevealMs: Millis;
   /** Sabah kumar ekranının üst sınırı (herkes tahmin edince erken biter). */
   betMs: Millis;
-  setupLookMs: Millis; //            30 000 — tanışma gecesi bakış adımları
+  setupLookMs: Millis; //            20 000 — tanışma gecesi bakış adımları
   deadTurnMinMs: Millis;
   deadTurnMaxMs: Millis;
   drunkDayMs: Millis;
@@ -260,6 +260,8 @@ export interface DeathChainState {
   pendingRevenge: PlayerId[];
   /** Şu an hedef seçen Küçük Enişte. */
   activeRevenge: PlayerId | null;
+  /** Küçük Enişte seçti; son sayım bitince ölür (eski kayıtlarda yok). */
+  revengeTarget?: PlayerId | null;
   returnTo: ChainReturn;
 }
 
@@ -268,7 +270,7 @@ export type Phase =
   /** BET: sabah kumarı (Kumarbaz oyundaysa). INTRO: DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"; OPEN: sayaç ve oylama. */
   | { kind: "DAY"; round: number; stage: "BET" | "INTRO" | "DRUNK" | "OPEN"; endsAt: Millis }
   /** REVEAL: "X AVCIYDI"; AIM: hedef seçer. Gündüz sayacı durur; kalan süre saklanır (ateş etmezse oradan sürer). */
-  | { kind: "HUNTER_AIM"; round: number; stage: "REVEAL" | "AIM"; hunterId: PlayerId; endsAt: Millis; resumeRemainingMs: Millis }
+  | { kind: "HUNTER_AIM"; round: number; stage: "REVEAL" | "AIM"; hunterId: PlayerId; /** Avcı seçti; son sayım bitince ateş edilir. */ target?: PlayerId | null; endsAt: Millis; resumeRemainingMs: Millis }
   /** SUSPENSE: ölecek kişi görünür, gerilim şarkısı çalar; RESULT: sonuç ekranı. */
   /** CLOSED: "oylama bitti" anonsu; sonra SUSPENSE / RESULT. */
   | { kind: "VOTE_REVEAL"; round: number; stage: "CLOSED" | "VERDICT" | "SUSPENSE" | "RESULT"; endsAt: Millis; result: VoteResult; /** hiç oy yoksa null */ verdict: VoteVerdict | null }
@@ -289,7 +291,7 @@ export type Phase =
 
 // ── Sonuç ───────────────────────────────────────────────────────────────
 
-export type Winner = "KOYLU" | "VAMPIR" | "SEVGILILER" | "KUMARBAZ" | "BERABERE";
+export type Winner = "KOYLU" | "VAMPIR" | "KUMARBAZ" | "BERABERE";
 
 export interface GameResult {
   winner: Winner;
@@ -308,8 +310,6 @@ export interface GameState {
   /** mulberry32 iç durumu; her rastgele çekimde ilerler. */
   rng: number;
   startingCount: number;
-  /** Sevgililerin kazandığı canlı sayısı eşiği (docs/01 §2). */
-  loversThreshold: number;
   /** Oyuncuların masa/ekran sırası. */
   order: PlayerId[];
   players: Record<PlayerId, GamePlayer>;

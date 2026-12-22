@@ -178,7 +178,7 @@ export type PhaseView =
       cuffs: [PlayerId, PlayerId][];
       canFire: boolean;
     }
-  | { kind: "HUNTER_AIM"; stage: "REVEAL" | "AIM"; endsAt: Millis; hunterId: PlayerId; amHunter: boolean }
+  | { kind: "HUNTER_AIM"; stage: "REVEAL" | "AIM"; endsAt: Millis; hunterId: PlayerId; amHunter: boolean; /** Yalnızca Avcı'nın kendisine: seçtiği hedef. */ target: PlayerId | null }
   | { kind: "VOTE_REVEAL"; stage: "CLOSED" | "VERDICT" | "SUSPENSE" | "RESULT"; endsAt: Millis; /** SUSPENSE / RESULT öncesinde boş (NO_VOTES) */ result: VoteResult; verdict: VoteVerdict | null }
   | {
       kind: "NIGHT";
@@ -224,6 +224,6 @@ export type PhaseView =
       /** Şu an ekranda oynayan sahne. */
       frame: RevealFrame | null;
       /** REVENGE sahnesinde: Enişte'nin seçenekleri (yalnızca Enişte'nin kendisi seçebilir). */
-      revenge: { enisteId: PlayerId; amEniste: boolean; options: PlayerId[] } | null;
+      revenge: { enisteId: PlayerId; amEniste: boolean; options: PlayerId[]; /** Yalnızca Enişte'ye: seçtiği kişi. */ target: PlayerId | null } | null;
     }
   | { kind: "GAME_OVER"; result: GameResult };

@@ -299,6 +299,7 @@ describe("müzik", () => {
     s = reduce(s, { type: "HUNTER_FIRE", by: "a", now: now(s) }).state;
     s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
     s = reduce(s, { type: "HUNTER_TARGET", by: "a", target: "w", now: now(s) }).state;
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // 3 sn son sayım
     s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "ROLE");
     expect(musicFor(s)!.fx).toMatchObject({ cue: "VAMPIRE_DEATH", maxMs: 11_250, plays: 1 });
 
@@ -306,10 +307,12 @@ describe("müzik", () => {
     e = reduce(e, { type: "HUNTER_FIRE", by: "a", now: now(e) }).state;
     e = reduce(e, { type: "TICK", now: nextDeadline(e)! }).state; // "AVCIYDI" ekranı
     e = reduce(e, { type: "HUNTER_TARGET", by: "a", target: "e", now: now(e) }).state;
+    e = reduce(e, { type: "TICK", now: nextDeadline(e)! }).state; // 3 sn son sayım
     e = until(e, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "ROLE");
     expect(musicFor(e)?.fx?.cue).not.toBe("ENISTE_DEATH"); // henüz kimseyi götürmedi
     e = until(e, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.activeRevenge === "e");
     e = reduce(e, { type: "REVENGE_PICK", by: "e", target: "k", now: now(e) }).state;
+    e = reduce(e, { type: "TICK", now: nextDeadline(e)! }).state; // 3 sn son sayım
     expect(e.phase.kind === "DEATH_CHAIN" && e.phase.chain.frame?.kind).toBe("ENISTE_TAKES");
     expect(musicFor(e)!.fx).toMatchObject({ cue: "ENISTE_DEATH", plays: 2, since: now(e) });
   });

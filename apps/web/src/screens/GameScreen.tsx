@@ -291,6 +291,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave
 
     case "DEATH_CHAIN": {
       const rv = phase.revenge;
+      if (rv?.target) return <Chosen title="YANINDA GÖTÜRÜYORSUN" id={rv.target} left={left} name={name} avatarOf={avatarOf} />;
       if (rv && rv.amEniste) {
         return (
           <>
@@ -300,7 +301,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave
             </header>
             <h1 className="title">Sinirlendin! Kimi yanında götüreceksin?</h1>
             <p className="muted center-text">Süre biterse kimseyi götüremezsin. Duktur'un koruması işe yaramaz.</p>
-            <p className="muted center-text">Dokunduğun kişi hemen seçilir; geri dönüş yok.</p>
+            <p className="muted center-text">Dokunduğun kişi 3 saniye sonra ölür; geri dönüş yok.</p>
             <TenseCountdown ms={left} />
             <PickGrid ids={rv.options} name={name} avatarOf={avatarOf} onPick={(id) => act({ type: "REVENGE_PICK", target: id })} />
           </>
@@ -314,6 +315,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave
             <h1 className="title">{name(rv.enisteId)}</h1>
             <p className="lead">birini yanında götürecek…</p>
             <Countdown ms={left} big />
+            <TenseCountdown ms={left} />
           </Center>
         );
       }
@@ -322,7 +324,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave
 
     case "GAME_OVER": {
       const res = phase.result;
-      const title = { KOYLU: "Köylüler kazandı!", VAMPIR: "Vampirler kazandı!", SEVGILILER: "Sevgililer kazandı!", KUMARBAZ: "Kumarbaz kazandı!", BERABERE: "Kimse kazanamadı" }[res.winner];
+      const title = { KOYLU: "Köylüler kazandı!", VAMPIR: "Vampirler kazandı!", KUMARBAZ: "Kumarbaz kazandı!", BERABERE: "Kimse kazanamadı" }[res.winner];
       const won = res.winners.includes(view.me.id);
       return (
         <>
@@ -648,14 +650,31 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
   );
 }
 
+/** Seçim yapıldı: hamle son sayım bitince gerçekleşir. */
+function Chosen({ title, id, left, name, avatarOf }: { title: string; id: PlayerId; left: number | null; name: (id: PlayerId) => string; avatarOf: (id: PlayerId) => string | null | undefined }) {
+  return (
+    <Center>
+      <div className="big-banner bad">{title}</div>
+      <Avatar name={name(id)} src={avatarOf(id)} size={110} />
+      <h1 className="title">{name(id)}</h1>
+      <Countdown ms={left} big />
+      <TenseCountdown ms={left} />
+    </Center>
+  );
+}
+
 function HunterAim({ phase, view, left, act, name, avatarOf }: { phase: Extract<PhaseView, { kind: "HUNTER_AIM" }>; view: PlayerView; left: number | null; act: (a: GameAction) => void; name: (id: PlayerId) => string; avatarOf: (id: PlayerId) => string | null | undefined }) {
   if (phase.stage === "REVEAL") {
     return (
       <Center>
-        <Mystery name={name(phase.hunterId)} src={avatarOf(phase.hunterId)} label="SİLAHINI ÇEKTİ…">
+        <Mystery name={name(phase.hunterId)} src={avatarOf(phase.hunterId)} label="DİKKAT!">
           <div className="role-reveal role-pop">
             <RoleArt role="AVCI" size={200} />
-            <div className="big-banner">AVCIYDI</div>
+            <div className="big-banner">
+              {name(phase.hunterId).toLocaleUpperCase("tr")} AVCIYDI
+              <br />
+              VE SİLAHINI DOĞRULTUYOR
+            </div>
           </div>
         </Mystery>
       </Center>
@@ -669,9 +688,11 @@ function HunterAim({ phase, view, left, act, name, avatarOf }: { phase: Extract<
         <h1 className="title">{name(phase.hunterId)}</h1>
         <p className="muted">Tartışma durdu.</p>
         <Countdown ms={left} big />
+        <TenseCountdown ms={left} />
       </Center>
     );
   }
+  if (phase.target) return <Chosen title="ATEŞ EDİYORSUN" id={phase.target} left={left} name={name} avatarOf={avatarOf} />;
   const targets = view.players.filter((p) => p.alive !== false && p.id !== view.me.id);
   return (
     <>
@@ -680,7 +701,7 @@ function HunterAim({ phase, view, left, act, name, avatarOf }: { phase: Extract<
         <Countdown ms={left} big />
       </header>
       <p className="muted center-text">Vampiri vurursan yaşarsın; köylüyü vurursan ikiniz de ölürsünüz. Süre biterse mermin boşa gider.</p>
-      <p className="muted center-text">Dokunduğun kişiye hemen ateş edilir; geri dönüş yok.</p>
+      <p className="muted center-text">Dokunduğun kişiye 3 saniye sonra ateş edilir; geri dönüş yok.</p>
       <TenseCountdown ms={left} />
       <PickGrid ids={targets.map((p) => p.id)} name={name} avatarOf={avatarOf} onPick={(id) => act({ type: "HUNTER_TARGET", target: id })} />
     </>

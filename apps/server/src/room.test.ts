@@ -22,7 +22,7 @@ describe("oda kurma ve katılma", () => {
     const r = lobby();
     expect(r.hostId).toBe("host");
     expect(r.narratorId).toBe("host");
-    expect(r.settings.dayDurationMs).toBe(360_000);
+    expect(r.settings.dayDurationMs).toBe(240_000);
   });
 
   it("adı temizler ve sınırları uygular", () => {

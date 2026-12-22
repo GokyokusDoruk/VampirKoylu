@@ -161,6 +161,23 @@ describe("Avcı", () => {
     expect(publicStatus(s).a).toEqual({ alive: true, revealed: "AVCI" });
   });
 
+  it("nişan için 20 sn vardır; hedefi seçince 3 sn sayılır, sonra ateş edilir", () => {
+    let s = aim(until(newGame(ROLES8), dayOpen()));
+    expect(left(s)).toBe(20_000);
+    s = shoot(s, "k1");
+    expect(left(s)).toBe(5_000); // 2 sn'de seçti + 3 sn sayım
+    expect(s.players.k1!.alive).toBe(true);
+    expect(viewFor(s, "a")!.phase).toMatchObject({ target: "k1" });
+    expect(viewFor(s, "k1")!.phase).toMatchObject({ target: null }); // hedef yalnızca Avcı'da görünür
+    expect(() => shoot(s, "v")).toThrow("değiştiremezsin");
+    expect(reduce(s, { type: "TICK", now: nextDeadline(s)! }).state.phase.kind).toBe("DEATH_CHAIN");
+    // Sayım sırasında hedef oyundan çıkarılırsa atış olmaz, gündüz sürer.
+    const gone = reduce(s, { type: "REMOVE_PLAYER", playerId: "k1", now: t(s) + 3_000 }).state;
+    const after = reduce(gone, { type: "TICK", now: nextDeadline(gone)! }).state;
+    expect(after.phase).toMatchObject({ kind: "DAY", stage: "OPEN" });
+    expect(after.players.a!.alive).toBe(true);
+  });
+
   it("ateş edince tüm oylar silinir ve süre baştan başlar; vampiri vuran Avcı yaşar, mermisi biter", () => {
     let s = until(newGame(ROLES8), dayOpen());
     s = vote(vote(vote(s, "k1", "v"), "k2", "d"), "k3", "__SKIP__");

@@ -50,7 +50,7 @@ describe("kaos gecesi", () => {
     expect(s.phase).toMatchObject({ stage: "INTRO" });
     const t0 = t(s);
     s = reduce(s, { type: "NARRATION_DONE", clip: "CHAOS_START", now: t0 + 3000 }).state;
-    expect(s.phase).toMatchObject({ kind: "NIGHT_CHAOS", stage: "ACT", endsAt: t0 + 3000 + 45_000 });
+    expect(s.phase).toMatchObject({ kind: "NIGHT_CHAOS", stage: "ACT", endsAt: t0 + 3000 + 20_000 });
   });
 
   it("tüm roller aynı pencerede, sırasız seçer; sonuç sıralı geceyle aynıdır", () => {
@@ -70,7 +70,7 @@ describe("kaos gecesi", () => {
   it("canlı aktif roller seçince 3 sn sayılır; biri seçmezse pencere dolana kadar sürer", () => {
     let s = toChaosAct(newGame(ROLES7));
     const t0 = t(s);
-    const end = t0 + 45_000;
+    const end = t0 + 20_000;
     for (const [by, tg] of [["d", "k"], ["p", "v"], ["s", "e"], ["v", "k"]] as const) s = pick(s, by, tg, t0 + 2000);
     expect(s.phase).toMatchObject({ endsAt: end }); // Bekçi henüz seçmedi
     s = pick(s, "b", "k", t0 + 9000);

@@ -53,14 +53,6 @@ export const voteWeight = (role: RoleId): number => (role === "MUHTAR" ? 2 : 1);
 /** Gece turlarının sabit sırası (docs/01 §3.6). */
 export const NIGHT_TURN_ORDER: readonly NightTurnKind[] = ["VAMPIR", "DUKTUR", "FEDAI", "POLIS", "FALCI", "MEDYUM", "SARHOS", "DEDIKODUCU", "KAYNANA", "TURKUCU", "KELEPCECI", "BEKCI"];
 
-/** Sevgililerin tek başına kazandığı canlı sayısı eşiği (başlangıç sayısına göre). */
-export function loversThreshold(startingCount: number): number {
-  if (startingCount <= 7) return 3;
-  if (startingCount <= 12) return 4;
-  if (startingCount <= 16) return 5;
-  return 6;
-}
-
 /** Kumarbaz'ın kazanması için gereken doğru tahmin (oyun başındaki kişi sayısına göre). */
 export function gambleTarget(startingCount: number): number {
   if (startingCount <= 9) return 2;

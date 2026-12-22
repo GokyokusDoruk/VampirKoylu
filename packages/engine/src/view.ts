@@ -83,7 +83,7 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
       };
     }
     case "HUNTER_AIM":
-      return { kind: "HUNTER_AIM", stage: p.stage ?? "AIM", endsAt: p.endsAt, hunterId: p.hunterId, amHunter: p.hunterId === playerId };
+      return { kind: "HUNTER_AIM", stage: p.stage ?? "AIM", endsAt: p.endsAt, hunterId: p.hunterId, amHunter: p.hunterId === playerId, target: p.hunterId === playerId ? (p.target ?? null) : null };
     case "VOTE_REVEAL": {
       // "Oylama bitti" ekranında sonuç henüz gönderilmez; kapalı oylamada sayılar hiç gönderilmez.
       if (p.stage === "CLOSED") return { kind: "VOTE_REVEAL", stage: p.stage, endsAt: p.endsAt, result: { kind: "NO_VOTES" }, verdict: null };
@@ -126,7 +126,7 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
         frame: p.chain.frame,
         revenge:
           p.chain.activeRevenge !== null
-            ? { enisteId: p.chain.activeRevenge, amEniste: p.chain.activeRevenge === playerId, options: revengeOptions(state) }
+            ? { enisteId: p.chain.activeRevenge, amEniste: p.chain.activeRevenge === playerId, options: revengeOptions(state), target: p.chain.activeRevenge === playerId ? (p.chain.revengeTarget ?? null) : null }
             : null,
       };
     }

@@ -229,9 +229,8 @@ Oy veremez, aksiyon alamaz, talimatları dinlemez (gözleri açık kalabilir). T
 
 Yalnızca zincir tamamen çözüldükten sonra kontrol edilir. Öncelik:
 1. Herkes ölü → **Berabere**
-2. İki Sevgili de canlı **ve** canlı sayısı ≤ eşik → **Sevgililer** (tek başına)
-3. Canlı vampir yok → **Köylüler** (Sevgililer dahil)
-4. Canlı vampir ≥ canlı vampir-olmayan → **Vampirler**. İstisna: sabah kontrolünde ertesi gündüz sarhoş olacak (ya da gündüz ortasında o gün sarhoş olan) bir vampir sayılmaz; o oy veremeyeceği için köylüler gündüz onu asabilir. Örn. 1–1, 2–2, 3–3'te vampirlerden biri sarhoşsa oyun gündüz oylamasıyla sürer; 2 vampir – 1 köylüde yine biter. Gündüz o vampir asılmazsa bir sonraki kontrolde eşitlik kuralı normal işler.
+2. Canlı vampir yok → **Köylüler** (Sevgililer dahil)
+3. Canlı vampir ≥ canlı vampir-olmayan → **Vampirler**. İstisna: sabah kontrolünde ertesi gündüz sarhoş olacak (ya da gündüz ortasında o gün sarhoş olan) bir vampir sayılmaz; o oy veremeyeceği için köylüler gündüz onu asabilir. Örn. 1–1, 2–2, 3–3'te vampirlerden biri sarhoşsa oyun gündüz oylamasıyla sürer; 2 vampir – 1 köylüde yine biter. Gündüz o vampir asılmazsa bir sonraki kontrolde eşitlik kuralı normal işler.
 
 ---
 
@@ -342,7 +341,7 @@ Oyun sırasında kurucunun bağlantısı kesilirse oyun durur: süreler donar, h
 
 **Avcı**
 - Oyun boyunca tek mermisi vardır. Yalnızca oylama bitmeden silahını çekebilir; asılırken ya da gece ölürken ateş edemez.
-- Silahını çekince önce herkese "X AVCIYDI" yazar, sonra 45 sn içinde hedefini seçer. Vazgeçemez; süre dolarsa mermisi boşa gider ve gündüz kaldığı yerden sürer.
+- Silahını çekince önce herkese "X AVCIYDI VE SİLAHINI DOĞRULTUYOR" yazar, sonra 20 sn içinde hedefini seçer; seçince 3 sn sayılır ve ateş edilir. Vazgeçemez; süre dolarsa mermisi boşa gider ve gündüz kaldığı yerden sürer.
 - Ateş ederse ölümler açıklanır, **bütün oylar silinir ve gündüz süresi baştan başlar**; yaşayanlar yeniden oy verir.
 - Silahını çekmeden ölen Avcı için "KÖYLÜYDÜ" yazar. Silahını çekmiş Avcı artık listede AVCI olarak görünür.
 
@@ -356,8 +355,17 @@ Oyun sırasında kurucunun bağlantısı kesilirse oyun durur: süreler donar, h
 | Kumarbaz (en fazla 1) | Tek başına | KÖYLÜ | Her sabah, tartışmadan önce bugün asılacak ve bu gece vampirlerin öldüreceği kişiyi tahmin eder. |
 
 **Kumarbaz**
-- Belli olmasın diye canlı herkes aynı ekranda tahmin yapar (en çok 40 sn, herkes bitirince kapanır); yalnızca Kumarbaz'ınki sayılır. Kumarbaz ölse de ekran açılmaya devam eder.
+- Belli olmasın diye canlı herkes aynı ekranda tahmin yapar (en çok 20 sn, herkes bitirince 3 sn sayılır); yalnızca Kumarbaz'ınki sayılır. Kumarbaz ölse de ekran açılmaya devam eder.
 - Gereken doğru sayısı: 9 kişiye kadar 2, 10–15 kişide 3, 16–20 kişide 4 (`gambleTarget`). Sayısını rolüne bakarken görür.
 - Yaşarken hedefe ulaşırsa oyun o anda biter ve tek başına kazanır. Sayımda vampir olmayanlardandır; köylüler kazanınca kazanmış sayılmaz.
 
 **Gece sırası:** … Kaynana → Türkücü → Kelepçeci → Bekçi.
+
+---
+
+## 17. Süreler ve Sevgililer (v8 — önceki bölümlerin üzerine)
+
+- **Sevgililerin ayrı kazanma durumu yoktur**; köylülerle birlikte kazanır ya da kaybederler. Önceki bölümlerdeki "eşik" kuralı kalktı.
+- **Gündüz tartışması:** varsayılan 4 dakika. Oy verebilecek herkes oy verince 3 sn sayılır.
+- **Her hamle:** varsayılan 20 saniye; hamle tamamlanınca 3 sn sayılır. Gece rolleri (kaos gecesi dahil), kumar, Avcı'nın nişanı, Küçük Enişte'nin seçimi ve tanışma gecesindeki bakışlar için geçerlidir. Kurucu gündüz ve gece hamle sürelerini lobide değiştirebilir.
+- Avcı'nın ve Küçük Enişte'nin seçimi kesindir; son sayımda seçtikleri kişi yalnızca kendi ekranlarında görünür.
