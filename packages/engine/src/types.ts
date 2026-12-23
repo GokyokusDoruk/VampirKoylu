@@ -255,7 +255,7 @@ export interface DeathChainState {
   /** Rolü açıklanırken şaşırma şarkısı çalınacaklar (Avcı / Enişte vampir olmayanı götürdü). */
   surprised?: PlayerId[];
   /** Zincirde çalan ölüm sesi (Köylü / Küçük Enişte). */
-  sound?: { cue: "NIGHT_KILL" | "VAMPIRE_DEATH" | "ENISTE_DEATH" | "LOVERS_DEATH" | "SURPRISE"; since: Millis; plays: number; maxMs: Millis | null };
+  sound?: { cue: "NIGHT_KILL" | "ENISTE_DEATH" | "LOVERS_DEATH" | "SURPRISE"; since: Millis; plays: number; maxMs: Millis | null };
   /** İntikam hakkı bekleyen Küçük Enişteler (ölüm sırasıyla). */
   pendingRevenge: PlayerId[];
   /** Şu an hedef seçen Küçük Enişte. */
@@ -332,6 +332,8 @@ export interface GameState {
   lastSilence: Record<PlayerId, PlayerId>;
   lastSong: Record<PlayerId, PlayerId>;
   lastCuffs: Record<PlayerId, [PlayerId, PlayerId]>;
+  /** Yarasa'ların önceki gece öğrendikleri; ertesi gece vampir takımının ekranında görünür (eski kayıtlarda yok). */
+  lastScouts?: { target: PlayerId; role: RoleId }[];
   /** Kumarbaz'ın toplam doğru tahmini. */
   gambleHits: number;
   /** Silahını çeken (kimliği açıklanan, tek mermisini kullanan) Avcılar. */

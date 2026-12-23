@@ -1044,6 +1044,11 @@ function NightPicker({
     <>
       {!mt.done && mt.options.length > 0 && <TenseCountdown ms={left} />}
       <h1 className="title">{title}</h1>
+      {(mt.teamIntel ?? []).map((s) => (
+        <div key={s.target} className="result">
+          🦇 Yarasa dün gece öğrendi: {name(s.target)} <b>{ROLES[s.role].label.toLocaleUpperCase("tr")}</b>
+        </div>
+      ))}
       {mt.done ? (
         <div className="pick-done" role="status">
           {mt.result?.kind === "SEER" ? (

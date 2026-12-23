@@ -1019,6 +1019,8 @@ function resolveDawn(state: GameState, now: Millis, effects: Effect[]): void {
   state.lastSilence = night.silences;
   state.lastSong = night.songs;
   state.lastCuffs = night.cuffs;
+  // İki Yarasa aynı kişiye baktıysa bir kez yazılır.
+  state.lastScouts = Object.values(night.scouts).filter((s, i, all) => all.findIndex((x) => x.target === s.target) === i);
 
   const endClip: ClipId = state.config.chaos ? "CHAOS_END" : "NIGHT_END";
   setPhase(state, { kind: "DAWN", round: state.round, stage: "WAKE", endsAt: now + announceTimeoutMs(state, endClip), doctorSaved, deaths }, now);
@@ -1122,7 +1124,6 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
         const at = now + (frame.intro ? ROLE_REVEAL_DELAY_MS : 0); // rol yazısı çıkınca
         if (chain.surprised?.includes(frame.playerId)) chain.sound = { cue: "SURPRISE", since: at, plays: 1, maxMs: null };
         else if (frame.category === "SEVGILI") chain.sound = { cue: "LOVERS_DEATH", since: at, plays: 1, maxMs: null };
-        else if (isEvil(frame.category)) chain.sound = { cue: "VAMPIRE_DEATH", since: at, plays: 1, maxMs: 11_250 };
       }
       // Sevgili şarkısı yarıda kesilmesin: zincirin son ekranı şarkı bitene kadar kalır.
       if (frame.kind === "FAREWELL" && chain.sound?.cue === "LOVERS_DEATH") {
