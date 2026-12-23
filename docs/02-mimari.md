@@ -189,3 +189,31 @@ Lobide "Kaos modu" açıksa (yalnızca oda kurucusu, oyun dışında) her gece r
 ## 14. Gündüz tartışma müziği
 
 - `apps/web/public/audio/day_music.mp3` (`DAY_MUSIC`): tartışma boyunca %15 seviyede döner; Avcı nişan alırken susar, sonra kaldığı yerden sürer. Dosya diğer sesler gibi repoda yoktur; yoksa tartışma sessiz geçer.
+
+## 16. Yeni ses seti (en güncel; §8–§15 ile çelişirse bu geçerli)
+
+Eski müziklerin tümü kaldırıldı; telefonda daha önce seçilmiş dosyalar da kullanılmaz. Dosyalar `apps/web/public/audio/` altındadır, repoya girmez; dosyası olmayan ses sessiz geçer. Eşleme: `apps/web/src/sounds.ts`, ne zaman çalacağı: `packages/engine/src/view.ts` (`musicFor`).
+
+**Tekrar kuralı:** yalnız gündüz tartışma müziği başa sarar; alkış 3 kez çalar. Diğer her ses bir kez çalar, süresi bitince susar ve durum her tekrarlandığında (her gece, her gündüz) baştan başlar. Kendi süresi dolmadan ekran değişirse son 0,8 saniyede kısılır.
+
+| Dosya | Ne zaman |
+|---|---|
+| `intro` | Açılış ekranına ilk dokunuş (her telefonda; süren bir oyuna geri dönülüyorsa çalmaz) |
+| `role_look` | Oyun başında roller bakılırken |
+| `vampire_turn`, `guard_turn`, `police_turn`, `fortune_turn`, `medium_turn`, `drunk_turn`, `gossip_turn`, `silence_turn`, `singer_turn`, `cuff_turn`, `watch_turn` | Anons bitince o rolün gece turunda; rolün sahibi ölüyse de çalar |
+| `doctor` | Duktur turu (artık sitede de var; `private-audio` klasörü boş) |
+| `night_death` | Gece biri öldüyse sabah yazısıyla |
+| `applause` | Duktur kurtarınca, 3 kez |
+| `bet_music` | Sabah kumarı |
+| `day_music` | Tartışma; kısık, başa sarar |
+| `no_votes` | Tartışma açılalı 1 dakika oldu ve hiç oy yok; bu sırada gündüz müziği susar, ilk oyda kesilir |
+| `tie_draw` | Beraberlik ekranı (5,6 sn) |
+| `hunter_draw` | Avcı silahını çekince, hedef seçene kadar |
+| `hunter_shot` | Hedefe dokunulduğu an |
+| `villager_taken` | Rol yazısıyla: Avcı / Küçük Enişte köylü tarafından birini götürünce ya da köylü asılınca. Ayrıca Avcı süreyi kaçırınca |
+| `lover_taken` | Rol yazısıyla: Avcı Sevgili'yi vurunca, Küçük Enişte Sevgili'yi götürünce |
+| `lover_death` | Rol yazısıyla: Sevgili gece ölünce ya da asılınca |
+| `eniste_vampire` | Rol yazısıyla: Küçük Enişte vampiri götürünce |
+| `vampire_hanged` | Rol yazısıyla: asılan vampir çıkınca |
+
+Linç öncesi gerilim ekranı, gündüz sarhoş duyurusu ve kaos gecesi sessizdir.

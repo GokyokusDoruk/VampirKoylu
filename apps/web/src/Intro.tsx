@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { INTRO_SOUND } from "./sounds.ts";
 
 /** Toplam süre (sn): ~10 sn açılış + son yazı 2.8 sn kalır, sonra uygulama açılır. */
 const TOTAL_MS = 12800;
@@ -21,14 +22,26 @@ function Bat({ cls }: { cls: string }) {
   );
 }
 
-export function Intro({ onDone }: { onDone: () => void }) {
+/** withSound: oyunun ortasında yeniden açan oyuncunun telefonundan (ör. gece) ses çıkmasın diye kapatılır. */
+export function Intro({ onDone, withSound }: { onDone: () => void; withSound: boolean }) {
+  const sound = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    if (!withSound) return;
+    sound.current = new Audio(INTRO_SOUND);
+    sound.current.preload = "auto";
+  }, [withSound]);
+  // Tarayıcı sesi ancak dokunuşla açar: ilk dokunuş hem efekti çalar hem açılışı geçer.
+  const tap = () => {
+    void sound.current?.play().catch(() => undefined); // dosyası yoksa sessiz geçer
+    onDone();
+  };
   useEffect(() => {
     const id = setTimeout(onDone, TOTAL_MS);
     return () => clearTimeout(id);
   }, [onDone]);
 
   return (
-    <div className="intro" role="presentation" onClick={onDone}>
+    <div className="intro" role="presentation" onClick={tap}>
       <div className="intro-stars">
         {STARS.map((s, i) => (
           <i key={i} style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.s, height: s.s, animationDelay: `${s.d}s` }} />
@@ -79,7 +92,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
         className="intro-skip"
         onClick={(e) => {
           e.stopPropagation();
-          onDone();
+          tap();
         }}
       >
         Geç

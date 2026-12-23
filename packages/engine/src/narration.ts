@@ -25,36 +25,45 @@ export type ClipId =
 
 // ── Müzik (docs/02 §8) ──────────────────────────────────────────────────
 
-/** Anlatıcı telefonda oda kurucusunun seçtiği dosyalarla doldurulan müzik yuvaları. */
-export type MusicCue =
-  | "NIGHT_AMBIENCE"
-  | "DAY_MUSIC" //        gündüz tartışması boyunca kısık sesle döner
-  | "DOCTOR_THEME"
-  | "ENISTE_DEATH"
-  | "NIGHT_KILL" //       vampirler gece birini öldürmeyi başardı (sabah)
-  | "APPLAUSE" //         Duktur hayat kurtardı (sabah, yüksek ses)
-  | "DRUNK_TURN" //       Sarhoş'un gece turu (1 kez)
-  | "DRUNK_DAY" //        gündüz sarhoş duyurulurken
-  | "LOVERS_DEATH" //     "SEVGİLİYDİ" yazısıyla (20 sn)
-  | "SURPRISE"; //        Avcı ya da Küçük Enişte vampir olmayan birini götürdü
-
-export const MUSIC_CUES: readonly MusicCue[] = [
-  "NIGHT_AMBIENCE",
-  "DAY_MUSIC",
+/** Anlatıcı telefonda çalan sesler; dosyaları apps/web/src/sounds.ts eşler. */
+export const MUSIC_CUES = [
+  "ROLE_LOOK", //       oyun başında herkes rolüne bakarken
+  "DAY_MUSIC", //       gündüz tartışması; başa saran tek müzik
+  "NO_VOTES", //        1 dakika geçti, hâlâ oy yok
+  "BET_MUSIC", //       sabah kumarı
+  // Gece turları: tur başlayınca baştan, bir kez
+  "VAMPIRE_TURN",
   "DOCTOR_THEME",
-  "NIGHT_KILL",
-  "ENISTE_DEATH",
-  "APPLAUSE",
+  "GUARD_TURN",
+  "POLICE_TURN",
+  "FORTUNE_TURN",
+  "MEDIUM_TURN",
   "DRUNK_TURN",
-  "DRUNK_DAY",
-  "LOVERS_DEATH",
-  "SURPRISE",
-];
+  "GOSSIP_TURN",
+  "SILENCE_TURN",
+  "SINGER_TURN",
+  "CUFF_TURN",
+  "WATCH_TURN",
+  // Avcı
+  "HUNTER_DRAW", //     silahını çekti, nişan alıyor
+  "HUNTER_SHOT", //     hedefine dokunduğu an patlar
+  // Rol yazısı çıkınca
+  "NIGHT_DEATH", //     gece biri öldü (sabah yazısıyla)
+  "LOVER_DEATH", //     Sevgili gece öldü ya da asıldı
+  "LOVER_TAKEN", //     Avcı Sevgili'yi vurdu / Küçük Enişte götürdü
+  "VILLAGER_TAKEN", //  vuran, götüren ya da asan köylüye denk geldi; Avcı süreyi kaçırdı
+  "ENISTE_VAMPIRE", //  Küçük Enişte vampiri götürdü
+  "VAMPIRE_HANGED", //  asılan vampir çıktı
+  "TIE_DRAW", //        oylar eşit, kura çekiliyor
+  "APPLAUSE", //        Duktur hayat kurtardı (3 kez)
+] as const;
+
+export type MusicCue = (typeof MUSIC_CUES)[number];
 
 /**
  * Anlatıcı telefonun ses planı: iki kanal.
- * - bed: arka fon (gece ambiyansı, gündüz müziği, Duktur turu); anons sırasında kısılır.
- * - fx: öne çıkan ses (Polis teması, gündüz girişi, ölüm / alkış sesleri); çalarken arka fon kısılır.
+ * - bed: arka fon (rol bakma, gece turları, gündüz ve kumar); anons sırasında kısılır.
+ * - fx: öne çıkan ses (Avcı, kura, ölüm / alkış sesleri); çalarken arka fon kısılır.
  */
 export interface MusicPlan {
   bed: MusicState | null;
@@ -66,11 +75,11 @@ export interface MusicState {
   loop: boolean;
   /** Kazanç (Web Audio GainNode); 1 = dosyanın kendi seviyesi, üstü yükseltir. */
   volume: number;
-  /** Parçanın bağlı olduğu adım bu anda bitiyorsa, son saniyelerde kısılarak susar. */
+  /** Parçanın bağlı olduğu adım bu anda bitiyorsa, ses o ana kısılarak susar. */
   until?: number | null;
-  /** Tek seferlik parçalar için üst süre; sonunda kısılarak susar. */
-  maxMs: number | null;
-  /** Tek seferlik parça kaç kez çalsın (ör. ölüm sesi: 2 = bir kez tekrar). */
+  /** Bu efekt çalarken arka fon tamamen sussun (kısılmak yerine). */
+  solo?: boolean;
+  /** Tek seferlik parça kaç kez çalsın (alkış: 3). */
   plays?: number;
   /** Bu parçanın başladığı an — yeniden bağlanan anlatıcı aynı parçayı yeniden başlatmaz. */
   since: number;
@@ -95,7 +104,7 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   TURN_WAKE_VAMPIR: "Vampirler gözünü açsın.",
   TURN_WAKE_DUKTUR: "Duktuuuuur gözünü açsın.",
   TURN_WAKE_FEDAI: "Fedai gözünü açsın.",
-  TURN_WAKE_POLIS: "Polis gözünü açsın.",
+  TURN_WAKE_POLIS: "Polis veya Yedek Polis gözünü açsın.",
   TURN_WAKE_SARHOS: "Sarhoş gözünü açsın.",
   TURN_WAKE_BEKCI: "Bekçi gözünü açsın.",
   TURN_WAKE_FALCI: "Falcı gözünü açsın.",
@@ -107,7 +116,7 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   TURN_NEXT_VAMPIR: `${CLOSE_EYES} Vampirler gözünü açsın.`,
   TURN_NEXT_DUKTUR: `${CLOSE_EYES} Duktuuuuur gözünü açsın.`,
   TURN_NEXT_FEDAI: `${CLOSE_EYES} Fedai gözünü açsın.`,
-  TURN_NEXT_POLIS: `${CLOSE_EYES} Polis gözünü açsın.`,
+  TURN_NEXT_POLIS: `${CLOSE_EYES} Polis veya Yedek Polis gözünü açsın.`,
   TURN_NEXT_SARHOS: `${CLOSE_EYES} Sarhoş gözünü açsın.`,
   TURN_NEXT_BEKCI: `${CLOSE_EYES} Bekçi gözünü açsın.`,
   TURN_NEXT_FALCI: `${CLOSE_EYES} Falcı gözünü açsın.`,

@@ -137,9 +137,9 @@ describe("kaos gecesi", () => {
     expect(viewFor(s, "p")!.phase).toMatchObject({ myTurn: { turn: "POLIS", allyPicks: null } });
   });
 
-  it("kaos gecesinde rol şarkıları yok, yalnızca gece fonu çalar", () => {
+  it("kaos gecesinde müzik yok", () => {
     const s = toChaosAct(newGame(ROLES7));
-    expect(musicFor(s)).toMatchObject({ bed: { cue: "NIGHT_AMBIENCE", volume: 0.25 }, fx: null });
+    expect(musicFor(s)).toBeNull();
   });
 
   it("süre dolunca seçmeyenler seçmemiş sayılır; vampir oy vermediyse kurban rastgele", () => {

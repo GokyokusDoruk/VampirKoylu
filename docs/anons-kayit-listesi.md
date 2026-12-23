@@ -28,7 +28,7 @@ Kayıtlar sitede herkese açık olur; kendi sesin olduğu için telif sorunu yok
 | `TURN_WAKE_VAMPIR` | Gece, vampirler | Vampirler gözünü açsın. |
 | `TURN_WAKE_DUKTUR` | Gece, Duktur | Duktuuuur gözünü açsın. |
 | `TURN_WAKE_FEDAI` | Gece, Fedai | Fedai gözünü açsın. |
-| `TURN_WAKE_POLIS` | Gece, Polis | Polis gözünü açsın. |
+| `TURN_WAKE_POLIS` | Gece, Polis | Polis veya Yedek Polis gözünü açsın. |
 | `TURN_WAKE_SARHOS` | Gece, Sarhoş | Sarhoş gözünü açsın. |
 | `TURN_WAKE_BEKCI` | Gece, Bekçi | Bekçi gözünü açsın. |
 | `TURN_WAKE_FALCI` | Gece, Falcı | Falcı gözünü açsın. |
@@ -37,7 +37,7 @@ Kayıtlar sitede herkese açık olur; kendi sesin olduğu için telif sorunu yok
 | `TURN_WAKE_KAYNANA` | Gece, Kaynana | Kaynana gözünü açsın. |
 | `TURN_NEXT_DUKTUR` | Gece, Duktur (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Duktuuuur gözünü açsın. |
 | `TURN_NEXT_FEDAI` | Gece, Fedai (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Fedai gözünü açsın. |
-| `TURN_NEXT_POLIS` | Gece, Polis (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Polis gözünü açsın. |
+| `TURN_NEXT_POLIS` | Gece, Polis (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Polis veya Yedek Polis gözünü açsın. |
 | `TURN_NEXT_SARHOS` | Gece, Sarhoş (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Sarhoş gözünü açsın. |
 | `TURN_NEXT_BEKCI` | Gece, Bekçi (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Bekçi gözünü açsın. |
 | `TURN_NEXT_FALCI` | Gece, Falcı (önceki turun kapanışıyla) | Herkes gözünü kapatsın. Falcı gözünü açsın. |

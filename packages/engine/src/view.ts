@@ -1,8 +1,8 @@
 // Oyuncuya özel görünüm ve anlatıcı müziği. Başkasının rolü yalnızca kurallar izin verdiğinde görünür.
 import { betOptions, dayCounts, decoyOptions, eligibleVoters, nightOptions, revealOf, revengeOptions, voteDecided } from "./game.ts";
-import type { MusicPlan, MusicState } from "./narration.ts";
+import type { MusicCue, MusicPlan, MusicState } from "./narration.ts";
 import type { GameView, NightResult, PhaseView } from "./protocol.ts";
-import { ROLES, gambleTarget, isEvil } from "./roles.ts";
+import { ROLES, gambleTarget, isEvil, isPolice } from "./roles.ts";
 import type { GameState, NightTurnKind, PlayerId, RevealCategory, RoleId } from "./types.ts";
 
 export interface PublicStatus {
@@ -40,6 +40,13 @@ function knownAllies(state: GameState, playerId: PlayerId): PlayerId[] {
   if (isEvil(me.role)) return state.order.filter((id) => id !== playerId && isEvil(state.players[id]!.role));
   if (me.loverId) return [me.loverId];
   return [];
+}
+
+/** Yaşayan Polis ya da Yedek Polis için yaşayan diğer polisler; başkası için null. */
+function policeMates(state: GameState, playerId: PlayerId): { id: PlayerId; role: RoleId }[] | null {
+  const me = state.players[playerId]!;
+  if (!me.alive || !isPolice(me.role)) return null;
+  return state.order.filter((id) => id !== playerId && state.players[id]!.alive && isPolice(state.players[id]!.role)).map((id) => ({ id, role: state.players[id]!.role }));
 }
 
 function phaseView(state: GameState, playerId: PlayerId): PhaseView {
@@ -98,7 +105,7 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
     case "NIGHT": {
       const myTurnActive = p.stage === "ACT" && me.alive && ROLES[me.role].nightTurn === p.turn && state.night !== null;
       const myTurn = myTurnActive ? turnView(state, playerId, p.turn, true) : null;
-      return { kind: "NIGHT", turn: p.turn, stage: p.stage, endsAt: p.endsAt, myTurn };
+      return { kind: "NIGHT", turn: p.turn, stage: p.stage, endsAt: p.endsAt, policeMates: p.turn === "POLIS" && p.stage === "ACT" ? policeMates(state, playerId) : null, myTurn };
     }
     case "NIGHT_CHAOS": {
       const role = ROLES[me.role].nightTurn;
@@ -108,7 +115,7 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
         // Bekçi'nin sonucu tüm hamleler belli olunca sonuç ekranında görünür.
         else if (p.stage === "RESULT" && role === "BEKCI") myTurn = { turn: role, ...turnView(state, playerId, role, true) };
       }
-      return { kind: "NIGHT_CHAOS", stage: p.stage, endsAt: p.endsAt, myTurn };
+      return { kind: "NIGHT_CHAOS", stage: p.stage, endsAt: p.endsAt, policeMates: p.stage === "ACT" ? policeMates(state, playerId) : null, myTurn };
     }
     case "DAWN": {
       const shown = p.stage === "RESULT";
@@ -137,52 +144,57 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
 }
 
 /** Anlatıcı telefonda şu an çalması gerekenler (docs/02 §8): arka fon + öne çıkan ses. */
+/** Gece turu boyunca dönen müzik. */
+const TURN_MUSIC: Record<NightTurnKind, MusicCue> = {
+  VAMPIR: "VAMPIRE_TURN",
+  DUKTUR: "DOCTOR_THEME",
+  FEDAI: "GUARD_TURN",
+  POLIS: "POLICE_TURN",
+  FALCI: "FORTUNE_TURN",
+  MEDYUM: "MEDIUM_TURN",
+  SARHOS: "DRUNK_TURN",
+  DEDIKODUCU: "GOSSIP_TURN",
+  KAYNANA: "SILENCE_TURN",
+  TURKUCU: "SINGER_TURN",
+  KELEPCECI: "CUFF_TURN",
+  BEKCI: "WATCH_TURN",
+};
+
+/** Yalnız gündüz müziği başa sarar; diğer sesler bir kez çalıp susar (alkış 3 kez). */
 export function musicFor(state: GameState): MusicPlan | null {
   const p = state.phase;
-  const c = state.config;
-  const loop = (cue: MusicState["cue"], volume: number, since: number): MusicState => ({ cue, loop: true, volume, maxMs: null, since });
-  const once = (cue: MusicState["cue"], since: number, plays = 1, volume = 1, maxMs: number | null = null): MusicState => ({
-    cue,
-    loop: false,
-    volume,
-    maxMs,
-    plays,
-    since,
-  });
+  const once = (cue: MusicCue, since: number, volume = 1): MusicState => ({ cue, loop: false, volume, since });
+  const bed = (s: MusicState): MusicPlan => ({ bed: s, fx: null });
+  const fx = (s: MusicState): MusicPlan => ({ bed: null, fx: s });
   switch (p.kind) {
+    case "SETUP":
+      return p.step === "LOOK_ROLE" ? bed(once("ROLE_LOOK", state.phaseStartedAt, 0.6)) : null;
     case "DAY": {
-      if (p.stage === "DRUNK") return { bed: null, fx: once("DRUNK_DAY", state.phaseStartedAt) };
-      // Tartışma müziği: konuşmayı bastırmayacak kadar kısık döngü. Avcı molasından sonra kaldığı yerden sürer.
-      if (p.stage === "OPEN") return { bed: loop("DAY_MUSIC", 0.15, state.day?.openedAt ?? state.phaseStartedAt), fx: null };
-      return null;
+      if (p.stage === "BET") return bed({ ...once("BET_MUSIC", state.phaseStartedAt, 0.8), until: p.endsAt });
+      if (p.stage !== "OPEN") return null;
+      // Tartışma müziği konuşmayı bastırmayacak kadar kısık döner. Avcı molasından sonra kaldığı yerden sürer.
+      const day = state.day;
+      const quiet = day?.quietAt !== undefined && Object.keys(day.votes).length === 0;
+      return {
+        bed: { cue: "DAY_MUSIC", loop: true, volume: 0.25, since: day?.openedAt ?? state.phaseStartedAt },
+        fx: quiet ? { ...once("NO_VOTES", day.quietAt!), solo: true } : day?.hunterMissedAt !== undefined ? once("VILLAGER_TAKEN", day.hunterMissedAt) : null,
+      };
     }
-    case "NIGHT": {
-      // Gece arka fonu %75 kısık.
-      const nightBed = loop("NIGHT_AMBIENCE", 0.25, state.nightStartedAt ?? state.phaseStartedAt);
-      if (p.stage !== "ACT") return { bed: nightBed, fx: null };
-      const ending = (m: MusicState): MusicState => ({ ...m, until: p.endsAt }); // tur biterken kısılarak
-      if (p.turn === "DUKTUR") return { bed: ending(loop("DOCTOR_THEME", 1, state.phaseStartedAt)), fx: null };
-      if (p.turn === "SARHOS") return { bed: nightBed, fx: ending(once("DRUNK_TURN", state.phaseStartedAt)) };
-      return { bed: nightBed, fx: null };
-    }
-    case "NIGHT_CHAOS":
-      // Kaos gecesinde rol şarkıları yok: yalnızca gece fonu.
-      return { bed: loop("NIGHT_AMBIENCE", 0.25, state.nightStartedAt ?? state.phaseStartedAt), fx: null };
+    case "HUNTER_AIM":
+      return fx(p.target ? once("HUNTER_SHOT", p.firedAt ?? state.phaseStartedAt) : once("HUNTER_DRAW", p.drawnAt ?? state.phaseStartedAt));
+    case "NIGHT":
+      // Rolün sahibi ölüyken de çalar; yalnızca tur sürerken (anonslar sessiz).
+      return p.stage === "ACT" ? bed({ ...once(TURN_MUSIC[p.turn], state.phaseStartedAt), until: p.endsAt }) : null;
     case "VOTE_REVEAL":
-      return { bed: null, fx: p.stage === "SUSPENSE" ? once("DOCTOR_THEME", state.phaseStartedAt, 1, 1, c.lynchSuspenseMs) : null };
-    case "DAWN": {
+      return p.stage === "VERDICT" && p.verdict && p.verdict.tied.length > 0 ? fx(once("TIE_DRAW", state.phaseStartedAt)) : null;
+    case "DAWN":
       if (p.stage === "WAKE") return null; // "gece bitti" anonsu
-      // Duktur hayat kurtardıysa yüksek sesle alkış; vampirler öldürdüyse "gece ölünce" sesi.
-      if (p.doctorSaved) return { bed: null, fx: once("APPLAUSE", state.phaseStartedAt, 3, 1.6) };
-      if (p.deaths.length > 0) return { bed: null, fx: once("NIGHT_KILL", state.phaseStartedAt, 1) };
-      return null;
-    }
+      if (p.doctorSaved) return fx({ ...once("APPLAUSE", state.phaseStartedAt), plays: 3 });
+      return p.deaths.length > 0 ? fx(once("NIGHT_DEATH", state.phaseStartedAt)) : null;
     case "DEATH_CHAIN": {
       const snd = p.chain.sound;
-      if (!snd) return null;
       // Zincirin son ekranındaysak ses o ekranla birlikte kısılarak biter.
-      const last = p.chain.frame?.kind === "FAREWELL" ? p.endsAt : null;
-      return { bed: null, fx: { ...once(snd.cue, snd.since, snd.plays ?? 2, 1, snd.maxMs ?? null), until: last } };
+      return snd ? fx({ ...once(snd.cue, snd.since), until: p.chain.frame?.kind === "FAREWELL" ? p.endsAt : null }) : null;
     }
     default:
       return null;

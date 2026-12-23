@@ -1,51 +1,36 @@
-// Uygulamayla gelen sesler (apps/web/public/audio; repoya girmez) ve yuva başına çalma aralığı.
-// Telefonda daha önce seçilmiş bir dosya varsa o, dahili sesin yerine geçer.
+// Uygulamayla gelen sesler (apps/web/public/audio; repoya girmez). Dosyası olmayan ses sessiz geçer.
 import type { MusicCue } from "@vk/engine";
-import type { StoredTrack } from "./audioStore.ts";
 
-const BUNDLED: Partial<Record<MusicCue, string>> = {
-  NIGHT_AMBIENCE: "night_ambience.mp3",
+const FILES: Record<MusicCue, string> = {
+  ROLE_LOOK: "role_look.mp3",
   DAY_MUSIC: "day_music.mp3",
-  NIGHT_KILL: "night_kill.mp3",
-  ENISTE_DEATH: "eniste_death.mp3",
-  APPLAUSE: "applause.mp3",
-  DRUNK_TURN: "drunk_turn.mp3",
-  DRUNK_DAY: "drunk_day.mp3",
-  SURPRISE: "surprise.mp3",
-  LOVERS_DEATH: "lovers.mp3",
-  // Yalnızca yerel APK'de bulunur (private-audio); sitede bu dosya yoktur.
+  NO_VOTES: "no_votes.mp3",
+  BET_MUSIC: "bet_music.mp3",
+  VAMPIRE_TURN: "vampire_turn.mp3",
   DOCTOR_THEME: "doctor.mp3",
+  GUARD_TURN: "guard_turn.mp3",
+  POLICE_TURN: "police_turn.mp3",
+  FORTUNE_TURN: "fortune_turn.mp3",
+  MEDIUM_TURN: "medium_turn.mp3",
+  DRUNK_TURN: "drunk_turn.mp3",
+  GOSSIP_TURN: "gossip_turn.mp3",
+  SILENCE_TURN: "silence_turn.mp3",
+  SINGER_TURN: "singer_turn.mp3",
+  CUFF_TURN: "cuff_turn.mp3",
+  WATCH_TURN: "watch_turn.mp3",
+  HUNTER_DRAW: "hunter_draw.mp3",
+  HUNTER_SHOT: "hunter_shot.mp3",
+  NIGHT_DEATH: "night_death.mp3",
+  LOVER_DEATH: "lover_death.mp3",
+  LOVER_TAKEN: "lover_taken.mp3",
+  VILLAGER_TAKEN: "villager_taken.mp3",
+  ENISTE_VAMPIRE: "eniste_vampire.mp3",
+  VAMPIRE_HANGED: "vampire_hanged.mp3",
+  TIE_DRAW: "tie_draw.mp3",
+  APPLAUSE: "applause.mp3",
 };
 
-/** Hazır seslerden yalnızca bir bölümü çalınacak olanlar (saniye). */
-const BUNDLED_RANGE: Partial<Record<MusicCue, { start: number; end: number }>> = {
-  DRUNK_DAY: { start: 0, end: 5.65 },
-  DOCTOR_THEME: { start: 56, end: 72 },
-};
+/** Uygulama açılırken, açılış ekranına ilk dokunuşta çalan efekt. */
+export const INTRO_SOUND = "/audio/intro.mp3";
 
-export const bundledUrl = (cue: MusicCue): string | null => (BUNDLED[cue] ? `/audio/${BUNDLED[cue]}` : null);
-
-/** Kendi seçilen dosyalar için varsayılan aralık (Duktur: 0:56 – 1:12 döngüsü). */
-const DEFAULT_RANGE: Partial<Record<MusicCue, { start: number; end: number }>> = {
-  DOCTOR_THEME: { start: 56, end: 72 },
-};
-
-const defaultStartSec = (cue: MusicCue) => DEFAULT_RANGE[cue]?.start ?? 0;
-const defaultEndSec = (cue: MusicCue): number | null => DEFAULT_RANGE[cue]?.end ?? null;
-
-/**
- * Çalınacak aralık (saniye). Dahili sesler hazır kesilmiş olduğu için baştan sona çalar.
- * Seçilen dosya aralıktan kısaysa (ör. yalnızca döngü bölümü kesilmiş) dosyanın tamamı kullanılır.
- */
-export function trackSettings(cue: MusicCue, track: StoredTrack | undefined, duration: number): { startSec: number; endSec: number } {
-  if (!track) {
-    const r = BUNDLED_RANGE[cue];
-    return r && duration > r.start + 0.5 ? { startSec: r.start, endSec: Math.min(r.end, duration) } : { startSec: 0, endSec: duration };
-  }
-  let start = track.startSec ?? defaultStartSec(cue);
-  let end = track.endSec ?? defaultEndSec(cue) ?? duration;
-  if (start >= duration - 0.5) start = 0;
-  end = Math.min(end, duration);
-  if (end <= start + 0.5) end = duration;
-  return { startSec: start, endSec: end };
-}
+export const soundUrl = (cue: MusicCue): string => `/audio/${FILES[cue]}`;
