@@ -2,7 +2,7 @@
 import { betOptions, dayCounts, decoyOptions, eligibleVoters, nightOptions, revealOf, revengeOptions, voteDecided } from "./game.ts";
 import type { MusicPlan, MusicState } from "./narration.ts";
 import type { GameView, NightResult, PhaseView } from "./protocol.ts";
-import { ROLES, gambleTarget, isEvil } from "./roles.ts";
+import { ROLES, gambleTarget, isEvil, isPolice } from "./roles.ts";
 import type { GameState, NightTurnKind, PlayerId, RevealCategory, RoleId } from "./types.ts";
 
 export interface PublicStatus {
@@ -40,6 +40,13 @@ function knownAllies(state: GameState, playerId: PlayerId): PlayerId[] {
   if (isEvil(me.role)) return state.order.filter((id) => id !== playerId && isEvil(state.players[id]!.role));
   if (me.loverId) return [me.loverId];
   return [];
+}
+
+/** Yaşayan Polis ya da Yedek Polis için yaşayan diğer polisler; başkası için null. */
+function policeMates(state: GameState, playerId: PlayerId): { id: PlayerId; role: RoleId }[] | null {
+  const me = state.players[playerId]!;
+  if (!me.alive || !isPolice(me.role)) return null;
+  return state.order.filter((id) => id !== playerId && state.players[id]!.alive && isPolice(state.players[id]!.role)).map((id) => ({ id, role: state.players[id]!.role }));
 }
 
 function phaseView(state: GameState, playerId: PlayerId): PhaseView {
@@ -98,7 +105,7 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
     case "NIGHT": {
       const myTurnActive = p.stage === "ACT" && me.alive && ROLES[me.role].nightTurn === p.turn && state.night !== null;
       const myTurn = myTurnActive ? turnView(state, playerId, p.turn, true) : null;
-      return { kind: "NIGHT", turn: p.turn, stage: p.stage, endsAt: p.endsAt, myTurn };
+      return { kind: "NIGHT", turn: p.turn, stage: p.stage, endsAt: p.endsAt, policeMates: p.turn === "POLIS" && p.stage === "ACT" ? policeMates(state, playerId) : null, myTurn };
     }
     case "NIGHT_CHAOS": {
       const role = ROLES[me.role].nightTurn;
@@ -108,7 +115,7 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
         // Bekçi'nin sonucu tüm hamleler belli olunca sonuç ekranında görünür.
         else if (p.stage === "RESULT" && role === "BEKCI") myTurn = { turn: role, ...turnView(state, playerId, role, true) };
       }
-      return { kind: "NIGHT_CHAOS", stage: p.stage, endsAt: p.endsAt, myTurn };
+      return { kind: "NIGHT_CHAOS", stage: p.stage, endsAt: p.endsAt, policeMates: p.stage === "ACT" ? policeMates(state, playerId) : null, myTurn };
     }
     case "DAWN": {
       const shown = p.stage === "RESULT";

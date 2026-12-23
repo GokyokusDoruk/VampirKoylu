@@ -223,6 +223,18 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave
 
     case "NIGHT": {
       const mt = phase.myTurn;
+      const mates = phase.policeMates;
+      if (!mt && mates) {
+        // Yedek Polis: seçim yapmaz, yalnızca Polis'le tanışır.
+        return (
+          <Center>
+            <h1 className="title">{mates.some((m) => m.role === "POLIS") ? "Polis ile tanış" : "Polis artık oyunda değil"}</h1>
+            <PeopleRow ids={mates.filter((m) => m.role === "POLIS").map((m) => m.id)} name={name} avatarOf={avatarOf} />
+            <p className="muted">Sen Yedek Polis'sin; bu gece seçim yapmazsın.</p>
+            <Countdown ms={left} />
+          </Center>
+        );
+      }
       if (!mt) return <EyesClosed label={game.me.alive ? undefined : `Gece · ${ROLES_TURN[phase.turn]} sırası`} />;
       return (
         <>
@@ -230,6 +242,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave
             <span className="label">GECE · {ROLES_TURN[phase.turn]}</span>
             <Countdown ms={left} big />
           </header>
+          <PoliceMates mates={mates} name={name} />
           <NightPicker mt={mt} title={TURN_PROMPT[phase.turn]} left={left} name={name} avatarOf={avatarOf} act={act} turn={phase.turn} />
         </>
       );
@@ -269,6 +282,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave
             <span className="label">KAOS GECESİ</span>
             <Countdown ms={left} big />
           </header>
+          <PoliceMates mates={phase.policeMates} name={name} />
           <NightPicker mt={mt} title="Gece seçimini yap" left={left} name={name} avatarOf={avatarOf} act={act} turn={mt.turn} />
         </>
       );
@@ -419,6 +433,20 @@ function EyesClosed({ label }: { label?: string | undefined }) {
     <div className="eyes-closed">
       <div className="moon" aria-hidden="true" />
       <p>{label ?? "Gözlerini kapat"}</p>
+    </div>
+  );
+}
+
+/** Polis'in ekranında Yedek Polis'in (kaos gecesinde Yedek Polis'inkinde Polis'in) adı. */
+function PoliceMates({ mates, name }: { mates: { id: PlayerId; role: RoleId }[] | null; name: (id: PlayerId) => string }) {
+  if (!mates?.length) return null;
+  return (
+    <div className="result">
+      {mates.map((m) => (
+        <div key={m.id}>
+          {ROLES[m.role].label}: <b>{name(m.id)}</b>
+        </div>
+      ))}
     </div>
   );
 }

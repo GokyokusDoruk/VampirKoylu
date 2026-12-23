@@ -287,6 +287,30 @@ describe("Yarasa", () => {
   });
 });
 
+describe("Polis ve Yedek Polis", () => {
+  const cast: Record<PlayerId, RoleId> = { v: "VAMPIR", p: "POLIS", r: "YEDEK_POLIS", b: "BEKCI", k: "KOYLU", k2: "KOYLU", k3: "KOYLU" };
+  const mates = (s: GameState, id: string) => (viewFor(s, id)!.phase as { policeMates: { id: PlayerId; role: RoleId }[] | null }).policeMates;
+
+  it("Polis turunda birbirini tanır, Polis Yedek Polis'i seçemez, başkası bilmez", () => {
+    for (const chaos of [false, true]) {
+      const s = until(newGame(chaos, cast), chaos ? (x) => x.phase.kind === "NIGHT_CHAOS" && x.phase.stage === "ACT" : turn("POLIS"));
+      expect(mates(s, "p")).toEqual([{ id: "r", role: "YEDEK_POLIS" }]);
+      expect(mates(s, "r")).toEqual([{ id: "p", role: "POLIS" }]);
+      for (const id of ["v", "b", "k"]) expect(mates(s, id)).toBeNull();
+      expect(viewFor(s, "p")!.phase).toMatchObject({ myTurn: { options: ["v", "b", "k", "k2", "k3"].filter((id) => s.players[id]!.alive) } });
+      expect(() => pick(s, "p", "r")).toThrow();
+    }
+    expect(mates(until(newGame(false, cast), turn("BEKCI")), "r")).toBeNull(); // yalnızca kendi turlarında
+  });
+
+  it("biri ölünce diğeri onu artık görmez; ölen de kimseyi görmez", () => {
+    let s = pick(until(newGame(false, cast), turn("VAMPIR")), "v", "p");
+    s = until(s, (x) => x.round === 2 && turn("POLIS")(x));
+    expect(mates(s, "r")).toEqual([]);
+    expect(mates(s, "p")).toBeNull();
+  });
+});
+
 describe("Türkücü ve Kelepçeci", () => {
   const CAST3: Record<PlayerId, RoleId> = { v: "VAMPIR", t: "TURKUCU", c: "KELEPCECI", s: "SARHOS", d: "DUKTUR", m: "MUHTAR", k: "KOYLU", k2: "KOYLU", k3: "KOYLU" };
   /** Gece 1: vampir k3'ü öldürür, Türkücü k'yi, Kelepçeci a–b'yi seçer. */

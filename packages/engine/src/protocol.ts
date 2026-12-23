@@ -187,6 +187,8 @@ export type PhaseView =
       turn: NightTurnKind;
       stage: "ANNOUNCE" | "ACT" | "CLOSE";
       endsAt: Millis;
+      /** Polis ve Yedek Polis: birbirini tanır (yaşayan diğer polisler). Başka rollerde ve başka turlarda null. */
+      policeMates: { id: PlayerId; role: RoleId }[] | null;
       /** Yalnızca sırası gelen canlı oyuncuda dolu; diğerleri karanlık ekran. */
       myTurn: {
         options: PlayerId[];
@@ -208,6 +210,8 @@ export type PhaseView =
       kind: "NIGHT_CHAOS";
       stage: "INTRO" | "ACT" | "RESULT";
       endsAt: Millis;
+      /** Polis ve Yedek Polis: birbirini tanır (yaşayan diğer polisler). Başka rollerde ve başka turlarda null. */
+      policeMates: { id: PlayerId; role: RoleId }[] | null;
       myTurn: {
         /** Oyuncunun gece rolü (rolü yoksa null: sahte seçim). Başkasının ekranında görünmez. */
         turn: NightTurnKind | null;

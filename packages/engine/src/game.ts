@@ -3,7 +3,7 @@
 import type { RoleAssignment } from "./assignRoles.ts";
 import { DEFAULT_CLIP_MS, type ClipId } from "./narration.ts";
 import type { Effect, GameEvent } from "./protocol.ts";
-import { NIGHT_TURN_ORDER, ROLES, gambleTarget, isEvil, voteWeight } from "./roles.ts";
+import { NIGHT_TURN_ORDER, ROLES, gambleTarget, isEvil, isPolice, voteWeight } from "./roles.ts";
 import { createRng } from "./rng.ts";
 import type {
   DeathCause,
@@ -773,8 +773,9 @@ export function nightOptions(state: GameState, actor: PlayerId): PlayerId[] {
         return id !== actor && id !== state.lastSong[actor];
       case "FALCI":
         return id !== actor && id !== state.night?.fortuneFirst[actor];
-      case "FEDAI":
       case "POLIS":
+        return !isPolice(p.role); // Yedek Polis'i zaten tanıyor
+      case "FEDAI":
       case "BEKCI":
         return id !== actor;
     }

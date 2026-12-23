@@ -47,6 +47,9 @@ export const REVEAL_LABELS: Record<RevealCategory, string> = {
 /** Vampir takımı (Vampir, Kurt Adam ve Yarasa). */
 export const isEvil = (role: RoleId): boolean => ROLES[role].team === "VAMPIR";
 
+/** Polis turunda birlikte uyanıp birbirini tanıyanlar. */
+export const isPolice = (role: RoleId): boolean => role === "POLIS" || role === "YEDEK_POLIS";
+
 /** Oyunun sayımdaki ağırlığı: Muhtar'ın oyu 2 sayılır. */
 export const voteWeight = (role: RoleId): number => (role === "MUHTAR" ? 2 : 1);
 

@@ -46,7 +46,7 @@ Host rol setini değiştirebilir; doğrulama: en az 1 vampir, vampirler oyuncula
 | Köylü | Köylü | KÖYLÜ | — | |
 | Duktur | Köylü | KÖYLÜ *(S1)* | Evet | Kendini koruyamaz; önceki gece koruduğunu koruyamaz; yalnızca vampire karşı korur. |
 | Polis | Köylü | KÖYLÜ *(S1)* | Evet | Sonuç: yalnızca "Vampir" / "Köylü". |
-| Yedek Polis | Köylü | KÖYLÜ | — | Polis bu oyunda öldüyse, aynı odadaki sonraki oyunda Polis kartı bu oyuncuya verilir. |
+| Yedek Polis | Köylü | KÖYLÜ | — | Polis bu oyunda öldüyse, aynı odadaki sonraki oyunda Polis kartı bu oyuncuya verilir. Polis turunda Polis'le birlikte gözünü açar ve birbirlerini tanırlar; seçim yapmaz, Polis de onu sorgulayamaz. Kaos gecesinde tanışma ekranda yazar. |
 | Küçük Enişte | Köylü | KÜÇÜK ENİŞTE | — | Ölünce intikam hedefi seçer (§5). |
 | Bekçi | Köylü | KÖYLÜ *(S1)* | Evet | Kendini seçemez. Hedefe gelenlerden rastgele birinin **adını** görür. |
 | Sarhoş | Köylü | KÖYLÜ *(S1)* | Evet | Önceki gece seçtiğini seçemez; kendini seçemez. Hedef ertesi gündüz oy veremez. |
