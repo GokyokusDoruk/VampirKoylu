@@ -332,6 +332,8 @@ export interface GameState {
   lastSilence: Record<PlayerId, PlayerId>;
   lastSong: Record<PlayerId, PlayerId>;
   lastCuffs: Record<PlayerId, [PlayerId, PlayerId]>;
+  /** Yarasa'ların önceki gece öğrendikleri; ertesi gece vampir takımının ekranında görünür (eski kayıtlarda yok). */
+  lastScouts?: { target: PlayerId; role: RoleId }[];
   /** Kumarbaz'ın toplam doğru tahmini. */
   gambleHits: number;
   /** Silahını çeken (kimliği açıklanan, tek mermisini kullanan) Avcılar. */

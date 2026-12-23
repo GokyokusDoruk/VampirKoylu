@@ -349,7 +349,7 @@ Oyun sırasında kurucunun bağlantısı kesilirse oyun durur: süreler donar, h
 
 | Rol | Takım | Ölünce ekranda | Kural |
 |---|---|---|---|
-| Yarasa | Vampir | VAMPİR | Vampir turunda önce kurbana oy verir, sonra birinin gerçek rolünü öğrenir (yalnızca kendisi görür). Polis onu Vampir görür; Bekçi baktığı kişiye uğradığını görebilir. |
+| Yarasa | Vampir | VAMPİR | Vampir turunda önce kurbana oy verir, sonra birinin gerçek rolünü öğrenir. O gece yalnızca kendisi görür; ertesi gece vampir turunda bütün vampir takımının (Vampir, Kurt Adam, Yarasa) ekranında yazar. Polis onu Vampir görür; Bekçi baktığı kişiye uğradığını görebilir. |
 | Türkücü | Köylü | KÖYLÜ | Seçtiği kişi ertesi gün yalnızca şarkı söyleyerek konuşabilir (kurala masa bakar). Kendini ve önceki gece seçtiğini seçemez. |
 | Kelepçeci | Köylü | KÖYLÜ | İki kişiyi kelepçeler. Ertesi gün ilk oy veren ikisinin de oyunu belirler; birbirlerine oy veremezler. Sarhoşun oyu yine yoktur; biri ölürse kelepçe çözülür. Önceki gece kelepçelediklerini seçemez. |
 | Kumarbaz (en fazla 1) | Tek başına | KÖYLÜ | Her sabah, tartışmadan önce bugün asılacak ve bu gece vampirlerin öldüreceği kişiyi tahmin eder. |

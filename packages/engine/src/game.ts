@@ -1019,6 +1019,8 @@ function resolveDawn(state: GameState, now: Millis, effects: Effect[]): void {
   state.lastSilence = night.silences;
   state.lastSong = night.songs;
   state.lastCuffs = night.cuffs;
+  // İki Yarasa aynı kişiye baktıysa bir kez yazılır.
+  state.lastScouts = Object.values(night.scouts).filter((s, i, all) => all.findIndex((x) => x.target === s.target) === i);
 
   const endClip: ClipId = state.config.chaos ? "CHAOS_END" : "NIGHT_END";
   setPhase(state, { kind: "DAWN", round: state.round, stage: "WAKE", endsAt: now + announceTimeoutMs(state, endClip), doctorSaved, deaths }, now);

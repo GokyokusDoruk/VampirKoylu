@@ -199,6 +199,8 @@ export type PhaseView =
         firstPick: PlayerId | null;
         /** Yalnızca tur sürerken (kanıt yok ilkesi). */
         result: NightResult | null;
+        /** Vampir takımı: Yarasa'nın önceki gece öğrendiği roller (diğer rollerde boş). */
+        teamIntel: { target: PlayerId; role: RoleId }[];
       } | null;
     }
   | {
@@ -217,6 +219,8 @@ export type PhaseView =
         firstPick: PlayerId | null;
         /** Yalnızca tur sürerken (kanıt yok ilkesi). */
         result: NightResult | null;
+        /** Vampir takımı: Yarasa'nın önceki gece öğrendiği roller (diğer rollerde boş). */
+        teamIntel: { target: PlayerId; role: RoleId }[];
       } | null;
     }
   | { kind: "DAWN"; stage: "WAKE" | "RESULT"; endsAt: Millis; doctorSaved: boolean; nobodyDied: boolean }

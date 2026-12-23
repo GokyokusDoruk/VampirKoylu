@@ -9,7 +9,7 @@ export const ROLE_INFO: Record<RoleId, string> = {
   YEDEK_POLIS: "Bu oyunda gücün yok. Polis bu oyunda ölürse, bir sonraki oyunda Polis sen olursun.",
   KUCUK_ENISTE: "Öldüğünde sinirlenirsin ve istediğin birini yanında götürürsün.",
   KURT_ADAM: "Vampirlerle birlikte avlanırsın; onları tanırsın. Polis sana bakarsa köylü görür.",
-  YARASA: "Vampirsin. Geceleri önce kurbana oy verir, sonra birinin gerçek rolünü yalnızca sen öğrenirsin.",
+  YARASA: "Vampirsin. Geceleri önce kurbana oy verir, sonra birinin gerçek rolünü öğrenirsin; ertesi gece takımın da görür.",
   TURKUCU: "Geceleri birini seçersin; ertesi gün yalnızca şarkı söyleyerek konuşabilir. Aynı kişiyi üst üste seçemezsin.",
   KELEPCECI: "Geceleri iki kişiyi kelepçelersin; ertesi gün ikisi de aynı kişiye oy verir. Aynı kişileri üst üste seçemezsin.",
   KUMARBAZ: "Tek başınasın. Her sabah kimin asılacağını ve gece kimin öleceğini tahmin et; yeterince bilirsen oyunu sen kazanırsın.",

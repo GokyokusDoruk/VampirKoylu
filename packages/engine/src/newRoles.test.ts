@@ -238,7 +238,7 @@ describe("Yarasa", () => {
   const CAST2: Record<PlayerId, RoleId> = { v: "VAMPIR", y: "YARASA", p: "POLIS", m: "MEDYUM", b: "BEKCI", d: "DUKTUR", k: "KOYLU", k2: "KOYLU", k3: "KOYLU" };
   const start = (chaos = false) => newGame(chaos, CAST2);
 
-  it("önce kurbana oy verir, sonra bir kişinin gerçek rolünü yalnızca kendisi öğrenir", () => {
+  it("önce kurbana oy verir, sonra bir kişinin gerçek rolünü o gece yalnızca kendisi öğrenir", () => {
     let s = until(start(), turn("VAMPIR"));
     s = pick(pick(s, "v", "k"), "y", "k");
     expect(viewFor(s, "y")!.phase).toMatchObject({ myTurn: { done: false, firstPick: "k", result: null } });
@@ -250,6 +250,22 @@ describe("Yarasa", () => {
     s = until(s, turn("DUKTUR"));
     expect(s.night).toMatchObject({ vampireTarget: "k" });
     expect(viewFor(s, "y")!.me.note).toMatchObject({ kind: "SCOUT", target: "p", role: "POLIS" });
+  });
+
+  it("öğrendiği rolü ertesi gece bütün vampir takımı görür, başkası görmez", () => {
+    const cast: Record<PlayerId, RoleId> = { ...CAST2, w: "KURT_ADAM", y2: "YARASA", k4: "KOYLU", k5: "KOYLU" };
+    for (const chaos of [false, true]) {
+      const act = (round: number) => (s: GameState) => s.round === round && (chaos ? s.phase.kind === "NIGHT_CHAOS" && s.phase.stage === "ACT" : turn("VAMPIR")(s));
+      let s = until(newGame(chaos, cast), act(1));
+      for (const by of ["v", "w", "y", "y2"]) s = pick(s, by, "k");
+      s = pick(pick(s, "y", "p"), "y2", "p");
+      for (const id of ["v", "w"]) expect(viewFor(s, id)!.phase).toMatchObject({ myTurn: { teamIntel: [] } }); // aynı gece henüz görünmez
+      s = until(s, act(2));
+      for (const id of ["v", "w", "y", "y2"]) expect(viewFor(s, id)!.phase).toMatchObject({ myTurn: { teamIntel: [{ target: "p", role: "POLIS" }] } });
+      for (const id of ["d", "k2", "b"]) expect(JSON.stringify(viewFor(s, id))).not.toContain("POLIS");
+      s = until(s, act(3)); // bu gece kimseye bakılmadı: eski bilgi kalkar
+      expect(viewFor(s, "v")!.phase).toMatchObject({ myTurn: { teamIntel: [] } });
+    }
   });
 
   it("Polis onu vampir görür, Bekçi uğradığını görür, ölünce VAMPİR yazar", () => {

@@ -198,6 +198,8 @@ type TurnBody = {
   /** Falcı / Kelepçeci: ilk kişi; Yarasa: kurban oyu (ikinci seçimi bekliyor). */
   firstPick: PlayerId | null;
   result: NightResult | null;
+  /** Vampir takımı: Yarasa'nın önceki gece öğrendikleri. */
+  teamIntel: { target: PlayerId; role: RoleId }[];
 };
 
 /**
@@ -207,7 +209,7 @@ type TurnBody = {
 function turnView(state: GameState, playerId: PlayerId, turn: NightTurnKind | null, showWatch: boolean): TurnBody {
   const night = state.night!;
   const done = night.done.includes(playerId);
-  if (!turn) return { options: decoyOptions(state, playerId), myPick: night.decoys[playerId] ?? null, done, allyPicks: null, firstPick: null, result: null };
+  if (!turn) return { options: decoyOptions(state, playerId), myPick: night.decoys[playerId] ?? null, done, allyPicks: null, firstPick: null, result: null, teamIntel: [] };
   const seer = night.seers[playerId];
   const watch = night.watches[playerId];
   const fortune = night.fortunes[playerId];
@@ -245,5 +247,6 @@ function turnView(state: GameState, playerId: PlayerId, turn: NightTurnKind | nu
           : watch && showWatch
             ? { kind: "WATCH", ...watch }
             : null,
+    teamIntel: turn === "VAMPIR" ? (state.lastScouts ?? []) : [],
   };
 }
