@@ -3,8 +3,7 @@
 //   fx  (efekt)    → parça kazancı → fxDuck  (anons sırasında kısılır)         ┴→ ana seviye → hoparlör
 // iOS Safari'de <audio>.volume salt okunur olduğu için her şey Web Audio ile çalar.
 import type { MusicCue, MusicPlan, MusicState } from "@vk/engine";
-import { getTrack } from "./audioStore.ts";
-import { bundledUrl, trackSettings } from "./sounds.ts";
+import { soundUrl } from "./sounds.ts";
 
 const FADE_S = 0.6;
 /** Her parça son bu kadar saniyede kısılarak biter (kısa parçalarda süresinin %70'i). */
@@ -16,12 +15,6 @@ const SPEECH_FX = 0.4;
 const UNDER_FX = 0.3;
 
 type Channel = "bed" | "fx";
-
-interface Loaded {
-  buf: AudioBuffer;
-  startSec: number;
-  endSec: number;
-}
 
 interface Playing {
   key: string;
@@ -49,7 +42,7 @@ class MusicPlayer {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private ducks: Partial<Record<Channel, GainNode>> = {};
-  private buffers = new Map<MusicCue, Promise<Loaded | null>>();
+  private buffers = new Map<MusicCue, Promise<AudioBuffer | null>>();
   private playing: Record<Channel, Playing | null> = { bed: null, fx: null };
   private wanted: Record<Channel, MusicState | null> = { bed: null, fx: null };
   private clockOffset = 0;
@@ -190,7 +183,8 @@ class MusicPlayer {
     this.stopChannel("fx");
   }
 
-  private stopChannel(ch: Channel, hard = false): void {
+  /** afterSec: çalan ses hemen değil, bu kadar saniye sonra kısılsın. */
+  private stopChannel(ch: Channel, hard = false, afterSec = 0): void {
     const p = this.playing[ch];
     this.playing[ch] = null;
     this.updateDucking();
@@ -204,9 +198,17 @@ class MusicPlayer {
       p.gain.disconnect();
       return;
     }
-    const t = this.ctx.currentTime;
-    p.gain.gain.cancelScheduledValues(t);
-    p.gain.gain.setValueAtTime(p.gain.gain.value, t);
+    const t = this.ctx.currentTime + afterSec;
+    if (afterSec === 0) {
+      p.gain.gain.cancelScheduledValues(t);
+      p.gain.gain.setValueAtTime(p.gain.gain.value, t);
+    } else {
+      // Yalnızca gecikmeli kısılma: kendi bitiş planı daha önceyse zaten susmuştur.
+      if (p.naturalEnd <= t) return;
+      p.gain.gain.cancelScheduledValues(this.ctx.currentTime);
+      p.gain.gain.setValueAtTime(p.volume, this.ctx.currentTime);
+      p.gain.gain.setValueAtTime(p.volume, t);
+    }
     p.gain.gain.linearRampToValueAtTime(0, t + FADE_S);
     try {
       p.source.stop(t + FADE_S + 0.05);
@@ -242,7 +244,7 @@ class MusicPlayer {
     return this.ctx;
   }
 
-  private load(cue: MusicCue): Promise<Loaded | null> {
+  private load(cue: MusicCue): Promise<AudioBuffer | null> {
     let entry = this.buffers.get(cue);
     if (!entry) {
       entry = this.decode(cue);
@@ -255,28 +257,18 @@ class MusicPlayer {
     return entry;
   }
 
-  /** Önce bu telefonda daha önce seçilmiş dosya (varsa), yoksa uygulamayla gelen ses. */
-  private async decode(cue: MusicCue): Promise<Loaded | null> {
+  private async decode(cue: MusicCue): Promise<AudioBuffer | null> {
     const fail = (why: unknown): null => {
       this.loadFailures++;
       console.warn("ses yüklenemedi:", cue, why);
       return null;
     };
     try {
-      const track = await getTrack(cue).catch(() => undefined);
-      let data: ArrayBuffer;
-      if (track) data = await track.blob.arrayBuffer();
-      else {
-        const url = bundledUrl(cue);
-        if (!url) return null;
-        const res = await withTimeout(fetch(url), 20_000);
-        // Dosya yoksa site ana sayfayı döndürür; onu ses sanma (özel ses: sitede bu dosya yoktur).
-        if (!res.ok || res.headers.get("content-type")?.includes("text/html")) return null;
-        data = await withTimeout(res.arrayBuffer(), 30_000);
-      }
-      const buf = await withTimeout(this.context().decodeAudioData(data), 30_000);
-      const { startSec, endSec } = trackSettings(cue, track, buf.duration);
-      return { buf, startSec, endSec };
+      const res = await withTimeout(fetch(soundUrl(cue)), 20_000);
+      // Dosya yoksa site ana sayfayı döndürür; onu ses sanma (özel ses: sitede bu dosya yoktur).
+      if (!res.ok || res.headers.get("content-type")?.includes("text/html")) return null;
+      const data = await withTimeout(res.arrayBuffer(), 30_000);
+      return await withTimeout(this.context().decodeAudioData(data), 30_000);
     } catch (e) {
       return fail(e); // indirilemeyen / çözülemeyen / zaman aşımına uğrayan ses: sessiz geç, yeniden denenir
     }
@@ -316,37 +308,28 @@ class MusicPlayer {
       return;
     }
 
-    const loaded = await this.load(state.cue);
+    const buf = await this.load(state.cue);
     // Beklerken başka bir parçaya geçildiyse vazgeç.
     const latest = this.wanted[ch];
     if (!latest || keyOf(latest) !== key) return;
-    if (!loaded) {
-      // Arka fonun sesi yoksa (ör. Duktur dosyası seçilmemiş) çalan fon sürsün:
-      // yalnızca o turda sessizlik olması masaya turu belli eder.
-      if (ch !== "bed") this.stopChannel(ch);
-      return;
-    }
-    this.stopChannel(ch);
+    if (!buf) return this.stopChannel(ch);
 
-    const { buf, startSec, endSec } = loaded;
     const ctx = this.context();
     // Motor uykudaysa (henüz dokunulmadı / telefon kilitli) şimdi başlatma: zaman çizelgesi donuk kalır.
     // Motor çalışınca replay() şimdiki süreye göre kurar.
-    if (ctx.state !== "running") return;
+    if (ctx.state !== "running") return this.stopChannel(ch);
     const raw = (Date.now() + this.clockOffset - state.since) / 1000;
     const elapsed = Math.max(0, raw);
     const delay = Math.max(0, -raw); // başlangıç anı gelecekteyse (rol yazısı birazdan çıkacak) o ana kadar bekle
-    const segment = Math.max(0.1, endSec - startSec);
+    this.stopChannel(ch, false, delay); // bekleme sırasında önceki ses sürsün (ör. silah patlaması)
+    const segment = Math.max(0.1, buf.duration);
     const plays = Math.max(1, state.plays ?? 1);
     const limit = state.loop ? Infinity : Math.min(segment * plays, (state.maxMs ?? Infinity) / 1000);
     if (!state.loop && elapsed >= limit - 0.2) return; // tek seferlik parçanın süresi geçmiş
 
     const source = ctx.createBufferSource();
     source.buffer = buf;
-    // Döngü ve tekrarlar seçilen başlangıç–bitiş aralığında döner.
     source.loop = state.loop || plays > 1;
-    source.loopStart = startSec;
-    source.loopEnd = endSec;
     const gain = ctx.createGain();
     const t = ctx.currentTime;
     // Efektler hemen girer; arka fon yumuşak açılır.
@@ -355,7 +338,7 @@ class MusicPlayer {
     gain.gain.linearRampToValueAtTime(state.volume, t + fadeIn);
     source.connect(gain).connect(this.ducks[ch]!);
 
-    const offset = startSec + (elapsed % segment);
+    const offset = elapsed % segment;
     if (source.loop) source.start(t + delay, offset);
     else source.start(t + delay, offset, Math.max(0.1, limit - elapsed));
 

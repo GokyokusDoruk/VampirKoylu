@@ -89,7 +89,6 @@ export interface GameConfig extends Omit<RoomSettings, "customRoles" | "chaos"> 
   drunkDayMs: Millis;
   /** Seçim / oylama tamamlanınca kalan sayım (3 sn). */
   roleLastCallMs: Millis;
-  loversSongMs: Millis;
   voteRevealMs: Millis;
   dayIntroMs: Millis; //             3 000 — DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"
   lynchSuspenseMs: Millis; //       6 000 — ölmeden önce gerilim şarkısı
@@ -139,6 +138,8 @@ export interface DayState {
   drunks: PlayerId[];
   /** Haklarında dedikodu çıkanlar: her kayıt sayımda 1 fazladan oydur (aynı kişi iki kez olabilir). */
   gossiped: PlayerId[];
+  /** Avcı nişan süresini kaçırdı (ses için). */
+  hunterMissedAt?: Millis;
   /** Kaynana'nın susturdukları: konuşamaz, oy verebilir. */
   silenced: PlayerId[];
   /** Türkücü'nün seçtikleri: bugün yalnızca şarkıyla konuşur. */
@@ -254,8 +255,10 @@ export interface DeathChainState {
   skipNextVictim: boolean;
   /** Rolü açıklanırken şaşırma şarkısı çalınacaklar (Avcı / Enişte vampir olmayanı götürdü). */
   surprised?: PlayerId[];
-  /** Zincirde çalan ölüm sesi (Köylü / Küçük Enişte). */
-  sound?: { cue: "NIGHT_KILL" | "ENISTE_DEATH" | "LOVERS_DEATH" | "SURPRISE"; since: Millis; plays: number; maxMs: Millis | null };
+  /** Avcı'nın vurduğu Sevgili: rolü açıklanırken ayrı ses. */
+  lovedShot?: PlayerId;
+  /** Zincirde çalan ses (Avcı / Küçük Enişte / şaşırma). */
+  sound?: { cue: "HUNTER_SHOT" | "HUNTER_TWIST" | "ENISTE_DEATH" | "SURPRISE"; since: Millis; plays: number; maxMs: Millis | null };
   /** İntikam hakkı bekleyen Küçük Enişteler (ölüm sırasıyla). */
   pendingRevenge: PlayerId[];
   /** Şu an hedef seçen Küçük Enişte. */
@@ -270,7 +273,7 @@ export type Phase =
   /** BET: sabah kumarı (Kumarbaz oyundaysa). INTRO: DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"; OPEN: sayaç ve oylama. */
   | { kind: "DAY"; round: number; stage: "BET" | "INTRO" | "DRUNK" | "OPEN"; endsAt: Millis }
   /** REVEAL: "X AVCIYDI"; AIM: hedef seçer. Gündüz sayacı durur; kalan süre saklanır (ateş etmezse oradan sürer). */
-  | { kind: "HUNTER_AIM"; round: number; stage: "REVEAL" | "AIM"; hunterId: PlayerId; /** Avcı seçti; son sayım bitince ateş edilir. */ target?: PlayerId | null; endsAt: Millis; resumeRemainingMs: Millis }
+  | { kind: "HUNTER_AIM"; round: number; stage: "REVEAL" | "AIM"; hunterId: PlayerId; /** Avcı seçti; son sayım bitince ateş edilir. */ target?: PlayerId | null; /** Silahını çektiği ve hedefini seçtiği an (sesler için). */ drawnAt?: Millis; firedAt?: Millis; endsAt: Millis; resumeRemainingMs: Millis }
   /** SUSPENSE: ölecek kişi görünür, gerilim şarkısı çalar; RESULT: sonuç ekranı. */
   /** CLOSED: "oylama bitti" anonsu; sonra SUSPENSE / RESULT. */
   | { kind: "VOTE_REVEAL"; round: number; stage: "CLOSED" | "VERDICT" | "SUSPENSE" | "RESULT"; endsAt: Millis; result: VoteResult; /** hiç oy yoksa null */ verdict: VoteVerdict | null }

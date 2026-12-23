@@ -1,6 +1,6 @@
 // Oyuncuya özel görünüm ve anlatıcı müziği. Başkasının rolü yalnızca kurallar izin verdiğinde görünür.
 import { betOptions, dayCounts, decoyOptions, eligibleVoters, nightOptions, revealOf, revengeOptions, voteDecided } from "./game.ts";
-import type { MusicPlan, MusicState } from "./narration.ts";
+import type { MusicCue, MusicPlan, MusicState } from "./narration.ts";
 import type { GameView, NightResult, PhaseView } from "./protocol.ts";
 import { ROLES, gambleTarget, isEvil, isPolice } from "./roles.ts";
 import type { GameState, NightTurnKind, PlayerId, RevealCategory, RoleId } from "./types.ts";
@@ -144,6 +144,22 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
 }
 
 /** Anlatıcı telefonda şu an çalması gerekenler (docs/02 §8): arka fon + öne çıkan ses. */
+/** Gece turu boyunca dönen müzik. */
+const TURN_MUSIC: Record<NightTurnKind, MusicCue> = {
+  VAMPIR: "VAMPIRE_TURN",
+  DUKTUR: "DOCTOR_THEME",
+  FEDAI: "GUARD_TURN",
+  POLIS: "POLICE_TURN",
+  FALCI: "FORTUNE_TURN",
+  MEDYUM: "MEDIUM_TURN",
+  SARHOS: "DRUNK_TURN",
+  DEDIKODUCU: "GOSSIP_TURN",
+  KAYNANA: "SILENCE_TURN",
+  TURKUCU: "SINGER_TURN",
+  KELEPCECI: "CUFF_TURN",
+  BEKCI: "WATCH_TURN",
+};
+
 export function musicFor(state: GameState): MusicPlan | null {
   const p = state.phase;
   const c = state.config;
@@ -158,30 +174,28 @@ export function musicFor(state: GameState): MusicPlan | null {
   });
   switch (p.kind) {
     case "DAY": {
-      if (p.stage === "DRUNK") return { bed: null, fx: once("DRUNK_DAY", state.phaseStartedAt) };
+      if (p.stage === "BET") return { bed: { ...loop("BET_MUSIC", 0.5, state.phaseStartedAt), until: p.endsAt }, fx: null };
       // Tartışma müziği: konuşmayı bastırmayacak kadar kısık döngü. Avcı molasından sonra kaldığı yerden sürer.
-      if (p.stage === "OPEN") return { bed: loop("DAY_MUSIC", 0.15, state.day?.openedAt ?? state.phaseStartedAt), fx: null };
+      if (p.stage === "OPEN") {
+        const missed = state.day?.hunterMissedAt; // Avcı süreyi kaçırdı: tartışmayı uzun süre bastırmasın
+        return { bed: loop("DAY_MUSIC", 0.15, state.day?.openedAt ?? state.phaseStartedAt), fx: missed ? once("HUNTER_TWIST", missed, 1, 1, 12_000) : null };
+      }
       return null;
     }
-    case "NIGHT": {
-      // Gece arka fonu %75 kısık.
-      const nightBed = loop("NIGHT_AMBIENCE", 0.25, state.nightStartedAt ?? state.phaseStartedAt);
-      if (p.stage !== "ACT") return { bed: nightBed, fx: null };
-      const ending = (m: MusicState): MusicState => ({ ...m, until: p.endsAt }); // tur biterken kısılarak
-      if (p.turn === "DUKTUR") return { bed: ending(loop("DOCTOR_THEME", 1, state.phaseStartedAt)), fx: null };
-      if (p.turn === "SARHOS") return { bed: nightBed, fx: ending(once("DRUNK_TURN", state.phaseStartedAt)) };
-      return { bed: nightBed, fx: null };
-    }
-    case "NIGHT_CHAOS":
-      // Kaos gecesinde rol şarkıları yok: yalnızca gece fonu.
-      return { bed: loop("NIGHT_AMBIENCE", 0.25, state.nightStartedAt ?? state.phaseStartedAt), fx: null };
+    case "HUNTER_AIM":
+      if (p.target) return { bed: null, fx: once("HUNTER_SHOT", p.firedAt ?? state.phaseStartedAt) };
+      return { bed: null, fx: once("HUNTER_DRAW", p.drawnAt ?? state.phaseStartedAt) };
+    case "NIGHT":
+      // Tur müziği rolün sahibi ölüyken de çalar; yalnızca tur sürerken (anonslar sessiz), tur biterken kısılarak.
+      if (p.stage !== "ACT") return null;
+      return { bed: { ...loop(TURN_MUSIC[p.turn], 1, state.phaseStartedAt), until: p.endsAt }, fx: null };
     case "VOTE_REVEAL":
+      if (p.stage === "VERDICT" && p.verdict && p.verdict.tied.length > 0) return { bed: null, fx: once("TIE_DRAW", state.phaseStartedAt) };
       return { bed: null, fx: p.stage === "SUSPENSE" ? once("DOCTOR_THEME", state.phaseStartedAt, 1, 1, c.lynchSuspenseMs) : null };
     case "DAWN": {
       if (p.stage === "WAKE") return null; // "gece bitti" anonsu
-      // Duktur hayat kurtardıysa yüksek sesle alkış; vampirler öldürdüyse "gece ölünce" sesi.
+      // Duktur hayat kurtardıysa yüksek sesle alkış.
       if (p.doctorSaved) return { bed: null, fx: once("APPLAUSE", state.phaseStartedAt, 3, 1.6) };
-      if (p.deaths.length > 0) return { bed: null, fx: once("NIGHT_KILL", state.phaseStartedAt, 1) };
       return null;
     }
     case "DEATH_CHAIN": {

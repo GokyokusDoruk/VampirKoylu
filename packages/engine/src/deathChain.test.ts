@@ -318,15 +318,13 @@ describe("tanışma gecesi bakış adımı", () => {
   });
 });
 
-describe("Sevgili şarkısı", () => {
-  it("SEVGİLİYDİ yazısıyla başlar, partner ölürken sürer ve bitmeden sonraki aşamaya geçilmez", () => {
+describe("Sevgili ölünce", () => {
+  it("gece ölen Sevgili'de ses yok ve son ekran uzamaz", () => {
     let s = nightKill(newGame(CAST), "l1");
     s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "ROLE");
-    const start = t(s);
-    expect(musicFor(s)!.fx).toMatchObject({ cue: "LOVERS_DEATH", plays: 1, since: start + 2_300 }); // rol yazısı çıkınca
+    expect(musicFor(s)).toBeNull();
     s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "FAREWELL");
-    expect(musicFor(s)!.fx).toMatchObject({ cue: "LOVERS_DEATH", since: start + 2_300 });
-    expect(nextDeadline(s)).toBe(start + 2_300 + 20_000);
+    expect(nextDeadline(s)! - t(s)).toBe(6_000);
   });
 
   it("Sevgili yoksa son ekran uzamaz", () => {
@@ -354,12 +352,28 @@ describe("şaşırma şarkısı", () => {
     expect(musicFor(s)!.fx).toMatchObject({ cue: "SURPRISE", since: start + 2_300 });
   });
 
-  it("Avcı vampiri vurursa ses çalmaz", () => {
-    const s = until(shoot("v"), roleFrame("v"));
-    expect(musicFor(s)).toBeNull();
+  it("Avcı vampiri vurursa yalnızca silah sesi sürer; Sevgili'yi vurursa ayrı ses çalar", () => {
+    const aim = shoot("v");
+    const shot = musicFor(aim)!.fx!;
+    expect(shot).toMatchObject({ cue: "HUNTER_SHOT", plays: 1, since: t(aim) });
+    expect(nextDeadline(aim)! - t(aim)).toBe(3_000); // patlama dosyanın 3. saniyesinde
+    expect(musicFor(until(aim, roleFrame("v")))!.fx).toMatchObject({ cue: "HUNTER_SHOT", since: shot.since });
+    const s = until(shoot("l1"), roleFrame("l1"));
+    expect(musicFor(s)!.fx).toMatchObject({ cue: "HUNTER_TWIST", since: t(s) + 2_300 });
   });
 
-  it("Enişte'nin götürdüğünün rolü yazılır; vampir değilse şaşırma, vampirse Enişte şarkısı sürer, Sevgili'yse Sevgili şarkısı", () => {
+  it("Avcı silahını çekince müzik nişan boyunca sürer; süreyi kaçırırsa gündüze dönerken kısa ses çalar", () => {
+    let s = until(newGame(CAST), dayOpen);
+    s = ev(s, { type: "HUNTER_FIRE", by: "a", now: t(s) });
+    const draw = musicFor(s)!.fx!;
+    expect(draw).toMatchObject({ cue: "HUNTER_DRAW", since: t(s) });
+    s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
+    expect(musicFor(s)!.fx).toMatchObject({ cue: "HUNTER_DRAW", since: draw.since });
+    s = until(s, dayOpen);
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "DAY_MUSIC" }, fx: { cue: "HUNTER_TWIST", since: t(s), maxMs: 12_000 } });
+  });
+
+  it("Enişte'nin götürdüğünün rolü yazılır; vampir değilse şaşırma, vampirse ya da Sevgili'yse Enişte şarkısı sürer", () => {
     const take = (target: string) => {
       let s = nightKill(newGame(CAST), "e");
       s = until(s, revengeOf("e"));
@@ -368,14 +382,14 @@ describe("şaşırma şarkısı", () => {
     };
     expect(musicFor(take("k2"))!.fx!.cue).toBe("SURPRISE");
     expect(musicFor(take("v"))!.fx!.cue).toBe("ENISTE_DEATH");
-    expect(musicFor(take("l1"))!.fx!.cue).toBe("LOVERS_DEATH");
+    expect(musicFor(take("l1"))!.fx!.cue).toBe("ENISTE_DEATH");
   });
 
-  it("linçte köylü çıkarsa şaşırma çalar; vampir sessizdir, Sevgili'de kendi şarkısı", () => {
+  it("linçte köylü çıkarsa şaşırma çalar; vampir ve Sevgili sessizdir", () => {
     const hang = (target: string) => until(lynch(newGame(CAST), target), roleFrame(target));
     expect(musicFor(hang("k1"))!.fx).toMatchObject({ cue: "SURPRISE", plays: 1 });
     expect(musicFor(hang("v"))).toBeNull();
-    expect(musicFor(hang("l1"))!.fx!.cue).toBe("LOVERS_DEATH");
+    expect(musicFor(hang("l1"))).toBeNull();
   });
 
   it("son ekranda ses o ekranla birlikte kısılarak biter", () => {

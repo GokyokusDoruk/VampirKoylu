@@ -189,3 +189,24 @@ Lobide "Kaos modu" açıksa (yalnızca oda kurucusu, oyun dışında) her gece r
 ## 14. Gündüz tartışma müziği
 
 - `apps/web/public/audio/day_music.mp3` (`DAY_MUSIC`): tartışma boyunca %15 seviyede döner; Avcı nişan alırken susar, sonra kaldığı yerden sürer. Dosya diğer sesler gibi repoda yoktur; yoksa tartışma sessiz geçer.
+
+## 16. Yeni ses seti (en güncel; §8–§15 ile çelişirse bu geçerli)
+
+Eski müziklerin tümü kaldırıldı: gece arka fonu, gece ölüm sesi, gündüz sarhoş şarkısı ve Sevgili şarkısı artık yok. Telefonda daha önce seçilmiş dosyalar da kullanılmaz. Dosyalar `apps/web/public/audio/` altındadır, repoya girmez; dosyası olmayan yuva sessiz geçer. Eşleme: `apps/web/src/sounds.ts`.
+
+| Dosya | Ne zaman |
+|---|---|
+| `vampire_turn`, `police_turn`, `fortune_turn`, `medium_turn`, `drunk_turn`, `gossip_turn`, `silence_turn`, `singer_turn`, `cuff_turn`, `watch_turn` | O rolün gece turunda döner; rolün sahibi ölüyse de çalar. Anons sırasında sessizdir |
+| `guard_turn` | Fedai turu; **dosyası henüz yok** |
+| `doctor` (`private-audio`, yalnızca APK) | Duktur turu ve linç öncesi gerilim |
+| `bet_music` | Sabah kumarı, %50, döngü |
+| `day_music` | Tartışma, %15, döngü |
+| `tie_draw` | Beraberlik ekranı (5,6 sn) |
+| `hunter_draw` | Avcı silahını çekince, hedef seçene kadar |
+| `hunter_shot` | Hedef seçilince; patlama 3. saniyede, son sayımın bitişinde |
+| `surprise` | Avcı / Küçük Enişte köylü götürünce ya da köylü asılınca |
+| `hunter_twist` | Avcı Sevgili'yi vurunca; süreyi kaçırınca ilk 12 sn'si |
+| `eniste_death` | Küçük Enişte birini götürünce; vampir ya da Sevgili'de sürer |
+| `applause` | Duktur kurtarınca |
+
+Kaos gecesinde müzik yoktur.

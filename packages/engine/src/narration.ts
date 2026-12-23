@@ -25,36 +25,39 @@ export type ClipId =
 
 // ── Müzik (docs/02 §8) ──────────────────────────────────────────────────
 
-/** Anlatıcı telefonda oda kurucusunun seçtiği dosyalarla doldurulan müzik yuvaları. */
-export type MusicCue =
-  | "NIGHT_AMBIENCE"
-  | "DAY_MUSIC" //        gündüz tartışması boyunca kısık sesle döner
-  | "DOCTOR_THEME"
-  | "ENISTE_DEATH"
-  | "NIGHT_KILL" //       vampirler gece birini öldürmeyi başardı (sabah)
-  | "APPLAUSE" //         Duktur hayat kurtardı (sabah, yüksek ses)
-  | "DRUNK_TURN" //       Sarhoş'un gece turu (1 kez)
-  | "DRUNK_DAY" //        gündüz sarhoş duyurulurken
-  | "LOVERS_DEATH" //     "SEVGİLİYDİ" yazısıyla (20 sn)
-  | "SURPRISE"; //        Avcı ya da Küçük Enişte vampir olmayan birini götürdü
-
-export const MUSIC_CUES: readonly MusicCue[] = [
-  "NIGHT_AMBIENCE",
-  "DAY_MUSIC",
-  "DOCTOR_THEME",
-  "NIGHT_KILL",
-  "ENISTE_DEATH",
-  "APPLAUSE",
+/** Anlatıcı telefonda çalan sesler; dosyaları apps/web/src/sounds.ts eşler. */
+export const MUSIC_CUES = [
+  "DAY_MUSIC", //       gündüz tartışması boyunca kısık sesle döner
+  "BET_MUSIC", //       sabah kumarı
+  // Gece turları: rolün turu boyunca döner
+  "VAMPIRE_TURN",
+  "DOCTOR_THEME", //    ayrıca linç öncesi gerilim
+  "GUARD_TURN",
+  "POLICE_TURN",
+  "FORTUNE_TURN",
+  "MEDIUM_TURN",
   "DRUNK_TURN",
-  "DRUNK_DAY",
-  "LOVERS_DEATH",
-  "SURPRISE",
-];
+  "GOSSIP_TURN",
+  "SILENCE_TURN",
+  "SINGER_TURN",
+  "CUFF_TURN",
+  "WATCH_TURN",
+  // Avcı
+  "HUNTER_DRAW", //     silahını çekti, nişan alıyor
+  "HUNTER_SHOT", //     hedefini seçti (patlama 3. saniyede, son sayım biterken)
+  "HUNTER_TWIST", //    Sevgili'yi vurdu ya da süreyi kaçırdı
+  "TIE_DRAW", //        oylar eşit, kura çekiliyor
+  "ENISTE_DEATH", //    Küçük Enişte birini yanında götürüyor
+  "APPLAUSE", //        Duktur hayat kurtardı (sabah, yüksek ses)
+  "SURPRISE", //        Avcı / Küçük Enişte köylü götürdü ya da köy bir köylüyü astı
+] as const;
+
+export type MusicCue = (typeof MUSIC_CUES)[number];
 
 /**
  * Anlatıcı telefonun ses planı: iki kanal.
- * - bed: arka fon (gece ambiyansı, gündüz müziği, Duktur turu); anons sırasında kısılır.
- * - fx: öne çıkan ses (Polis teması, gündüz girişi, ölüm / alkış sesleri); çalarken arka fon kısılır.
+ * - bed: arka fon (gece tur müzikleri, gündüz ve kumar müziği); anons sırasında kısılır.
+ * - fx: öne çıkan ses (Avcı, kura, ölüm / alkış sesleri); çalarken arka fon kısılır.
  */
 export interface MusicPlan {
   bed: MusicState | null;

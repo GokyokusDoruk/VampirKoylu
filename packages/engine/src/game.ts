@@ -22,6 +22,7 @@ import type {
   RoomSettings,
   SetupStep,
   VoteResult,
+  DeathChainState,
   VoteVerdict,
   Winner,
 } from "./types.ts";
@@ -43,9 +44,8 @@ export const GAME_TIMINGS = {
   /** Sahibi ölü rolün turu bu aralıkta rastgele sürer (S12). */
   deadTurnMinMs: 6_000,
   deadTurnMaxMs: 10_000,
-  // Ses dosyalarının süreleri: bu sesler bitmeden ilgili adım kapanmaz.
+  /** "X SARHOŞ" duyurusu. */
   drunkDayMs: 5_650,
-  loversSongMs: 20_000,
   lynchSuspenseMs: 6_000,
   /** "Rolüne bak" adımının üst sınırı (herkes "Gördüm" derse erken biter). */
   roleLookMaxMs: 90_000,
@@ -289,13 +289,14 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
         return;
       }
       // Son sayım bitti: Avcı ateş eder (bu arada ikisinden biri oyundan çıkarıldıysa atış olmaz).
-      if (p.target && state.players[p.target]!.alive && state.players[p.hunterId]!.alive) return shoot(state, p.hunterId, p.target, now, effects);
+      if (p.target && state.players[p.target]!.alive && state.players[p.hunterId]!.alive) return shoot(state, p.hunterId, p.target, p.firedAt ?? now, now, effects);
       // Avcı süre içinde hedef seçmedi: mermisi boşa gitti, gündüz kaldığı yerden sürer.
+      if (!p.target && state.players[p.hunterId]!.alive) state.day!.hunterMissedAt = now;
       return resumeDay(state, p.resumeRemainingMs, now, effects);
     case "VOTE_REVEAL":
       if (p.stage === "CLOSED" && p.verdict) {
-        const long = p.verdict.tied.length > 0 || p.verdict.muhtar !== null;
-        setPhase(state, { ...p, stage: "VERDICT", endsAt: now + (long ? VERDICT_LONG_MS : READ_MS) }, now);
+        const ms = p.verdict.tied.length > 0 ? VERDICT_TIE_MS : p.verdict.muhtar !== null ? VERDICT_LONG_MS : READ_MS;
+        setPhase(state, { ...p, stage: "VERDICT", endsAt: now + ms }, now);
         return;
       }
       if (p.stage === "CLOSED" || p.stage === "VERDICT") {
@@ -317,8 +318,10 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
 
 /** Yalnızca yazı olan ekranların okunma süresi. */
 const READ_MS = 3_000;
-/** Beraberlik ya da Muhtar açıklaması olan karar ekranı. */
+/** Muhtar açıklaması olan karar ekranı. */
 const VERDICT_LONG_MS = 4_500;
+/** Beraberlik ekranı: kura sesi (5,5 sn) sığsın. */
+const VERDICT_TIE_MS = 5_600;
 /** Anons ekranı, anons erken bitse de en az bu kadar görünür. */
 const MIN_SCREEN_MS = 2_000;
 
@@ -598,7 +601,7 @@ function hunterFire(state: GameState, by: PlayerId, now: Millis, effects: Effect
   state.huntersFired.push(by);
   setPhase(
     state,
-    { kind: "HUNTER_AIM", round: state.round, stage: "REVEAL", hunterId: by, endsAt: now + state.config.hunterRevealMs, resumeRemainingMs: Math.max(0, p.endsAt - now) },
+    { kind: "HUNTER_AIM", round: state.round, stage: "REVEAL", hunterId: by, drawnAt: now, endsAt: now + state.config.hunterRevealMs, resumeRemainingMs: Math.max(0, p.endsAt - now) },
     now,
   );
 }
@@ -609,13 +612,16 @@ function hunterTarget(state: GameState, by: PlayerId, target: PlayerId, now: Mil
   if (target === by || !state.players[target]?.alive) throw new GameError("Bu oyuncu vurulamaz");
   if (p.target) throw new GameError("Hedefini seçtin, artık değiştiremezsin");
   p.target = target;
+  p.firedAt = now;
   p.endsAt = Math.min(p.endsAt, now + state.config.roleLastCallMs);
 }
 
-function shoot(state: GameState, by: PlayerId, target: PlayerId, now: Millis, effects: Effect[]): void {
+function shoot(state: GameState, by: PlayerId, target: PlayerId, firedAt: Millis, now: Millis, effects: Effect[]): void {
   const deaths: PendingDeath[] = [{ playerId: target, cause: "AVCI_ATISI" }];
   if (ROLES[state.players[target]!.role].team !== "VAMPIR") deaths.push({ playerId: by, cause: "AVCI_BEDELI" });
-  startDeathChain(state, deaths, { kind: "DAY_RESTART" }, now, effects);
+  startDeathChain(state, deaths, { kind: "DAY_RESTART" }, now, effects, {
+    sound: { cue: "HUNTER_SHOT", since: firedAt, plays: 1, maxMs: null },
+  });
 }
 
 /**
@@ -1060,7 +1066,7 @@ function startDeathChain(
   returnTo: ChainReturn,
   now: Millis,
   effects: Effect[],
-  opts: { victimAlreadyShown?: boolean } = {},
+  opts: { victimAlreadyShown?: boolean; sound?: DeathChainState["sound"] } = {},
 ): void {
   setPhase(
     state,
@@ -1078,18 +1084,12 @@ function startDeathChain(
         pendingRevenge: [],
         activeRevenge: null,
         returnTo,
-        // Vampirler gece birini öldürdüyse sabahki ses zincir boyunca sürer.
-        ...(returnTo.kind === "AFTER_DAWN" ? { sound: { cue: "NIGHT_KILL" as const, since: dawnSince(state, now), plays: 1, maxMs: null } } : {}),
+        ...(opts.sound ? { sound: opts.sound } : {}),
       },
     },
     now,
   );
   advanceDeathChain(state, now, effects);
-}
-
-/** Sabah ekranı açıldığı an (ölüm sesi oradan başlar). */
-function dawnSince(state: GameState, now: Millis): Millis {
-  return state.phase.kind === "DAWN" ? state.phaseStartedAt : now;
 }
 
 function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): void {
@@ -1120,15 +1120,10 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       }
       if (frame.kind === "ENISTE_TAKES") chain.sound = { cue: "ENISTE_DEATH", since: now, plays: 2, maxMs: null };
       // Rol açıklanınca ses efekti (anlatıcı telefonda; zincir boyunca sürer, sonraki rol sesi onu değiştirir).
-      // Gece öldürülen köylü için sabahki "gece ölünce" sesi sürer.
       if (frame.kind === "ROLE") {
         const at = now + (frame.intro ? ROLE_REVEAL_DELAY_MS : 0); // rol yazısı çıkınca
         if (chain.surprised?.includes(frame.playerId)) chain.sound = { cue: "SURPRISE", since: at, plays: 1, maxMs: null };
-        else if (frame.category === "SEVGILI") chain.sound = { cue: "LOVERS_DEATH", since: at, plays: 1, maxMs: null };
-      }
-      // Sevgili şarkısı yarıda kesilmesin: zincirin son ekranı şarkı bitene kadar kalır.
-      if (frame.kind === "FAREWELL" && chain.sound?.cue === "LOVERS_DEATH") {
-        p.endsAt = Math.max(p.endsAt!, chain.sound.since + state.config.loversSongMs);
+        else if (chain.lovedShot === frame.playerId) chain.sound = { cue: "HUNTER_TWIST", since: at, plays: 1, maxMs: null };
       }
       return;
     }
@@ -1143,7 +1138,8 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       const category = revealOf(state, victim.id);
       (chain.labels ??= {})[victim.id] = category;
       // Avcı ya da Küçük Enişte vampir olmayan birini götürdü: rolü açıklanırken şaşırma şarkısı.
-      // Sevgili'de onun kendi şarkısı çalar.
+      // Avcı Sevgili'yi vurduysa ayrı ses; Enişte Sevgili'yi götürdüyse Enişte şarkısı sürer.
+      if (death.cause === "AVCI_ATISI" && category === "SEVGILI") chain.lovedShot = victim.id;
       // Linçte de köylü çıkarsa köy şaşırır.
       const wrongShot = (death.cause === "AVCI_ATISI" || death.cause === "INTIKAM") && !isEvil(category) && category !== "SEVGILI";
       if (wrongShot || (death.cause === "LINC" && (category === "KOYLU" || category === "AVCI"))) {
