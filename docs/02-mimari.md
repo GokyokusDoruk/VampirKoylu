@@ -129,7 +129,6 @@ iOS Safari'de `<audio>.volume` salt okunurdur. Bu yüzden tüm sesler Web Audio 
 | `night_ambience.mp3` (1 saatlik kaydın ilk 6 dk'sı) | NIGHT_AMBIENCE | Gece arka fonu, %50, döngü |
 | `night_kill.mp3` | NIGHT_KILL | Vampirler gece öldürdüyse sabah, 1 kez |
 | `villager_death.mp3` | VILLAGER_DEATH | Köylü gündüz ölünce, 2 kez |
-| `vampire_death.mp3` | VAMPIRE_DEATH | VAMPİRDİ yazısıyla, 11,25 sn (son %25 atıldı), yavaşça kısılarak biter |
 | `eniste_death.mp3` | ENISTE_DEATH | KÜÇÜK ENİŞTEYDİ yazısıyla, 2 kez |
 | `applause.mp3` | APPLAUSE | Duktur kurtardıysa sabah, yükseltilmiş, 2 kez |
 | *(yok)* | DOCTOR_THEME | Duktur turunda 0:56–1:12 döngü; linçten önce gerilim. Dosya yokken gece fonu sürer |
@@ -138,6 +137,7 @@ iOS Safari'de `<audio>.volume` salt okunurdur. Bu yüzden tüm sesler Web Audio 
 
 ## 10. Son ses ve süre düzeni
 
+- Vampir ölüm sesi kaldırıldı: vampir ölünce yeni ses başlamaz.
 - Gece arka fonu %25 seviyede. Gündüz sesli anons yok; yalnızca ekran yazısı ve müzik.
 - Anlatıcı telefon anons bitince `NARRATION_DONE` gönderir; sayaç ve tur şarkısı o an başlar (haber gelmezse süre sonunda ilerler).
 - Yeni sesler: `drunk_turn.mp3` (Sarhoş turu, 1 kez), `drunk_day.mp3` (gündüz sarhoş duyurusu; bitince tartışma başlar). Enişte şarkısı "KÜÇÜK ENİŞTE YANINDA" ile başlar.

@@ -354,12 +354,12 @@ describe("şaşırma şarkısı", () => {
     expect(musicFor(s)!.fx).toMatchObject({ cue: "SURPRISE", since: start + 2_300 });
   });
 
-  it("Avcı vampiri vurursa şaşırma çalmaz, vampir sesi çalar", () => {
+  it("Avcı vampiri vurursa ses çalmaz", () => {
     const s = until(shoot("v"), roleFrame("v"));
-    expect(musicFor(s)!.fx!.cue).toBe("VAMPIRE_DEATH");
+    expect(musicFor(s)).toBeNull();
   });
 
-  it("Enişte'nin götürdüğünün rolü yazılır; vampir değilse şaşırma, vampirse vampir sesi, Sevgili'yse Sevgili şarkısı", () => {
+  it("Enişte'nin götürdüğünün rolü yazılır; vampir değilse şaşırma, vampirse Enişte şarkısı sürer, Sevgili'yse Sevgili şarkısı", () => {
     const take = (target: string) => {
       let s = nightKill(newGame(CAST), "e");
       s = until(s, revengeOf("e"));
@@ -367,14 +367,14 @@ describe("şaşırma şarkısı", () => {
       return until(s, roleFrame(target));
     };
     expect(musicFor(take("k2"))!.fx!.cue).toBe("SURPRISE");
-    expect(musicFor(take("v"))!.fx!.cue).toBe("VAMPIRE_DEATH");
+    expect(musicFor(take("v"))!.fx!.cue).toBe("ENISTE_DEATH");
     expect(musicFor(take("l1"))!.fx!.cue).toBe("LOVERS_DEATH");
   });
 
-  it("linçte köylü çıkarsa şaşırma çalar; vampir ve Sevgili'de kendi sesleri", () => {
+  it("linçte köylü çıkarsa şaşırma çalar; vampir sessizdir, Sevgili'de kendi şarkısı", () => {
     const hang = (target: string) => until(lynch(newGame(CAST), target), roleFrame(target));
     expect(musicFor(hang("k1"))!.fx).toMatchObject({ cue: "SURPRISE", plays: 1 });
-    expect(musicFor(hang("v"))!.fx!.cue).toBe("VAMPIRE_DEATH");
+    expect(musicFor(hang("v"))).toBeNull();
     expect(musicFor(hang("l1"))!.fx!.cue).toBe("LOVERS_DEATH");
   });
 
