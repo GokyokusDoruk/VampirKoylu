@@ -7,7 +7,6 @@ const FILES: Record<MusicCue, string> = {
   NO_VOTES: "no_votes.mp3",
   BET_MUSIC: "bet_music.mp3",
   VAMPIRE_TURN: "vampire_turn.mp3",
-  // Yalnızca yerel APK'de bulunur (private-audio); sitede bu dosya yoktur.
   DOCTOR_THEME: "doctor.mp3",
   GUARD_TURN: "guard_turn.mp3",
   POLICE_TURN: "police_turn.mp3",

@@ -201,7 +201,7 @@ Eski müziklerin tümü kaldırıldı; telefonda daha önce seçilmiş dosyalar 
 | `intro` | Açılış ekranına ilk dokunuş (her telefonda; süren bir oyuna geri dönülüyorsa çalmaz) |
 | `role_look` | Oyun başında roller bakılırken |
 | `vampire_turn`, `guard_turn`, `police_turn`, `fortune_turn`, `medium_turn`, `drunk_turn`, `gossip_turn`, `silence_turn`, `singer_turn`, `cuff_turn`, `watch_turn` | Anons bitince o rolün gece turunda; rolün sahibi ölüyse de çalar |
-| `doctor` (`private-audio`, yalnızca APK) | Duktur turu |
+| `doctor` | Duktur turu (artık sitede de var; `private-audio` klasörü boş) |
 | `night_death` | Gece biri öldüyse sabah yazısıyla |
 | `applause` | Duktur kurtarınca, 3 kez |
 | `bet_music` | Sabah kumarı |
