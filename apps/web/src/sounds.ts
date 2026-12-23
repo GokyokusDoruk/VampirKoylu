@@ -2,7 +2,9 @@
 import type { MusicCue } from "@vk/engine";
 
 const FILES: Record<MusicCue, string> = {
+  ROLE_LOOK: "role_look.mp3",
   DAY_MUSIC: "day_music.mp3",
+  NO_VOTES: "no_votes.mp3",
   BET_MUSIC: "bet_music.mp3",
   VAMPIRE_TURN: "vampire_turn.mp3",
   // Yalnızca yerel APK'de bulunur (private-audio); sitede bu dosya yoktur.
@@ -19,11 +21,17 @@ const FILES: Record<MusicCue, string> = {
   WATCH_TURN: "watch_turn.mp3",
   HUNTER_DRAW: "hunter_draw.mp3",
   HUNTER_SHOT: "hunter_shot.mp3",
-  HUNTER_TWIST: "hunter_twist.mp3",
+  NIGHT_DEATH: "night_death.mp3",
+  LOVER_DEATH: "lover_death.mp3",
+  LOVER_TAKEN: "lover_taken.mp3",
+  VILLAGER_TAKEN: "villager_taken.mp3",
+  ENISTE_VAMPIRE: "eniste_vampire.mp3",
+  VAMPIRE_HANGED: "vampire_hanged.mp3",
   TIE_DRAW: "tie_draw.mp3",
-  ENISTE_DEATH: "eniste_death.mp3",
   APPLAUSE: "applause.mp3",
-  SURPRISE: "surprise.mp3",
 };
+
+/** Uygulama açılırken, açılış ekranına ilk dokunuşta çalan efekt. */
+export const INTRO_SOUND = "/audio/intro.mp3";
 
 export const soundUrl = (cue: MusicCue): string => `/audio/${FILES[cue]}`;

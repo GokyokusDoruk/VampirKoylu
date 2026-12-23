@@ -27,11 +27,13 @@ export type ClipId =
 
 /** Anlatıcı telefonda çalan sesler; dosyaları apps/web/src/sounds.ts eşler. */
 export const MUSIC_CUES = [
-  "DAY_MUSIC", //       gündüz tartışması boyunca kısık sesle döner
+  "ROLE_LOOK", //       oyun başında herkes rolüne bakarken
+  "DAY_MUSIC", //       gündüz tartışması; başa saran tek müzik
+  "NO_VOTES", //        1 dakika geçti, hâlâ oy yok
   "BET_MUSIC", //       sabah kumarı
-  // Gece turları: rolün turu boyunca döner
+  // Gece turları: tur başlayınca baştan, bir kez
   "VAMPIRE_TURN",
-  "DOCTOR_THEME", //    ayrıca linç öncesi gerilim
+  "DOCTOR_THEME",
   "GUARD_TURN",
   "POLICE_TURN",
   "FORTUNE_TURN",
@@ -44,19 +46,23 @@ export const MUSIC_CUES = [
   "WATCH_TURN",
   // Avcı
   "HUNTER_DRAW", //     silahını çekti, nişan alıyor
-  "HUNTER_SHOT", //     hedefini seçti (patlama 3. saniyede, son sayım biterken)
-  "HUNTER_TWIST", //    Sevgili'yi vurdu ya da süreyi kaçırdı
+  "HUNTER_SHOT", //     hedefine dokunduğu an patlar
+  // Rol yazısı çıkınca
+  "NIGHT_DEATH", //     gece biri öldü (sabah yazısıyla)
+  "LOVER_DEATH", //     Sevgili gece öldü ya da asıldı
+  "LOVER_TAKEN", //     Avcı Sevgili'yi vurdu / Küçük Enişte götürdü
+  "VILLAGER_TAKEN", //  vuran, götüren ya da asan köylüye denk geldi; Avcı süreyi kaçırdı
+  "ENISTE_VAMPIRE", //  Küçük Enişte vampiri götürdü
+  "VAMPIRE_HANGED", //  asılan vampir çıktı
   "TIE_DRAW", //        oylar eşit, kura çekiliyor
-  "ENISTE_DEATH", //    Küçük Enişte birini yanında götürüyor
-  "APPLAUSE", //        Duktur hayat kurtardı (sabah, yüksek ses)
-  "SURPRISE", //        Avcı / Küçük Enişte köylü götürdü ya da köy bir köylüyü astı
+  "APPLAUSE", //        Duktur hayat kurtardı (3 kez)
 ] as const;
 
 export type MusicCue = (typeof MUSIC_CUES)[number];
 
 /**
  * Anlatıcı telefonun ses planı: iki kanal.
- * - bed: arka fon (gece tur müzikleri, gündüz ve kumar müziği); anons sırasında kısılır.
+ * - bed: arka fon (rol bakma, gece turları, gündüz ve kumar); anons sırasında kısılır.
  * - fx: öne çıkan ses (Avcı, kura, ölüm / alkış sesleri); çalarken arka fon kısılır.
  */
 export interface MusicPlan {
@@ -69,11 +75,11 @@ export interface MusicState {
   loop: boolean;
   /** Kazanç (Web Audio GainNode); 1 = dosyanın kendi seviyesi, üstü yükseltir. */
   volume: number;
-  /** Parçanın bağlı olduğu adım bu anda bitiyorsa, son saniyelerde kısılarak susar. */
+  /** Parçanın bağlı olduğu adım bu anda bitiyorsa, ses o ana kısılarak susar. */
   until?: number | null;
-  /** Tek seferlik parçalar için üst süre; sonunda kısılarak susar. */
-  maxMs: number | null;
-  /** Tek seferlik parça kaç kez çalsın (ör. ölüm sesi: 2 = bir kez tekrar). */
+  /** Bu efekt çalarken arka fon tamamen sussun (kısılmak yerine). */
+  solo?: boolean;
+  /** Tek seferlik parça kaç kez çalsın (alkış: 3). */
   plays?: number;
   /** Bu parçanın başladığı an — yeniden bağlanan anlatıcı aynı parçayı yeniden başlatmaz. */
   since: number;

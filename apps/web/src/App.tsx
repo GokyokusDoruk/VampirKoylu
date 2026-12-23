@@ -29,7 +29,7 @@ export function App() {
     if (location.search) history.replaceState(null, "", "/");
   }, []);
 
-  if (intro) return <Intro onDone={endIntro} />;
+  if (intro) return <Intro onDone={endIntro} withSound={!session} />;
   if (!profile || editing) {
     return (
       <ProfileScreen

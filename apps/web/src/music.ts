@@ -6,8 +6,8 @@ import type { MusicCue, MusicPlan, MusicState } from "@vk/engine";
 import { soundUrl } from "./sounds.ts";
 
 const FADE_S = 0.6;
-/** Her parça son bu kadar saniyede kısılarak biter (kısa parçalarda süresinin %70'i). */
-const TAIL_S = 5;
+/** Adımı bittiği için yarıda kesilen ses son bu kadar saniyede kısılır; kendi süresi dolan ses kısılmadan biter. */
+const CUT_S = 0.8;
 /** Anons okunurken arka fon / efekt seviyesi. */
 const SPEECH_BED = 0.25;
 const SPEECH_FX = 0.4;
@@ -22,9 +22,10 @@ interface Playing {
   gain: GainNode;
   /** Kendiliğinden bitti (arka fonu artık kısmaz). */
   ended: boolean;
+  /** Çalarken arka fonu tamamen susturur. */
+  solo: boolean;
   volume: number;
-  /** Ses bağlamı zamanı: başladığı an ve kendi doğal sonu (döngüde sonsuz). */
-  startAt: number;
+  /** Ses bağlamı zamanı: kendi doğal sonu (döngüde sonsuz). */
   naturalEnd: number;
   /** Uygulanmış kısılma planının dayandığı adım sonu. */
   until: number | null;
@@ -219,7 +220,8 @@ class MusicPlayer {
 
   private updateDucking(): void {
     if (!this.ctx) return;
-    const bed = this.speaking ? SPEECH_BED : this.playing.fx && !this.playing.fx.ended ? UNDER_FX : 1;
+    const over = this.playing.fx && !this.playing.fx.ended ? this.playing.fx : null;
+    const bed = over?.solo ? 0 : this.speaking ? SPEECH_BED : over ? UNDER_FX : 1;
     const fx = this.speaking ? SPEECH_FX : 1;
     this.ducks.bed?.gain.setTargetAtTime(bed, this.ctx.currentTime, 0.15);
     this.ducks.fx?.gain.setTargetAtTime(fx, this.ctx.currentTime, 0.15);
@@ -274,7 +276,7 @@ class MusicPlayer {
     }
   }
 
-  /** Parçanın bitişini planlar: doğal sonu ya da adımın sonu (hangisi önceyse) kısılarak. */
+  /** Parçanın bitişini planlar: doğal sonunda olduğu gibi, adım daha önce biterse kısılarak. */
   private planEnding(p: Playing, until: number | null, replan: boolean): void {
     const ctx = this.ctx!;
     const t = ctx.currentTime;
@@ -288,8 +290,7 @@ class MusicPlayer {
       g.linearRampToValueAtTime(p.volume, t + 0.05);
     }
     if (end === Infinity) return;
-    const tail = Math.min(TAIL_S, Math.max(0.2, (end - p.startAt) * 0.7));
-    const from = Math.max(t + FADE_S, end - tail);
+    const from = Math.max(t + 0.06, end - (end === p.naturalEnd ? 0.03 : CUT_S));
     if (from < end) {
       g.setValueAtTime(p.volume, from);
       g.linearRampToValueAtTime(0, end);
@@ -324,7 +325,7 @@ class MusicPlayer {
     this.stopChannel(ch, false, delay); // bekleme sırasında önceki ses sürsün (ör. silah patlaması)
     const segment = Math.max(0.1, buf.duration);
     const plays = Math.max(1, state.plays ?? 1);
-    const limit = state.loop ? Infinity : Math.min(segment * plays, (state.maxMs ?? Infinity) / 1000);
+    const limit = state.loop ? Infinity : segment * plays;
     if (!state.loop && elapsed >= limit - 0.2) return; // tek seferlik parçanın süresi geçmiş
 
     const source = ctx.createBufferSource();
@@ -332,10 +333,9 @@ class MusicPlayer {
     source.loop = state.loop || plays > 1;
     const gain = ctx.createGain();
     const t = ctx.currentTime;
-    // Efektler hemen girer; arka fon yumuşak açılır.
-    const fadeIn = ch === "bed" ? FADE_S : 0.05;
+    // Dönen müzik yumuşak açılır; bir kez çalan ses hemen girer.
     gain.gain.setValueAtTime(0, t);
-    gain.gain.linearRampToValueAtTime(state.volume, t + fadeIn);
+    gain.gain.linearRampToValueAtTime(state.volume, t + (state.loop ? FADE_S : 0.02));
     source.connect(gain).connect(this.ducks[ch]!);
 
     const offset = elapsed % segment;
@@ -347,8 +347,8 @@ class MusicPlayer {
       source,
       gain,
       ended: false,
+      solo: state.solo ?? false,
       volume: state.volume,
-      startAt: t + delay - elapsed,
       naturalEnd: state.loop ? Infinity : t + delay + (limit - elapsed),
       until: null,
     };

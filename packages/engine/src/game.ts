@@ -1,7 +1,7 @@
 // Oyun motoru: createGame / reduce / nextDeadline. Kurallar: docs/01-kurallar-state-machine.md
 // Durum dışarıdan değişmez: reduce gelen durumun kopyası üzerinde çalışır.
 import type { RoleAssignment } from "./assignRoles.ts";
-import { DEFAULT_CLIP_MS, type ClipId } from "./narration.ts";
+import { DEFAULT_CLIP_MS, type ClipId, type MusicCue } from "./narration.ts";
 import type { Effect, GameEvent } from "./protocol.ts";
 import { NIGHT_TURN_ORDER, ROLES, gambleTarget, isEvil, isPolice, voteWeight } from "./roles.ts";
 import { createRng } from "./rng.ts";
@@ -128,7 +128,7 @@ export function createGame(input: CreateGameInput): Transition {
 /** Güncelleme sırasında süren (eski biçimde kayıtlı) oyunu yeni biçime çevirir; yeni biçime dokunmaz. */
 /** Kurucu yokken duran oyunu sürdürür: tüm anlar duraklama süresi kadar ileri alınır, kalan süreler değişmez. */
 export function shiftGame(state: GameState, ms: Millis): GameState {
-  const TIMES = new Set(["startedAt", "endedAt", "phaseStartedAt", "nightStartedAt", "endsAt", "openedAt", "since"]);
+  const TIMES = new Set(["startedAt", "endedAt", "phaseStartedAt", "nightStartedAt", "endsAt", "openedAt", "since", "quietAt", "hunterMissedAt", "drawnAt", "firedAt"]);
   const walk = (v: unknown, key: string, all: boolean): unknown => {
     if (typeof v === "number") return all || TIMES.has(key) ? v + ms : v;
     if (Array.isArray(v)) return v.map((x) => walk(x, "", all));
@@ -240,11 +240,23 @@ export function reduce(prev: GameState, event: GameEvent): Transition {
 export function nextDeadline(state: GameState): Millis | null {
   const p = state.phase;
   if (p.kind === "GAME_OVER") return null;
-  // Gündüz: sayaç 10 sn'ye inince "SON 10 SANİYE" uyarısı için ara durak (S4).
-  if (p.kind === "DAY" && p.stage === "OPEN" && state.day && !state.day.lastCall) {
-    return p.endsAt - state.config.lastCallMs;
+  if (p.kind === "DAY" && p.stage === "OPEN" && state.day) {
+    // Gündüz: sayaç 10 sn'ye inince "SON 10 SANİYE" uyarısı için ara durak (S4).
+    const next = state.day.lastCall ? p.endsAt : p.endsAt - state.config.lastCallMs;
+    return Math.min(next, quietDeadline(state) ?? next);
   }
   return p.endsAt;
+}
+
+/** Tartışma açılalı bu kadar oldu ve hiç oy yoksa sessizlik sesi çalar. */
+const QUIET_MS = 60_000;
+
+/** Kimse oy vermediyse sessizlik sesinin çalacağı an; gündüz ondan önce bitiyorsa yok. */
+function quietDeadline(state: GameState): Millis | null {
+  const p = state.phase;
+  if (p.kind !== "DAY" || p.stage !== "OPEN" || !state.day || state.day.quietAt !== undefined || Object.keys(state.day.votes).length > 0) return null;
+  const at = state.phaseStartedAt + QUIET_MS;
+  return at < p.endsAt ? at : null;
 }
 
 function advance(state: GameState, now: Millis, effects: Effect[]): void {
@@ -264,6 +276,10 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
         setPhase(state, { kind: "DAY", round: p.round, stage: "OPEN", endsAt: now + state.config.dayDurationMs }, now);
         return;
       }
+      if (nextDeadline(state) === quietDeadline(state)) {
+        state.day!.quietAt = now;
+        return;
+      }
       if (!state.day!.lastCall) {
         state.day!.lastCall = true;
         return;
@@ -279,7 +295,11 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
         setPhase(state, { ...p, stage: "RESULT", endsAt: now + ms }, now);
         return;
       }
-      if (p.deaths.length > 0) return startDeathChain(state, p.deaths, { kind: "AFTER_DAWN" }, now, effects);
+      if (p.deaths.length > 0) {
+        // Ölüm sesi sabah yazısında başladı; o ekranda alkış çaldıysa şimdi başlar.
+        const sound = { cue: "NIGHT_DEATH", since: p.doctorSaved ? now : state.phaseStartedAt } as const;
+        return startDeathChain(state, p.deaths, { kind: "AFTER_DAWN" }, now, effects, { sound });
+      }
       return afterChain(state, { kind: "AFTER_DAWN" }, now, effects);
     case "DEATH_CHAIN":
       return advanceDeathChain(state, now, effects);
@@ -620,7 +640,7 @@ function shoot(state: GameState, by: PlayerId, target: PlayerId, firedAt: Millis
   const deaths: PendingDeath[] = [{ playerId: target, cause: "AVCI_ATISI" }];
   if (ROLES[state.players[target]!.role].team !== "VAMPIR") deaths.push({ playerId: by, cause: "AVCI_BEDELI" });
   startDeathChain(state, deaths, { kind: "DAY_RESTART" }, now, effects, {
-    sound: { cue: "HUNTER_SHOT", since: firedAt, plays: 1, maxMs: null },
+    sound: { cue: "HUNTER_SHOT", since: firedAt },
   });
 }
 
@@ -630,6 +650,7 @@ function shoot(state: GameState, by: PlayerId, target: PlayerId, firedAt: Millis
  */
 function resumeDay(state: GameState, remainingMs: Millis, now: Millis, effects: Effect[]): void {
   const day = state.day!;
+  delete day.quietAt;
   for (const [voter, target] of Object.entries(day.votes)) {
     if (!state.players[voter]!.alive || (target !== SKIP_VOTE && !state.players[target]!.alive)) delete day.votes[voter];
   }
@@ -642,6 +663,8 @@ function restartDay(state: GameState, now: Millis): void {
   const day = state.day!;
   day.votes = {};
   day.lastCall = false;
+  delete day.quietAt;
+  delete day.hunterMissedAt;
   setPhase(state, { kind: "DAY", round: day.round, stage: "OPEN", endsAt: now + state.config.dayDurationMs }, now);
 }
 
@@ -1092,6 +1115,15 @@ function startDeathChain(
   advanceDeathChain(state, now, effects);
 }
 
+/** Rol açıklanınca çalacak ses; null: çalan ses sürer. */
+function roleSound(cause: DeathCause, category: RevealCategory): MusicCue | null {
+  const taken = cause === "AVCI_ATISI" || cause === "INTIKAM"; // Avcı vurdu / Küçük Enişte götürdü
+  if (category === "SEVGILI") return taken ? "LOVER_TAKEN" : "LOVER_DEATH";
+  if (isEvil(category)) return cause === "INTIKAM" ? "ENISTE_VAMPIRE" : cause === "LINC" ? "VAMPIRE_HANGED" : null;
+  if (taken) return "VILLAGER_TAKEN";
+  return cause === "LINC" && (category === "KOYLU" || category === "AVCI") ? "VILLAGER_TAKEN" : null;
+}
+
 function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): void {
   const p = state.phase;
   if (p.kind !== "DEATH_CHAIN") return;
@@ -1118,12 +1150,10 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       } else {
         p.endsAt = now + (frame.kind === "ROLE" && frame.intro ? ROLE_INTRO_MS : (FRAME_MS[frame.kind] ?? 3_000));
       }
-      if (frame.kind === "ENISTE_TAKES") chain.sound = { cue: "ENISTE_DEATH", since: now, plays: 2, maxMs: null };
       // Rol açıklanınca ses efekti (anlatıcı telefonda; zincir boyunca sürer, sonraki rol sesi onu değiştirir).
       if (frame.kind === "ROLE") {
-        const at = now + (frame.intro ? ROLE_REVEAL_DELAY_MS : 0); // rol yazısı çıkınca
-        if (chain.surprised?.includes(frame.playerId)) chain.sound = { cue: "SURPRISE", since: at, plays: 1, maxMs: null };
-        else if (chain.lovedShot === frame.playerId) chain.sound = { cue: "HUNTER_TWIST", since: at, plays: 1, maxMs: null };
+        const cue = roleSound(state.players[frame.playerId]!.death!.cause, frame.category);
+        if (cue) chain.sound = { cue, since: now + (frame.intro ? ROLE_REVEAL_DELAY_MS : 0) }; // rol yazısı çıkınca
       }
       return;
     }
@@ -1137,14 +1167,6 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       chain.died.push(victim.id);
       const category = revealOf(state, victim.id);
       (chain.labels ??= {})[victim.id] = category;
-      // Avcı ya da Küçük Enişte vampir olmayan birini götürdü: rolü açıklanırken şaşırma şarkısı.
-      // Avcı Sevgili'yi vurduysa ayrı ses; Enişte Sevgili'yi götürdüyse Enişte şarkısı sürer.
-      if (death.cause === "AVCI_ATISI" && category === "SEVGILI") chain.lovedShot = victim.id;
-      // Linçte de köylü çıkarsa köy şaşırır.
-      const wrongShot = (death.cause === "AVCI_ATISI" || death.cause === "INTIKAM") && !isEvil(category) && category !== "SEVGILI";
-      if (wrongShot || (death.cause === "LINC" && (category === "KOYLU" || category === "AVCI"))) {
-        chain.surprised = [...(chain.surprised ?? []), victim.id];
-      }
 
       if (death.cause === "UZUNTU") {
         chain.frames.push({ kind: "LOVER", playerId: victim.id });

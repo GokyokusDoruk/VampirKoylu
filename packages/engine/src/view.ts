@@ -160,50 +160,41 @@ const TURN_MUSIC: Record<NightTurnKind, MusicCue> = {
   BEKCI: "WATCH_TURN",
 };
 
+/** Yalnız gündüz müziği başa sarar; diğer sesler bir kez çalıp susar (alkış 3 kez). */
 export function musicFor(state: GameState): MusicPlan | null {
   const p = state.phase;
-  const c = state.config;
-  const loop = (cue: MusicState["cue"], volume: number, since: number): MusicState => ({ cue, loop: true, volume, maxMs: null, since });
-  const once = (cue: MusicState["cue"], since: number, plays = 1, volume = 1, maxMs: number | null = null): MusicState => ({
-    cue,
-    loop: false,
-    volume,
-    maxMs,
-    plays,
-    since,
-  });
+  const once = (cue: MusicCue, since: number, volume = 1): MusicState => ({ cue, loop: false, volume, since });
+  const bed = (s: MusicState): MusicPlan => ({ bed: s, fx: null });
+  const fx = (s: MusicState): MusicPlan => ({ bed: null, fx: s });
   switch (p.kind) {
+    case "SETUP":
+      return p.step === "LOOK_ROLE" ? bed(once("ROLE_LOOK", state.phaseStartedAt, 0.6)) : null;
     case "DAY": {
-      if (p.stage === "BET") return { bed: { ...loop("BET_MUSIC", 0.5, state.phaseStartedAt), until: p.endsAt }, fx: null };
-      // Tartışma müziği: konuşmayı bastırmayacak kadar kısık döngü. Avcı molasından sonra kaldığı yerden sürer.
-      if (p.stage === "OPEN") {
-        const missed = state.day?.hunterMissedAt; // Avcı süreyi kaçırdı: tartışmayı uzun süre bastırmasın
-        return { bed: loop("DAY_MUSIC", 0.15, state.day?.openedAt ?? state.phaseStartedAt), fx: missed ? once("HUNTER_TWIST", missed, 1, 1, 12_000) : null };
-      }
-      return null;
+      if (p.stage === "BET") return bed({ ...once("BET_MUSIC", state.phaseStartedAt, 0.8), until: p.endsAt });
+      if (p.stage !== "OPEN") return null;
+      // Tartışma müziği konuşmayı bastırmayacak kadar kısık döner. Avcı molasından sonra kaldığı yerden sürer.
+      const day = state.day;
+      const quiet = day?.quietAt !== undefined && Object.keys(day.votes).length === 0;
+      return {
+        bed: { cue: "DAY_MUSIC", loop: true, volume: 0.25, since: day?.openedAt ?? state.phaseStartedAt },
+        fx: quiet ? { ...once("NO_VOTES", day.quietAt!), solo: true } : day?.hunterMissedAt !== undefined ? once("VILLAGER_TAKEN", day.hunterMissedAt) : null,
+      };
     }
     case "HUNTER_AIM":
-      if (p.target) return { bed: null, fx: once("HUNTER_SHOT", p.firedAt ?? state.phaseStartedAt) };
-      return { bed: null, fx: once("HUNTER_DRAW", p.drawnAt ?? state.phaseStartedAt) };
+      return fx(p.target ? once("HUNTER_SHOT", p.firedAt ?? state.phaseStartedAt) : once("HUNTER_DRAW", p.drawnAt ?? state.phaseStartedAt));
     case "NIGHT":
-      // Tur müziği rolün sahibi ölüyken de çalar; yalnızca tur sürerken (anonslar sessiz), tur biterken kısılarak.
-      if (p.stage !== "ACT") return null;
-      return { bed: { ...loop(TURN_MUSIC[p.turn], 1, state.phaseStartedAt), until: p.endsAt }, fx: null };
+      // Rolün sahibi ölüyken de çalar; yalnızca tur sürerken (anonslar sessiz).
+      return p.stage === "ACT" ? bed({ ...once(TURN_MUSIC[p.turn], state.phaseStartedAt), until: p.endsAt }) : null;
     case "VOTE_REVEAL":
-      if (p.stage === "VERDICT" && p.verdict && p.verdict.tied.length > 0) return { bed: null, fx: once("TIE_DRAW", state.phaseStartedAt) };
-      return { bed: null, fx: p.stage === "SUSPENSE" ? once("DOCTOR_THEME", state.phaseStartedAt, 1, 1, c.lynchSuspenseMs) : null };
-    case "DAWN": {
+      return p.stage === "VERDICT" && p.verdict && p.verdict.tied.length > 0 ? fx(once("TIE_DRAW", state.phaseStartedAt)) : null;
+    case "DAWN":
       if (p.stage === "WAKE") return null; // "gece bitti" anonsu
-      // Duktur hayat kurtardıysa yüksek sesle alkış.
-      if (p.doctorSaved) return { bed: null, fx: once("APPLAUSE", state.phaseStartedAt, 3, 1.6) };
-      return null;
-    }
+      if (p.doctorSaved) return fx({ ...once("APPLAUSE", state.phaseStartedAt), plays: 3 });
+      return p.deaths.length > 0 ? fx(once("NIGHT_DEATH", state.phaseStartedAt)) : null;
     case "DEATH_CHAIN": {
       const snd = p.chain.sound;
-      if (!snd) return null;
       // Zincirin son ekranındaysak ses o ekranla birlikte kısılarak biter.
-      const last = p.chain.frame?.kind === "FAREWELL" ? p.endsAt : null;
-      return { bed: null, fx: { ...once(snd.cue, snd.since, snd.plays ?? 2, 1, snd.maxMs ?? null), until: last } };
+      return snd ? fx({ ...once(snd.cue, snd.since), until: p.chain.frame?.kind === "FAREWELL" ? p.endsAt : null }) : null;
     }
     default:
       return null;

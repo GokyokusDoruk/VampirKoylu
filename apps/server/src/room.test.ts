@@ -140,7 +140,7 @@ describe("oyun başlatma", () => {
     // Görünümde motorun iç durumu (diğer oyuncuların rolleri, rastgelelik) yoktur.
     expect(v.game).not.toHaveProperty("players");
     expect(JSON.stringify(v)).not.toContain("rng");
-    expect(roomView(res.value.room, "host", always).music).toBeNull(); // kurulumda müzik yok
+    expect(roomView(res.value.room, "host", always).music).toMatchObject({ bed: { cue: "ROLE_LOOK" } }); // yalnız anlatıcıya gider
   });
 
   it("geçersiz hamle hata döndürür, oyun bozulmaz", () => {

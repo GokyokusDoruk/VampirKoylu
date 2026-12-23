@@ -1,4 +1,5 @@
 // Oyun motorunun veri modelleri. Kurallar: docs/01-kurallar-state-machine.md
+import type { MusicCue } from "./narration.ts";
 
 export type PlayerId = string;
 
@@ -140,6 +141,8 @@ export interface DayState {
   gossiped: PlayerId[];
   /** Avcı nişan süresini kaçırdı (ses için). */
   hunterMissedAt?: Millis;
+  /** Tartışma açılalı 1 dakika oldu ve kimse oy vermedi (ses için). */
+  quietAt?: Millis;
   /** Kaynana'nın susturdukları: konuşamaz, oy verebilir. */
   silenced: PlayerId[];
   /** Türkücü'nün seçtikleri: bugün yalnızca şarkıyla konuşur. */
@@ -253,12 +256,8 @@ export interface DeathChainState {
   farewellDone: boolean;
   /** Sıradaki ölümün "Öldürülen oyuncu" sahnesi atlanır (linçte gerilim adımı onu zaten gösterdi). */
   skipNextVictim: boolean;
-  /** Rolü açıklanırken şaşırma şarkısı çalınacaklar (Avcı / Enişte vampir olmayanı götürdü). */
-  surprised?: PlayerId[];
-  /** Avcı'nın vurduğu Sevgili: rolü açıklanırken ayrı ses. */
-  lovedShot?: PlayerId;
-  /** Zincirde çalan ses (Avcı / Küçük Enişte / şaşırma). */
-  sound?: { cue: "HUNTER_SHOT" | "HUNTER_TWIST" | "ENISTE_DEATH" | "SURPRISE"; since: Millis; plays: number; maxMs: Millis | null };
+  /** Zincirde çalan ses: rol açıklandıkça değişir, bitince susar. */
+  sound?: { cue: MusicCue; since: Millis };
   /** İntikam hakkı bekleyen Küçük Enişteler (ölüm sırasıyla). */
   pendingRevenge: PlayerId[];
   /** Şu an hedef seçen Küçük Enişte. */

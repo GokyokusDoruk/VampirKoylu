@@ -246,7 +246,7 @@ describe("sabah çözümü", () => {
 });
 
 describe("müzik", () => {
-  it("her gece turunda rolün müziği döner; anons sırasında müzik yok", () => {
+  it("her gece turunda rolün müziği baştan bir kez çalar; anons sırasında müzik yok", () => {
     let s = toFirstNight(newGame(BASIC));
     const cues = { VAMPIR: "VAMPIRE_TURN", DUKTUR: "DOCTOR_THEME", POLIS: "POLICE_TURN", SARHOS: "DRUNK_TURN", BEKCI: "WATCH_TURN" } as const;
     for (const [turn, cue] of Object.entries(cues) as [keyof typeof cues, string][]) {
@@ -255,7 +255,7 @@ describe("müzik", () => {
         expect(musicFor(s)).toBeNull();
       }
       s = until(s, inTurn(turn));
-      expect(musicFor(s)).toMatchObject({ bed: { cue, loop: true, until: nextDeadline(s) }, fx: null });
+      expect(musicFor(s)).toMatchObject({ bed: { cue, loop: false, since: now(s), until: nextDeadline(s) }, fx: null });
     }
     s = until(s, inTurn("BEKCI", "CLOSE"));
     expect(musicFor(s)).toBeNull();
@@ -267,30 +267,69 @@ describe("müzik", () => {
     s = until(s, isDay(2));
     expect(musicFor(s)).toBeNull();
     s = until(s, isDay(2, "OPEN"));
-    expect(musicFor(s)).toMatchObject({ bed: { cue: "DAY_MUSIC", loop: true, volume: 0.15 }, fx: null });
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "DAY_MUSIC", loop: true, since: now(s) }, fx: null });
   });
 
-  it("sabah: önce anons (sessiz), ölüm sessiz; Duktur kurtardıysa yüksek alkış", () => {
+  it("sabah: önce anons (sessiz), sonra ölüm sesi zincirde sürer; Duktur kurtardıysa 3 kez alkış", () => {
     const result = (x: GameState) => x.phase.kind === "DAWN" && x.phase.stage === "RESULT";
     let s = toFirstNight(newGame(BASIC));
     s = send(s, { type: "NIGHT_PICK", by: "v", target: "k", now: now(s) }).state;
     s = until(s, (x) => x.phase.kind === "DAWN");
     expect(musicFor(s)).toBeNull();
     s = until(s, result);
-    expect(musicFor(s)).toBeNull();
+    const death = { cue: "NIGHT_DEATH", loop: false, since: now(s) };
+    expect(musicFor(s)).toMatchObject({ bed: null, fx: death });
     s = until(s, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "ROLE");
-    expect(musicFor(s)).toBeNull();
+    expect(musicFor(s)!.fx).toMatchObject(death); // yeniden başlamaz
 
     let d = toFirstNight(newGame(BASIC));
     d = send(d, { type: "NIGHT_PICK", by: "v", target: "k", now: now(d) }).state;
     d = until(d, inTurn("DUKTUR"));
     d = choose(d, "d", "k");
     d = until(d, result);
-    expect(musicFor(d)!.fx).toMatchObject({ cue: "APPLAUSE", plays: 3 });
-    expect(musicFor(d)!.fx!.volume).toBeGreaterThan(1);
+    expect(musicFor(d)!.fx).toMatchObject({ cue: "APPLAUSE", loop: false, plays: 3 });
   });
 
-  it("vampir ölünce silah sesi dışında ses çalmaz; Enişte sesi 1 tekrar", () => {
+  it("roller bakılırken müzik çalar, ekran kapanınca susar", () => {
+    let s = newGame(BASIC);
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "ROLE_LOOK", loop: false }, fx: null });
+    s = until(s, (x) => x.phase.kind !== "SETUP" || x.phase.step !== "LOOK_ROLE");
+    expect(musicFor(s)).toBeNull();
+  });
+
+  it("oyunun tamamında başa saran tek müzik gündüz müziğidir", () => {
+    let s = newGame({ ...BASIC, k: "SEVGILI", b: "SEVGILI" });
+    const looping = new Set<string>();
+    const once = new Set<string>();
+    for (let i = 0; i < 200 && s.phase.kind !== "GAME_OVER"; i++) {
+      const plan = musicFor(s);
+      for (const m of [plan?.bed, plan?.fx]) if (m) (m.loop ? looping : once).add(m.cue);
+      s = send(s, { type: "TICK", now: nextDeadline(s)! }).state;
+    }
+    expect([...looping]).toEqual(["DAY_MUSIC"]);
+    expect(once.size).toBeGreaterThan(3);
+  });
+
+  it("1 dakika kimse oy vermezse sessizlik sesi bir kez çalar; ilk oyda kesilir", () => {
+    let s = until(newGame(BASIC), isDay(1, "OPEN"));
+    const open = now(s);
+    const before = nextDeadline(s)!;
+    expect(before).toBe(open + 60_000);
+    s = send(s, { type: "TICK", now: before }).state;
+    expect(isDay(1, "OPEN")(s)).toBe(true);
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "DAY_MUSIC", since: open }, fx: { cue: "NO_VOTES", loop: false, solo: true, since: before } });
+    expect(nextDeadline(s)).toBeGreaterThan(before);
+    s = send(s, { type: "DAY_VOTE", by: "v", target: "k", now: before + 1_000 }).state;
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "DAY_MUSIC", since: open }, fx: null });
+  });
+
+  it("oy verildiyse 1. dakikada ses çalmaz", () => {
+    let s = until(newGame(BASIC), isDay(1, "OPEN"));
+    s = send(s, { type: "DAY_VOTE", by: "v", target: "k", now: now(s) + 1_000 }).state;
+    expect(nextDeadline(s)).toBeGreaterThan(now(s) + 60_000);
+  });
+
+  it("Avcı vampiri vurunca yalnız silah sesi; Enişte'nin sesi götürdüğünün rolü yazılınca", () => {
     let s = until(newGame({ v: "VAMPIR", w: "VAMPIR", a: "AVCI", d: "DUKTUR", p: "POLIS", k: "KOYLU", m: "KOYLU", n: "KOYLU" }), isDay(1, "OPEN"));
     s = reduce(s, { type: "HUNTER_FIRE", by: "a", now: now(s) }).state;
     s = reduce(s, { type: "TICK", now: nextDeadline(s)! }).state; // "AVCIYDI" ekranı
@@ -305,12 +344,14 @@ describe("müzik", () => {
     e = reduce(e, { type: "HUNTER_TARGET", by: "a", target: "e", now: now(e) }).state;
     e = reduce(e, { type: "TICK", now: nextDeadline(e)! }).state; // 3 sn son sayım
     e = until(e, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "ROLE");
-    expect(musicFor(e)?.fx?.cue).not.toBe("ENISTE_DEATH"); // henüz kimseyi götürmedi
+    expect(musicFor(e)!.fx!.cue).toBe("VILLAGER_TAKEN"); // Avcı, Küçük Enişte'yi vurdu
     e = until(e, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.activeRevenge === "e");
-    e = reduce(e, { type: "REVENGE_PICK", by: "e", target: "k", now: now(e) }).state;
+    e = reduce(e, { type: "REVENGE_PICK", by: "e", target: "v", now: now(e) }).state;
     e = reduce(e, { type: "TICK", now: nextDeadline(e)! }).state; // 3 sn son sayım
     expect(e.phase.kind === "DEATH_CHAIN" && e.phase.chain.frame?.kind).toBe("ENISTE_TAKES");
-    expect(musicFor(e)!.fx).toMatchObject({ cue: "ENISTE_DEATH", plays: 2, since: now(e) });
+    expect(musicFor(e)!.fx!.cue).not.toBe("ENISTE_VAMPIRE");
+    e = until(e, (x) => x.phase.kind === "DEATH_CHAIN" && x.phase.chain.frame?.kind === "ROLE");
+    expect(musicFor(e)!.fx).toMatchObject({ cue: "ENISTE_VAMPIRE", loop: false, since: now(e) });
   });
 });
 
@@ -431,7 +472,7 @@ describe("gündüz sarhoş duyurusu", () => {
     expect(musicFor(s)).toBeNull();
     expect(nextDeadline(s)! - now(s)).toBe(5_650);
     s = until(s, isDay(2, "OPEN"));
-    expect(musicFor(s)).toMatchObject({ bed: { cue: "DAY_MUSIC", loop: true, volume: 0.15 }, fx: null }); // kısık tartışma müziği
+    expect(musicFor(s)).toMatchObject({ bed: { cue: "DAY_MUSIC", loop: true }, fx: null }); // kısık tartışma müziği
   });
 
   it("sarhoş yoksa duyuru adımı olmaz", () => {
