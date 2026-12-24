@@ -15,6 +15,7 @@ import {
 } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
 import { RoleArt } from "../RoleArt.tsx";
+import { ROLE_INFO } from "../roleInfo.ts";
 import { unlockNarration } from "../narrator.ts";
 import { PUBLIC_ORIGIN } from "../config.ts";
 import type { RoomState } from "../useRoom.ts";
@@ -177,6 +178,7 @@ function RoleSetup({ count, custom, editable, onChange }: { count: number; custo
   // Sunucu cevabı gelmeden yapılan art arda dokunuşlar kaybolmasın: değişiklikler yerel taslakta birikir.
   const [draft, setDraft] = useState<RoleCounts | null>(custom);
   const draftRef = useRef(draft);
+  const [openRole, setOpenRole] = useState<RoleId | null>(null); // açıklaması açık olan rol
   const change = (next: RoleCounts | null) => {
     draftRef.current = next;
     setDraft(next);
@@ -196,6 +198,7 @@ function RoleSetup({ count, custom, editable, onChange }: { count: number; custo
       <h2>
         Roller {!editable && <span className="muted">(oda kurucusu ayarlar)</span>}
       </h2>
+      <p className="muted small">Ne yaptığını görmek için role dokun.</p>
       <ul className="role-setup">
         {shown.map((role) => {
           const n = counts[role] ?? 0;
@@ -204,8 +207,10 @@ function RoleSetup({ count, custom, editable, onChange }: { count: number; custo
           const label = ROLES[role].label;
           return (
             <li key={role} className={n === 0 ? "none" : ""}>
-              <RoleArt role={role} size={40} />
-              <span className="pname">{label}</span>
+              <button className="role-about" aria-expanded={openRole === role} onClick={() => setOpenRole(openRole === role ? null : role)}>
+                <RoleArt role={role} size={40} />
+                <span className="pname">{label}</span>
+              </button>
               {editable && (
                 <button className="step" aria-label={`${label} azalt`} disabled={n <= 0} onClick={() => step(role, -by)}>
                   −
@@ -217,6 +222,7 @@ function RoleSetup({ count, custom, editable, onChange }: { count: number; custo
                   +
                 </button>
               )}
+              {openRole === role && <p className="role-about-text">{ROLE_INFO[role]}</p>}
             </li>
           );
         })}
