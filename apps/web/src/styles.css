@@ -472,6 +472,17 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .role-setup { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .role-setup li { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px 10px; }
 .role-setup li.none .role-art, .role-setup li.none .pname { opacity: .45; }
+.role-about { flex: 1 1 0; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+.role-dialog { width: min(360px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--moon); border-radius: 20px; background: linear-gradient(180deg, #2a1d33, #160f1b); color: var(--text); overflow: auto; overscroll-behavior: contain; }
+.role-dialog::backdrop { background: rgba(5, 3, 10, .75); }
+.role-dialog-body { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 20px 20px; }
+.role-dialog h3 { margin: 6px 0 0; font-family: Georgia, serif; font-size: 30px; color: var(--moon); }
+.role-dialog h3.vamp { color: var(--blood2); }
+.role-dialog dl { width: 100%; margin: 10px 0 14px; }
+.role-dialog dt { font-weight: 700; color: var(--moon); }
+.role-dialog dd { margin: 2px 0 14px; font-size: 16px; line-height: 1.45; }
+.role-dialog .btn { width: 100%; }
+body:has(.role-dialog[open]) { overflow: hidden; }
 .role-n { min-width: 26px; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; }
 .step { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); font-size: 22px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
 .step:disabled { opacity: .3; cursor: default; }
