@@ -39,3 +39,28 @@ export const TURN_PROMPT: Record<NightTurnKind, string> = {
   TURKUCU: "Kime türkü söyleteceksin?",
   KELEPCECI: "Kimleri kelepçeleyeceksin?",
 };
+
+/** Lobideki rol penceresi: rol gece ve gündüz ne yapar (docs/01). */
+export const ROLE_GUIDE: Record<RoleId, { night: string; day: string; note?: string }> = {
+  VAMPIR: { night: "Vampir arkadaşlarınla uyanır, birlikte bir kurban seçersiniz.", day: "Köylü gibi davran, kendini belli etme ve oyları başkasına çek." },
+  KURT_ADAM: { night: "Vampirlerle birlikte uyanır, kurbanı onlarla seçersin.", day: "Köylü gibi davran. Polis seni sorguladıysa Köylü görmüştür.", note: "Vampirlerle birbirinizi tanırsınız." },
+  YARASA: { night: "Vampirlerle önce kurbanı seçersin, sonra birinin gerçek rolünü öğrenirsin.", day: "Köylü gibi davran, öğrendiğin rolü takımın için kullan.", note: "Öğrendiğin rolü takımın da ertesi gece görür. Polis seni Vampir görür." },
+  KOYLU: { night: "Uyursun, özel gücün yok.", day: "Tartış, vampirleri bulmaya çalış ve oy ver." },
+  MUHTAR: { night: "Uyursun.", day: "Oyun gizlice 2 sayılır; ekranda herkes gibi 1 görünür." },
+  DUKTUR: { night: "Birini korursun. Vampirler ona saldırırsa ölmez.", day: "Herkes gibi tartışır ve oy verirsin.", note: "Kendini ve önceki gece koruduğunu koruyamazsın." },
+  FEDAI: { night: "Birini seçersin. Vampirler ona saldırırsa onun yerine sen ölürsün.", day: "Herkes gibi tartışır ve oy verirsin.", note: "Duktur ikinizden birini koruduysa sen ölmezsin." },
+  POLIS: { night: "Birini sorgular, Vampir mi Köylü mü olduğunu görürsün.", day: "Öğrendiğini söyleyip söylememek sana kalmış; vampirler seni hedef alabilir.", note: "Kurt Adam sana Köylü görünür. Yedek Polis'le birbirinizi tanırsınız." },
+  YEDEK_POLIS: { night: "Polis'le birlikte uyanır, birbirinizi tanırsınız. Seçim yapmazsın.", day: "Herkes gibi tartışır ve oy verirsin.", note: "Polis bu oyunda ölürse bir sonraki oyunda Polis sen olursun." },
+  FALCI: { night: "İki kişi seçer, aynı takımda olup olmadıklarını öğrenirsin.", day: "Öğrendiğini kullanarak tartışır ve oy verirsin.", note: "Kurt Adam vampir takımından sayılır." },
+  MEDYUM: { night: "Ölmüş birinin gerçek rolünü öğrenirsin.", day: "Öğrendiğini kullanarak tartışır ve oy verirsin.", note: "Ölen kimse yoksa yapacak bir şeyin olmaz." },
+  BEKCI: { night: "Birini izler, o gece ona gelenlerden birinin adını görürsün.", day: "Gördüğün ismi kullanarak tartışır ve oy verirsin.", note: "Kendini izleyemezsin. Gelen kişi vampir de olabilir, onu koruyan Duktur da." },
+  SARHOS: { night: "Birini sarhoş edersin.", day: "Sarhoş ettiğin kişi o gün oy veremez.", note: "Kendini ve önceki gece seçtiğini seçemezsin." },
+  DEDIKODUCU: { night: "Dedikodusunu yapacağın birini seçersin.", day: "Seçtiğin kişi güne fazladan 1 oyla başlar.", note: "Kendini ve önceki gece seçtiğini seçemezsin. Hiç kimse oy vermezse bu oy tek başına kimseyi astırmaz." },
+  KAYNANA: { night: "Susturacağın birini seçersin.", day: "Susturduğun kişi o gün konuşamaz ama oy verebilir.", note: "Kendini ve önceki gece seçtiğini seçemezsin." },
+  TURKUCU: { night: "Türkü söyleteceğin birini seçersin.", day: "Seçtiğin kişi o gün yalnızca şarkı söyleyerek konuşabilir.", note: "Kendini ve önceki gece seçtiğini seçemezsin." },
+  KELEPCECI: { night: "İki kişiyi birbirine kelepçelersin.", day: "Kelepçeli iki kişi aynı kişiye oy verir; ilk oy veren ikisinin de oyunu belirler.", note: "Kelepçeliler birbirine oy veremez. Önceki gece kelepçelediklerini seçemezsin." },
+  AVCI: { night: "Uyursun.", day: "Tek mermin var. Oylama bitmeden birine ateş edebilirsin; önce Avcı olduğun açıklanır.", note: "Vampiri vurursan yaşarsın, köylüyü vurursan ikiniz de ölürsünüz." },
+  KUCUK_ENISTE: { night: "Uyursun.", day: "Herkes gibi tartışır ve oy verirsin.", note: "Gece ya da gündüz ölürsen sinirlenir, istediğin birini yanında götürürsün." },
+  SEVGILI: { night: "İlk gece sevgilinle birbirinizi tanırsınız. Sonraki geceler uyursun.", day: "Herkes gibi oy verirsin; sevgilini belli etmeden korumaya çalış.", note: "Biriniz ölürse diğeri de ölür. Köylülerle birlikte kazanırsınız." },
+  KUMARBAZ: { night: "Uyursun; gece tahminin tutacak mı diye beklersin.", day: "Sabah, o gün kimin asılacağını ve gece vampirlerin kimi öldüreceğini tahmin edersin.", note: "Yeterince doğru tahmin yaparsan oyunu tek başına kazanırsın." },
+};

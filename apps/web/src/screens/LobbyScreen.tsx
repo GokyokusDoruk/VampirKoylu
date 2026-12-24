@@ -15,7 +15,7 @@ import {
 } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
 import { RoleArt } from "../RoleArt.tsx";
-import { ROLE_INFO } from "../roleInfo.ts";
+import { ROLE_GUIDE } from "../roleInfo.ts";
 import { unlockNarration } from "../narrator.ts";
 import { PUBLIC_ORIGIN } from "../config.ts";
 import type { RoomState } from "../useRoom.ts";
@@ -172,13 +172,50 @@ function roleProblem(counts: RoleCounts, players: number): string | null {
   return first ? ROLE_SET_ERROR_TEXT[first] : null;
 }
 
+const TEAM_LABEL = { KOYLU: "Köylü takımı", VAMPIR: "Vampir takımı", TEK: "Tek başına" } as const;
+
+/** Rolün gece ve gündüz ne yaptığını anlatan pencere. Kapat, boşluğa dokunma ve Esc ile kapanır. */
+function RoleDialog({ role, onClose }: { role: RoleId; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (el && !el.open) el.showModal();
+  }, []);
+  const { label, team } = ROLES[role];
+  const { night, day, note } = ROLE_GUIDE[role];
+  return (
+    <dialog ref={ref} className="role-dialog" aria-label={label} onClose={onClose} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+      <div className="role-dialog-body">
+        <RoleArt role={role} size={96} />
+        <h3 className={team === "VAMPIR" ? "vamp" : ""}>{label}</h3>
+        <span className="muted">{TEAM_LABEL[team]}</span>
+        <dl>
+          <dt>🌙 Gece</dt>
+          <dd>{night}</dd>
+          <dt>☀️ Gündüz</dt>
+          <dd>{day}</dd>
+          {note && (
+            <>
+              <dt>❗ Unutma</dt>
+              <dd>{note}</dd>
+            </>
+          )}
+        </dl>
+        <button className="btn primary" onClick={() => ref.current?.close()}>
+          Kapat
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
 /** Rol sayıları: kurucu ayarlar. Hiç dokunmadıysa (custom = null) oyuncu sayısına göre öneri geçerlidir. */
 function RoleSetup({ count, custom, editable, onChange }: { count: number; custom: RoleCounts | null; editable: boolean; onChange: (c: RoleCounts | null) => void }) {
   const suggestion = defaultRoleCounts(Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, count)));
   // Sunucu cevabı gelmeden yapılan art arda dokunuşlar kaybolmasın: değişiklikler yerel taslakta birikir.
   const [draft, setDraft] = useState<RoleCounts | null>(custom);
   const draftRef = useRef(draft);
-  const [openRole, setOpenRole] = useState<RoleId | null>(null); // açıklaması açık olan rol
+  const [openRole, setOpenRole] = useState<RoleId | null>(null); // penceresi açık olan rol
   const change = (next: RoleCounts | null) => {
     draftRef.current = next;
     setDraft(next);
@@ -207,7 +244,7 @@ function RoleSetup({ count, custom, editable, onChange }: { count: number; custo
           const label = ROLES[role].label;
           return (
             <li key={role} className={n === 0 ? "none" : ""}>
-              <button className="role-about" aria-expanded={openRole === role} onClick={() => setOpenRole(openRole === role ? null : role)}>
+              <button className="role-about" aria-haspopup="dialog" onClick={() => setOpenRole(role)}>
                 <RoleArt role={role} size={40} />
                 <span className="pname">{label}</span>
               </button>
@@ -222,11 +259,11 @@ function RoleSetup({ count, custom, editable, onChange }: { count: number; custo
                   +
                 </button>
               )}
-              {openRole === role && <p className="role-about-text">{ROLE_INFO[role]}</p>}
             </li>
           );
         })}
       </ul>
+      {openRole && <RoleDialog role={openRole} onClose={() => setOpenRole(null)} />}
       <p className={`role-total${problem ? " bad" : ""}`} role="status">
         Toplam <b>{totalRoles(counts)}</b> rol / <b>{count}</b> oyuncu{problem ? ` — ${problem}` : ""}
       </p>
