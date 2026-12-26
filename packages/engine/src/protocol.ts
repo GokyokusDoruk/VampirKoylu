@@ -1,8 +1,9 @@
 // İstemci ↔ sunucu mesajları ve oyuncuya özel görünüm (docs/02 §4).
 import type { ClipId, MusicPlan } from "./narration.ts";
 import type {
-  GameResult, InfoNote, Millis, NightTurnKind, PlayerId, RevealCategory, RoleId,
-  RevealFrame, RoomSettings, SeerResult, SetupStep, VoteResult, VoteVerdict,
+  PoliceDuty,
+  GameResult, InfoNote, Letter, Millis, NightTurnKind, PlayerId, RevealCategory, RoleId,
+  RevealFrame, RoomSettings, SeerResult, SetupStep, ShavedRole, VoteResult, VoteVerdict,
 } from "./types.ts";
 
 // ── Motor olayları (sunucu → motor) ─────────────────────────────────────
@@ -18,12 +19,18 @@ export type GameEvent =
   /** Sabah kumarı: ilk dokunuş asılacak kişi, ikinci dokunuş gece ölecek kişi. */
   | { type: "BET"; by: PlayerId; target: PlayerId; now: Millis }
   | { type: "NIGHT_PICK"; by: PlayerId; target: PlayerId; now: Millis }
+  /** Postacı: kime yazdığını seçtikten sonra mektubun metni. */
+  | { type: "LETTER"; by: PlayerId; text: string; now: Millis }
+  /** Avukat: tartışmada seçtiğini ya da asılmak üzere olanı korur (oyunda bir kez). */
+  | { type: "DEFEND"; by: PlayerId; target: PlayerId; now: Millis }
+  /** Gündüz ölen Çoban: takımı herkese açıklanacak kişi. */
+  | { type: "SHEPHERD_PICK"; by: PlayerId; target: PlayerId; now: Millis }
   | { type: "REVENGE_PICK"; by: PlayerId; target: PlayerId; now: Millis }
   | { type: "REMOVE_PLAYER"; playerId: PlayerId; now: Millis };
 
 /** Motorun sunucudan istediği yan etkiler. */
 export type Effect =
-  | { type: "NARRATE"; clip: ClipId }
+  | { type: "NARRATE"; clip: ClipId; letter?: Letter; /** Anonsta adı okunacaklar (LAWYER: müvekkil; SACRIFICE: Fedai ve kurtardığı). */ who?: PlayerId[] }
   | { type: "GAME_ENDED"; result: GameResult };
 
 // ── İstemci → sunucu ────────────────────────────────────────────────────
@@ -67,6 +74,9 @@ export type GameAction =
   | { type: "HUNTER_TARGET"; target: PlayerId }
   | { type: "BET"; target: PlayerId }
   | { type: "NIGHT_PICK"; target: PlayerId }
+  | { type: "LETTER"; text: string }
+  | { type: "DEFEND"; target: PlayerId }
+  | { type: "SHEPHERD_PICK"; target: PlayerId }
   | { type: "REVENGE_PICK"; target: PlayerId };
 
 // ── Sunucu → istemci ────────────────────────────────────────────────────
@@ -74,7 +84,7 @@ export type GameAction =
 export type ServerMessage =
   | { t: "WELCOME"; code: string; playerId: PlayerId }
   | { t: "SNAPSHOT"; view: PlayerView; serverNow: Millis }
-  | { t: "NARRATE"; clip: ClipId; serverNow: Millis } //  yalnızca anlatıcıya
+  | { t: "NARRATE"; clip: ClipId; /** Kaydın ardından telefonun kendi sesiyle okunacak metin (mektup). */ text?: string; serverNow: Millis } //  yalnızca anlatıcıya
   | { t: "AVATARS"; avatars: Record<PlayerId, string | null> }
   | { t: "ERROR"; code: ErrorCode; message: string };
 
@@ -130,7 +140,17 @@ export interface GameView {
     note: InfoNote | null;
     /** Yalnızca Kumarbaz: doğru tahmini ve kazanmak için gereken. */
     gamble: { hits: number; need: number } | null;
+    /** Yalnızca Tarikatçı: tarikattaki yaşayanlar ve henüz katılmamış yaşayan sayısı. */
+    cult: { members: PlayerId[]; left: number } | null;
+    /** Tarikata katıldıysa kendisi dahil tüm üyeler, değilse boş. Tarikatçı'nın kim olduğu üyelere gönderilmez. */
+    cultMates: PlayerId[];
+    /** Yalnızca Berber: tıraş ettiklerinin rolleri (kalıcı). */
+    shaved: Record<PlayerId, ShavedRole>;
+    /** Yalnızca Polis: sorguladıkları ve gördüğü son sonuç (kalıcı; Yedek Polis'e geçmez). */
+    seen: Record<PlayerId, SeerResult>;
   };
+  /** Polis'in sonucu neden yanıltabilir: o rol bu oyunda var mı. */
+  doubts: { wolf: boolean; curse: boolean };
   /** Ölüyse veya oyun bittiyse tüm roller (S6). */
   allRoles: Record<PlayerId, RoleId> | null;
 }
@@ -141,7 +161,13 @@ export type NightResult =
   | { kind: "WATCH"; target: PlayerId; seen: PlayerId | null }
   | { kind: "FORTUNE"; targets: [PlayerId, PlayerId]; same: boolean }
   | { kind: "SPIRIT"; target: PlayerId; role: RoleId }
-  | { kind: "SCOUT"; target: PlayerId; role: RoleId };
+  | { kind: "SCOUT"; target: PlayerId; role: RoleId }
+  | { kind: "CURSE"; target: PlayerId }
+  /** Berber: vampir takımındansa kendisi sabah ölür. */
+  | { kind: "SHAVE"; target: PlayerId; role: ShavedRole }
+  /** Kaos gecesi sonunda: kahveye kapatıldı / hedefi kahvedeydi. */
+  | { kind: "CAFE" }
+  | { kind: "MISSED"; target: PlayerId };
 
 export type PhaseView =
   | {
@@ -155,12 +181,14 @@ export type PhaseView =
     }
   | {
       kind: "DAY";
-      stage: "BET" | "INTRO" | "DRUNK" | "OPEN";
+      stage: "BET" | "INTRO" | "DRUNK" | "MAIL" | "LETTER" | "OPEN" | "DEFENSE";
       endsAt: Millis;
       /** BET adımında canlı herkeste dolu (aynı ekran; yalnızca Kumarbaz'ın tahmini sayılır). */
       bet: { options: PlayerId[]; lynch: PlayerId | null; night: PlayerId | null } | null;
       /** DRUNK adımında herkese duyurulan sarhoş oyuncular. */
       drunkIds: PlayerId[];
+      /** LETTER adımında herkese okunan mektup. */
+      letter: Letter | null;
       lastCall: boolean;
       canVote: boolean;
       myVote: PlayerId | null;
@@ -177,11 +205,16 @@ export type PhaseView =
       gossiped: PlayerId[];
       silenced: PlayerId[];
       singers: PlayerId[];
+      /** Yalnızca kelepçeleyene ve kelepçelenenlere; başkasında boş. */
       cuffs: [PlayerId, PlayerId][];
       canFire: boolean;
+      /** Avukat'ın müvekkili: bu gündüz ona oy verilemez (herkes görür; Avukat'ın kim olduğu gönderilmez). */
+      defended: PlayerId | null;
+      /** Yalnızca hakkı duran Avukat'a. */
+      canDefend: boolean;
     }
   | { kind: "HUNTER_AIM"; stage: "REVEAL" | "AIM"; endsAt: Millis; hunterId: PlayerId; amHunter: boolean; /** Yalnızca Avcı'nın kendisine: seçtiği hedef. */ target: PlayerId | null }
-  | { kind: "VOTE_REVEAL"; stage: "CLOSED" | "VERDICT" | "SUSPENSE" | "RESULT"; endsAt: Millis; /** SUSPENSE / RESULT öncesinde boş (NO_VOTES) */ result: VoteResult; verdict: VoteVerdict | null }
+  | { kind: "VOTE_REVEAL"; stage: "CLOSED" | "VERDICT" | "SUSPENSE" | "RESULT"; endsAt: Millis; /** SUSPENSE / RESULT öncesinde boş (NO_VOTES) */ result: VoteResult; verdict: VoteVerdict | null; /** Yalnızca Avukat'a: şu an kurtarabilir / kurtardı. */ defense: "READY" | "USED" | null }
   | {
       kind: "NIGHT";
       turn: NightTurnKind;
@@ -189,6 +222,10 @@ export type PhaseView =
       endsAt: Millis;
       /** Polis ve Yedek Polis: birbirini tanır (yaşayan diğer polisler). Başka rollerde ve başka turlarda null. */
       policeMates: { id: PlayerId; role: RoleId }[] | null;
+      /** Yalnızca Yedek Polis'e: görev neden onda. */
+      policeDuty: PoliceDuty | null;
+      /** Sırası geldi ama Kahveci onu kahveye kapattı: oynayamaz. */
+      cafe: boolean;
       /** Yalnızca sırası gelen canlı oyuncuda dolu; diğerleri karanlık ekran. */
       myTurn: {
         options: PlayerId[];
@@ -197,7 +234,7 @@ export type PhaseView =
         done: boolean;
         /** Vampirler: diğer vampirlerin anlık seçimleri. */
         allyPicks: Record<PlayerId, PlayerId> | null;
-        /** Falcı / Kelepçeci: ilk kişi; Yarasa: kurban oyu (ikinci seçimi bekliyor). */
+        /** Falcı / Kelepçeci: ilk kişi; Postacı: mektubun sahibi; Yarasa: kurban oyu (ikinci adımı bekliyor). */
         firstPick: PlayerId | null;
         /** Yalnızca tur sürerken (kanıt yok ilkesi). */
         result: NightResult | null;
@@ -212,6 +249,8 @@ export type PhaseView =
       endsAt: Millis;
       /** Polis ve Yedek Polis: birbirini tanır (yaşayan diğer polisler). Başka rollerde ve başka turlarda null. */
       policeMates: { id: PlayerId; role: RoleId }[] | null;
+      /** Yalnızca Yedek Polis'e: görev neden onda. */
+      policeDuty: PoliceDuty | null;
       myTurn: {
         /** Oyuncunun gece rolü (rolü yoksa null: sahte seçim). Başkasının ekranında görünmez. */
         turn: NightTurnKind | null;
@@ -219,7 +258,7 @@ export type PhaseView =
         myPick: PlayerId | null;
         done: boolean;
         allyPicks: Record<PlayerId, PlayerId> | null;
-        /** Falcı / Kelepçeci: ilk kişi; Yarasa: kurban oyu (ikinci seçimi bekliyor). */
+        /** Falcı / Kelepçeci: ilk kişi; Postacı: mektubun sahibi; Yarasa: kurban oyu (ikinci adımı bekliyor). */
         firstPick: PlayerId | null;
         /** Yalnızca tur sürerken (kanıt yok ilkesi). */
         result: NightResult | null;
@@ -235,5 +274,7 @@ export type PhaseView =
       frame: RevealFrame | null;
       /** REVENGE sahnesinde: Enişte'nin seçenekleri (yalnızca Enişte'nin kendisi seçebilir). */
       revenge: { enisteId: PlayerId; amEniste: boolean; options: PlayerId[]; /** Yalnızca Enişte'ye: seçtiği kişi. */ target: PlayerId | null } | null;
+      /** SHEPHERD_PICK sahnesinde: ölen Çoban'ın seçimi (yalnızca kendisi seçer). */
+      shepherd: { cobanId: PlayerId; amCoban: boolean; options: PlayerId[]; target: PlayerId | null } | null;
     }
   | { kind: "GAME_OVER"; result: GameResult };

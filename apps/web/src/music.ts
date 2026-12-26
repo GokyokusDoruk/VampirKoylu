@@ -52,6 +52,9 @@ class MusicPlayer {
 
   /** Dokunuşla çağrılmalı (tarayıcı ses kilidi). */
   unlock(): void {
+    // iPhone sessiz moddayken Web Audio susar; "playback" ile oyun sesi yine de çıkar (iOS 17+).
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = "playback";
     const ctx = this.context();
     if (ctx.state !== "running") void ctx.resume().then(() => this.replay()).catch(() => undefined);
     if (!this.watching) {
@@ -110,6 +113,7 @@ class MusicPlayer {
   private loadVoice(clip: string): Promise<AudioBuffer | null> {
     let p = this.voices.get(clip);
     if (!p) {
+      let failed = false;
       p = (async () => {
         for (const ext of ["mp3", "wav"]) {
           try {
@@ -118,12 +122,16 @@ class MusicPlayer {
             if (!res.ok || res.headers.get("content-type")?.includes("text/html")) continue;
             return await withTimeout(this.context().decodeAudioData(await res.arrayBuffer()), 15_000);
           } catch {
-            /* sıradaki uzantı */
+            failed = true; // sıradaki uzantı
           }
         }
         return null;
       })();
       this.voices.set(clip, p);
+      // Ağ hatasını hatırlama; sonraki anonsta yeniden denensin (dosya gerçekten yoksa hatırlanır).
+      void p.then((v) => {
+        if (!v && failed) this.voices.delete(clip);
+      });
     }
     return p;
   }

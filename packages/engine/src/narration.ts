@@ -17,6 +17,11 @@ export type ClipId =
   | "SETUP_WAKE" //         "Herkes gözünü açsın" (tanışma gecesi sonu)
   | "NIGHT_END" //          "Herkes gözünü açsın. Gece bitti."
   | "GAMBLE_START" //       sabah kumarı (Kumarbaz oyundaysa)
+  | "LETTER" //            Postacı'nın mektubu (ardından metni telefonun kendi sesi okur)
+  | "LAWYER" //            Avukat müvekkilini seçti (ardından adını telefonun kendi sesi okur)
+  | "SACRIFICE" //         Fedai başkasının yerine öldü (ardından adlar okunur)
+  | "LAST_SHAVE" //        Berber vampir takımından birini tıraş etti ve öldü
+  | "LAST_SHAVE_BOTH" //   aynı gece vampirler de onu seçmişti
   | "CHAOS_START" //        kaos modu: gece herkes aynı anda seçer
   | "CHAOS_END" //          kaos modu: gece bitti
   | `TURN_WAKE_${SpokenTurn}` // ilk tur ("Gece başlıyor…" ardından)
@@ -44,6 +49,16 @@ export const MUSIC_CUES = [
   "SINGER_TURN",
   "CUFF_TURN",
   "WATCH_TURN",
+  "CAFE_TURN",
+  "WIZARD_TURN",
+  "BARBER_TURN",
+  "CULT_TURN",
+  "POSTMAN_TURN",
+  "ENISTE_CHOOSE", //   Küçük Enişte kimi götüreceğini seçerken
+  "SHEPHERD_SONG", //   ölen Çoban seçerken
+  "LAWYER_1", //        Avukat müvekkilini seçti; iki şarkı sırayla (oda hatırlar)
+  "LAWYER_2",
+  "LETTER_SONG", //     gündüz mektup okunmadan önce
   // Avcı
   "HUNTER_DRAW", //     silahını çekti, nişan alıyor
   "HUNTER_SHOT", //     hedefine dokunduğu an patlar
@@ -99,6 +114,11 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   SETUP_WAKE: "Herkes gözünü açsın.",
   NIGHT_END: "Herkes gözünü açsın. Gece bitti.",
   GAMBLE_START: "Kumar zamanı. Herkes tahminini yapsın.",
+  LETTER: "Postacı bir mektup bıraktı.",
+  LAWYER: "Avukat müvekkilini seçti.",
+  SACRIFICE: "Bu gece bir fedakârlık oldu.",
+  LAST_SHAVE: "Berber son tıraşını yaptı.",
+  LAST_SHAVE_BOTH: "Berber son tıraşını yaptı. Vampirler de Berber'i seçti.",
   CHAOS_START: "Kaos gecesi başlıyor. Herkes telefonundan seçimini yapsın.",
   CHAOS_END: "Gece bitti.",
   TURN_WAKE_VAMPIR: "Vampirler gözünü açsın.",
@@ -113,6 +133,11 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   TURN_WAKE_KAYNANA: "Kaynana gözünü açsın.",
   TURN_WAKE_TURKUCU: "Türkücü gözünü açsın.",
   TURN_WAKE_KELEPCECI: "Kelepçeci gözünü açsın.",
+  TURN_WAKE_KAHVECI: "Kahveci gözünü açsın.",
+  TURN_WAKE_BUYUCU: "Büyücü gözünü açsın.",
+  TURN_WAKE_TARIKATCI: "Tarikatçı gözünü açsın.",
+  TURN_WAKE_BERBER: "Berber gözünü açsın.",
+  TURN_WAKE_POSTACI: "Postacı gözünü açsın.",
   TURN_NEXT_VAMPIR: `${CLOSE_EYES} Vampirler gözünü açsın.`,
   TURN_NEXT_DUKTUR: `${CLOSE_EYES} Duktuuuuur gözünü açsın.`,
   TURN_NEXT_FEDAI: `${CLOSE_EYES} Fedai gözünü açsın.`,
@@ -125,6 +150,11 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   TURN_NEXT_KAYNANA: `${CLOSE_EYES} Kaynana gözünü açsın.`,
   TURN_NEXT_TURKUCU: `${CLOSE_EYES} Türkücü gözünü açsın.`,
   TURN_NEXT_KELEPCECI: `${CLOSE_EYES} Kelepçeci gözünü açsın.`,
+  TURN_NEXT_KAHVECI: `${CLOSE_EYES} Kahveci gözünü açsın.`,
+  TURN_NEXT_BUYUCU: `${CLOSE_EYES} Büyücü gözünü açsın.`,
+  TURN_NEXT_TARIKATCI: `${CLOSE_EYES} Tarikatçı gözünü açsın.`,
+  TURN_NEXT_BERBER: `${CLOSE_EYES} Berber gözünü açsın.`,
+  TURN_NEXT_POSTACI: `${CLOSE_EYES} Postacı gözünü açsın.`,
   TURN_SLEEP_VAMPIR: CLOSE_EYES,
   TURN_SLEEP_DUKTUR: CLOSE_EYES,
   TURN_SLEEP_FEDAI: CLOSE_EYES,
@@ -137,6 +167,11 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   TURN_SLEEP_KAYNANA: CLOSE_EYES,
   TURN_SLEEP_TURKUCU: CLOSE_EYES,
   TURN_SLEEP_KELEPCECI: CLOSE_EYES,
+  TURN_SLEEP_KAHVECI: CLOSE_EYES,
+  TURN_SLEEP_BUYUCU: CLOSE_EYES,
+  TURN_SLEEP_TARIKATCI: CLOSE_EYES,
+  TURN_SLEEP_BERBER: CLOSE_EYES,
+  TURN_SLEEP_POSTACI: CLOSE_EYES,
 };
 
 /** TTS süresi tahmini (anlatıcıdan "bitti" haberi gelmezse kullanılır). */

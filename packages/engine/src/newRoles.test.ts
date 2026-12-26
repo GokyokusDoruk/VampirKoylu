@@ -323,14 +323,16 @@ describe("Türkücü ve Kelepçeci", () => {
     return until(pick(s, "c", b), day(2));
   };
 
-  it("etkilenenler ertesi gün herkese gösterilir, aynı kişiler üst üste seçilemez", () => {
+  it("etkilenenler ertesi gün gösterilir (kelepçe yalnızca ilgililere), aynı kişiler üst üste seçilemez", () => {
     let s = toDay2("k", "k2");
-    expect(viewFor(s, "d")!.phase).toMatchObject({ singers: ["k"], cuffs: [["k", "k2"]] });
+    for (const id of ["c", "k", "k2"]) expect(viewFor(s, id)!.phase).toMatchObject({ singers: ["k"], cuffs: [["k", "k2"]] });
+    // Kelepçelenenleri yalnızca Kelepçeci ve kelepçelenenler bilir.
+    for (const id of ["v", "t", "s", "d", "m", "k3"]) expect(viewFor(s, id)!.phase).toMatchObject({ singers: ["k"], cuffs: [] });
     s = until(s, turn("TURKUCU"));
     expect(() => pick(s, "t", "k")).toThrow("seçilemez");
     s = until(s, turn("KELEPCECI"));
     expect(() => pick(s, "c", "k2")).toThrow("seçilemez");
-    expect(viewFor(until(s, day(3)), "d")!.phase).toMatchObject({ singers: [], cuffs: [] });
+    expect(viewFor(until(s, day(3)), "k")!.phase).toMatchObject({ singers: [], cuffs: [] });
   });
 
   it("ilk oy veren kelepçelinin oyunu da belirler; birbirlerine oy veremezler", () => {
@@ -349,7 +351,7 @@ describe("Türkücü ve Kelepçeci", () => {
 
   it("kelepçelilerden biri gece öldüyse kelepçe çözülür", () => {
     const s = vote(toDay2("k", "k3"), "k", "v");
-    expect(viewFor(s, "d")!.phase).toMatchObject({ cuffs: [] });
+    for (const id of ["c", "k", "k3"]) expect(viewFor(s, id)!.phase).toMatchObject({ cuffs: [] });
     expect(s.day!.votes).toEqual({ k: "v" });
   });
 });
@@ -362,7 +364,7 @@ describe("Kumarbaz", () => {
 
   it("gereken doğru sayısı kişi sayısına göre 2, 3, 4", () => {
     expect([4, 9, 10, 15, 16, 20].map(gambleTarget)).toEqual([2, 2, 3, 3, 4, 4]);
-    expect(validateRoleCounts({ VAMPIR: 1, KUMARBAZ: 2, KOYLU: 3 }, 6)).toEqual(["KUMARBAZ_EN_FAZLA_1"]);
+    expect(validateRoleCounts({ VAMPIR: 1, KUMARBAZ: 2, KOYLU: 3 }, 6)).toEqual(["OZEL_ROL_EN_FAZLA_1"]);
   });
 
   it("herkes aynı kumar ekranını görür; canlı herkes tahmin edince biter", () => {

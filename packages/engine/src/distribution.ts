@@ -43,12 +43,14 @@ export function totalRoles(counts: RoleCounts): number {
   return Object.values(counts).reduce((sum, n) => sum + (n ?? 0), 0);
 }
 
+/** Bir rolden en fazla kaç kişi olabilir: Vampir ve Köylü serbest, Sevgili çift, diğerleri tek. */
+export const maxRoleCount = (role: RoleId): number => (role === "VAMPIR" || role === "KOYLU" ? MAX_PLAYERS : role === "SEVGILI" ? 2 : 1);
+
 export type RoleSetError =
   | "TOPLAM_UYUSMUYOR"
   | "VAMPIR_YOK"
   | "VAMPIR_AZINLIK_DEGIL"
-  | "MUHTAR_EN_FAZLA_1"
-  | "KUMARBAZ_EN_FAZLA_1"
+  | "OZEL_ROL_EN_FAZLA_1"
   | "SEVGILI_0_VEYA_2_OLMALI"
   | "NEGATIF_SAYI";
 
@@ -61,8 +63,7 @@ export function validateRoleCounts(counts: RoleCounts, playerCount: number): Rol
   const evil = (Object.keys(counts) as RoleId[]).filter(isEvil).reduce((sum, r) => sum + get(r), 0);
   if (evil < 1) errors.push("VAMPIR_YOK");
   if (evil * 2 >= playerCount) errors.push("VAMPIR_AZINLIK_DEGIL");
-  if (get("MUHTAR") > 1) errors.push("MUHTAR_EN_FAZLA_1");
-  if (get("KUMARBAZ") > 1) errors.push("KUMARBAZ_EN_FAZLA_1");
+  if ((Object.keys(counts) as RoleId[]).some((r) => maxRoleCount(r) === 1 && get(r) > 1)) errors.push("OZEL_ROL_EN_FAZLA_1");
   if (get("SEVGILI") !== 0 && get("SEVGILI") !== 2) errors.push("SEVGILI_0_VEYA_2_OLMALI");
   return errors;
 }
@@ -71,8 +72,7 @@ export const ROLE_SET_ERROR_TEXT: Record<RoleSetError, string> = {
   TOPLAM_UYUSMUYOR: "Rol sayısı oyuncu sayısına eşit olmalı",
   VAMPIR_YOK: "En az 1 vampir olmalı",
   VAMPIR_AZINLIK_DEGIL: "Vampir takımı oyuncuların yarısından az olmalı",
-  MUHTAR_EN_FAZLA_1: "En fazla 1 Muhtar olabilir",
-  KUMARBAZ_EN_FAZLA_1: "En fazla 1 Kumarbaz olabilir",
+  OZEL_ROL_EN_FAZLA_1: "Özel rollerin her birinden en fazla 1 kişi olabilir",
   SEVGILI_0_VEYA_2_OLMALI: "Sevgili 0 ya da 2 olmalı",
   NEGATIF_SAYI: "Rol sayıları geçersiz",
 };

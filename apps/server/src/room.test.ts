@@ -1,6 +1,6 @@
 import { nextDeadline } from "@vk/engine";
 import { describe, expect, it } from "vitest";
-import { applyPlayerAction, createRoom, joinRoom, kickFromLobby, leaveRoom, markConnected, markDisconnected, normalizeName, roomView, updateSettings, type RoomRecord } from "./room.ts";
+import { applyPlayerAction, createRoom, joinRoom, kickFromLobby, leaveRoom, markConnected, markDisconnected, normalizeName, roomView, updateSettings, type RoomRecord, speechFor } from "./room.ts";
 
 const never = () => false;
 const always = () => true;
@@ -166,51 +166,6 @@ describe("oyun başlatma", () => {
   });
 });
 
-describe("Yedek Polis devri", () => {
-  /** 11 kişilik oda: varsayılan tabloda Yedek Polis var. */
-  function eleven(): RoomRecord {
-    let r = lobby();
-    for (let i = 1; i < 11; i++) r = add(r, `p${i}`, `Oyuncu${i}`);
-    return r;
-  }
-
-  function finish(room: RoomRecord, killPolis: boolean): RoomRecord {
-    const game = structuredClone(room.game!);
-    const polis = Object.values(game.players).find((p) => p.role === "POLIS")!;
-    if (killPolis) polis.alive = false;
-    // Tüm vampirleri öldürüp sıradaki adımda oyunu bitir.
-    for (const p of Object.values(game.players)) if (p.role === "VAMPIR") p.alive = false;
-    const someone = Object.values(game.players).find((p) => p.alive && p.role === "SARHOS")!;
-    const res = applyGameEvent({ ...room, game }, { type: "REMOVE_PLAYER", playerId: someone.id, now: 1 });
-    if (!res.ok) throw new Error(res.message);
-    return res.value.room;
-  }
-
-  it("Polis öldüyse oyun bitince Yedek Polis bir sonraki oyunda Polis olur", () => {
-    const started = startGame(eleven(), "host", 0, 7, "g1");
-    if (!started.ok) throw new Error(started.message);
-    const backup = Object.values(started.value.room.game!.players).find((p) => p.role === "YEDEK_POLIS")!.id;
-    const ended = finish(started.value.room, true);
-    expect(ended.status).toBe("POST_GAME");
-    expect(ended.forcedPolis).toBe(backup);
-
-    const lobbyAgain = playAgain(ended, "host");
-    if (!lobbyAgain.ok) throw new Error(lobbyAgain.message);
-    for (const seed of [1, 2, 3]) {
-      const next = startGame(lobbyAgain.value, "host", 0, seed, "g2");
-      if (!next.ok) throw new Error(next.message);
-      expect(next.value.room.game!.players[backup]!.role).toBe("POLIS");
-      expect(next.value.room.forcedPolis).toBeNull(); // devir tek oyunluk
-    }
-  });
-
-  it("Polis yaşıyorsa devir olmaz", () => {
-    const started = startGame(eleven(), "host", 0, 7, "g1");
-    if (!started.ok) throw new Error(started.message);
-    expect(finish(started.value.room, false).forcedPolis).toBeNull();
-  });
-});
-
 describe("ölülerin yılan oyunu", () => {
   const started = () => {
     const r = startGame(add(add(add(lobby(), "p1", "Ece"), "p2", "Can"), "p3", "Ali"), "host", 0, 1, "g");
@@ -272,11 +227,11 @@ describe("kurucunun rol sayıları", () => {
   const four = () => add(add(add(lobby(), "p1", "Ece"), "p2", "Can"), "p3", "Ali");
 
   it("kurucu her rolün sayısını ayarlar ve oyun o dağılımla başlar", () => {
-    const set = updateSettings(four(), "host", { customRoles: { VAMPIR: 1, DUKTUR: 2, KOYLU: 1 } });
+    const set = updateSettings(four(), "host", { customRoles: { VAMPIR: 1, DUKTUR: 1, KOYLU: 2 } });
     if (!set.ok) throw new Error(set.message);
     const res = startGame(set.value, "host", 0, 1, "g");
     if (!res.ok) throw new Error(res.message);
-    expect(Object.values(res.value.room.game!.players).map((p) => p.role).sort()).toEqual(["DUKTUR", "DUKTUR", "KOYLU", "VAMPIR"]);
+    expect(Object.values(res.value.room.game!.players).map((p) => p.role).sort()).toEqual(["DUKTUR", "KOYLU", "KOYLU", "VAMPIR"]);
   });
 
   it("toplam tutmazsa taslak kaydedilir ama oyun başlamaz", () => {
@@ -328,4 +283,37 @@ describe("kurucu oyun sırasında çıkınca", () => {
     }
     expect(applyPlayerAction(r, "b", undefined, 5_000)).toMatchObject({ ok: false });
   });
+});
+
+it("mektup, müvekkil ve fedakârlık adlarla okunur", () => {
+  const res = createRoom("1234", "p1", "h", "Ayşe", null, 0);
+  if (!res.ok) throw new Error(res.message);
+  const room = add(res.value, "p2", "Ali");
+  const say = (e: object) => speechFor(room, { type: "NARRATE", ...e } as never);
+  expect(say({ clip: "LETTER", letter: { to: "p1", text: "Dikkat et." } })).toBe("Ayşe, sana bir mektup var. Dikkat et.");
+  expect(say({ clip: "LAWYER", who: ["p1"] })).toBe("Ayşe bu gündüz asılamaz.");
+  expect(say({ clip: "SACRIFICE", who: ["p2", "p1"] })).toBe("Ali, Ayşe için kendini feda etti.");
+  expect(say({ clip: "DAY_START" })).toBeUndefined();
+});
+
+it("Avukat'ın iki şarkısı oyunlar arasında sırayla çalar", () => {
+  const created = createRoom("1234", "p0", "h", "Oyuncu0", null, 0);
+  if (!created.ok) throw new Error(created.message);
+  let room = created.value;
+  for (let i = 1; i < 6; i++) room = add(room, `p${i}`, `Oyuncu${i}`);
+  room = { ...room, settings: { ...room.settings, customRoles: { VAMPIR: 1, AVUKAT: 1, KOYLU: 4 } } };
+  const songs: unknown[] = [];
+  for (const use of [true, true, false, true]) {
+    const res = startGame({ ...room, status: "LOBBY", game: null }, "p0", 0, 1, "g");
+    if (!res.ok) throw new Error(res.message);
+    room = res.value.room;
+    songs.push(room.game!.lawyerSong);
+    if (!use) continue; // kullanılmadıysa sıra değişmez
+    room = { ...room, game: { ...room.game!, phase: { kind: "DAY", round: 1, stage: "OPEN", endsAt: 60_000 }, day: { round: 1, votes: {}, drunks: [], gossiped: [], silenced: [], singers: [], cuffs: [], bets: {}, defended: null, letters: [], lettersRead: 0, lastCall: false } } as never };
+    const [lawyer, client] = ["AVUKAT", "VAMPIR"].map((r) => Object.values(room.game!.players).find((p) => p.role === r)!.id);
+    const step = applyPlayerAction(room, lawyer!, { type: "DEFEND", target: client! }, 1_000);
+    if (!step.ok) throw new Error(step.message);
+    room = step.value.room;
+  }
+  expect(songs).toEqual([1, 0, 1, 1]);
 });

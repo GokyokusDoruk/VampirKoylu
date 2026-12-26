@@ -29,9 +29,16 @@ export type RoleId =
   | "KELEPCECI"
   | "AVCI"
   | "SEVGILI"
-  | "KUMARBAZ";
+  | "KUMARBAZ"
+  | "AVUKAT"
+  | "BUYUCU"
+  | "KAHVECI"
+  | "COBAN"
+  | "POSTACI"
+  | "TARIKATCI"
+  | "BERBER";
 
-/** TEK: tek başına oynar (Kumarbaz); vampir / köylü sayımında vampir olmayanlardandır. */
+/** TEK: tek başına oynar (Kumarbaz, Tarikatçı); vampir / köylü sayımında vampir olmayanlardandır. */
 export type Team = "VAMPIR" | "KOYLU" | "TEK";
 
 /** Herkese açıklanan kategori (karar S1). AVCI yalnızca silahını çekip kendini belli eden Avcı içindir. */
@@ -47,12 +54,21 @@ export type InfoNote =
   | { kind: "SACRIFICE"; round: number; target: PlayerId }
   | { kind: "FORTUNE"; round: number; targets: [PlayerId, PlayerId]; same: boolean }
   | { kind: "SPIRIT"; round: number; target: PlayerId; role: RoleId }
-  | { kind: "SCOUT"; round: number; target: PlayerId; role: RoleId };
+  | { kind: "SCOUT"; round: number; target: PlayerId; role: RoleId }
+  | { kind: "CURSE"; round: number; target: PlayerId }
+  | { kind: "SHAVE"; round: number; target: PlayerId; role: ShavedRole }
+  /** Kahveci bu gece onu kahveye kapattı. */
+  | { kind: "CAFE"; round: number }
+  /** Kaos gecesi: seçtiği kişi kahvedeydi, hamlesi boşa gitti. */
+  | { kind: "MISSED"; round: number; target: PlayerId };
 
 export type SeerResult = "VAMPIR" | "KOYLU";
 
+/** Berber'in öğrendiği: gerçek rol; vampir takımındansa yalnızca takımı (hangi rol olduğu söylenmez). */
+export type ShavedRole = RoleId | "VAMPIR_TAKIMI";
+
 /** Gece sırası (docs/01 §3.6). Bekçi sonuçları diğer ziyaretlere bağlı olduğu için en sonda. */
-export type NightTurnKind = "VAMPIR" | "DUKTUR" | "FEDAI" | "POLIS" | "FALCI" | "MEDYUM" | "SARHOS" | "DEDIKODUCU" | "KAYNANA" | "TURKUCU" | "KELEPCECI" | "BEKCI";
+export type NightTurnKind = "KAHVECI" | "BUYUCU" | "VAMPIR" | "DUKTUR" | "FEDAI" | "POLIS" | "FALCI" | "MEDYUM" | "BERBER" | "SARHOS" | "DEDIKODUCU" | "KAYNANA" | "TURKUCU" | "KELEPCECI" | "TARIKATCI" | "POSTACI" | "BEKCI";
 
 export type RoleCounts = Partial<Record<RoleId, number>>;
 
@@ -92,7 +108,9 @@ export interface GameConfig extends Omit<RoomSettings, "customRoles" | "chaos"> 
   roleLastCallMs: Millis;
   voteRevealMs: Millis;
   dayIntroMs: Millis; //             3 000 — DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"
-  lynchSuspenseMs: Millis; //       6 000 — ölmeden önce gerilim şarkısı
+  /** Postacı'nın mektup yazma süresi (gece hamle süresi daha uzunsa o geçerli). */
+  letterMs: Millis;
+  lynchSuspenseMs: Millis; //       3 000 — asılacak kişi görünür (Avukat oyundaysa 5 sn)
   roleLookMaxMs: Millis; //         30 000 — "Rolüne bak" üst sınırı
   dawnMessageMs: Millis; //          5 000 — sabah mesajı
   /** Anons süreleri; gece turu sayacı anons bittikten sonra başlar (S11). */
@@ -107,6 +125,8 @@ export type DeathCause =
   | "AVCI_ATISI" //    Avcı'nın vurduğu
   | "AVCI_BEDELI" //   vampir olmayanı vuran Avcı'nın kendisi
   | "UZUNTU" //        Sevgili zinciri
+  | "TIRAS" //         vampir takımından birini tıraş eden Berber
+  | "FEDA" //          başkasının yerine ölen Fedai
   | "INTIKAM" //       Küçük Enişte
   | "AYRILDI"; //      host oyundan çıkardı (S9)
 
@@ -151,9 +171,20 @@ export interface DayState {
   cuffs: [PlayerId, PlayerId][];
   /** Sabah kumarı: herkes tahmin eder, yalnızca Kumarbaz'ınki sayılır (kim olduğu belli olmasın diye). */
   bets: Record<PlayerId, { lynch: PlayerId; night: PlayerId | null }>;
+  /** Postacı'nın gece bıraktığı mektuplar; tartışmadan önce sırayla okunur. */
+  letters: Letter[];
+  /** Okunan (ya da şu an okunan) mektup sayısı. */
+  lettersRead: number;
   lastCall: boolean;
+  /** Avukat'ın müvekkili: bu gündüz ona oy verilemez. */
+  defended?: PlayerId | null;
   /** Tartışma sayacının ilk açıldığı an (gündüz giriş sesi buradan çalar). */
   openedAt?: Millis;
+}
+
+export interface Letter {
+  to: PlayerId;
+  text: string;
 }
 
 /** Oylama kararı: önce beraberlik olup olmadığı yazılır, sonra ölen kişi. */
@@ -192,7 +223,21 @@ export interface NightRecord {
   cuffs: Record<PlayerId, [PlayerId, PlayerId]>;
   /** Yarasa: kurban oyundan sonra rolünü öğrendiği kişi. */
   scouts: Record<PlayerId, { target: PlayerId; role: RoleId }>;
-  /** Falcı ve Kelepçeci'nin ilk seçimi; ikinci dokunuşta tamamlanır. */
+  /** Kahveci → kahveye kapattığı kişi: o gece ne oynar ne de hedef olur. */
+  coffees: Record<PlayerId, PlayerId>;
+  /** Büyücü → büyülediği kişi: Polis o gece onu ters görür. */
+  curses: Record<PlayerId, PlayerId>;
+  /** Tarikatçı → tarikata kattığı kişi. */
+  converts: Record<PlayerId, PlayerId>;
+  /** Berber → tıraş ettiği kişi ve rolü. */
+  shaves: Record<PlayerId, { target: PlayerId; role: ShavedRole }>;
+  /** Postacı → mektubu. */
+  letters: Record<PlayerId, Letter>;
+  /** Kaos gecesi: hedefi kahvede çıkanlar (seçen → hedef). */
+  missed: Record<PlayerId, PlayerId>;
+  /** Kaos gecesi: vampirlerin tüm oyları kahvedekine gitti; kimse ölmez. */
+  attackMissed?: boolean;
+  /** Falcı, Kelepçeci ve Postacı'nın ilk seçimi; ikinci adımda tamamlanır. */
   fortuneFirst: Record<PlayerId, PlayerId>;
   fortunes: Record<PlayerId, { targets: [PlayerId, PlayerId]; same: boolean }>;
   spirits: Record<PlayerId, { target: PlayerId; role: RoleId }>;
@@ -220,6 +265,10 @@ export type NightStage = "ANNOUNCE" | "ACT" | "CLOSE";
 export interface PendingDeath {
   playerId: PlayerId;
   cause: DeathCause;
+  /** Fedai: uğruna öldüğü kişi. */
+  saved?: PlayerId;
+  /** Vampirlerin öldürdüğü Berber o gece vampir takımından birini de tıraş etmişti. */
+  shaved?: boolean;
 }
 
 /** Zincir bitince nereye dönüleceği. */
@@ -234,6 +283,14 @@ export type ChainReturn =
 export type RevealFrame =
   /** Tek ekran: (intro ise bulanık yüz, ad yazılır) → rol. Linçte yüz zaten bilindiği için intro=false. */
   | { kind: "ROLE"; playerId: PlayerId; category: RevealCategory; intro: boolean } // "X KÖYLÜYDÜ"
+  /** Gündüz ölen Çoban, ölmeden önce birini seçer (10 sn, şarkısı çalar). */
+  | { kind: "SHEPHERD_PICK"; playerId: PlayerId }
+  /** Seçtiği kişinin gerçek rolü. */
+  | { kind: "SHEPHERD"; playerId: PlayerId; target: PlayerId; role: RoleId }
+  /** "Ali, Mehmet için kendini feda etti." */
+  | { kind: "SACRIFICE"; playerId: PlayerId; saved: PlayerId }
+  /** "Berber son tıraşını yaptı." both: vampirler de onu seçmişti. */
+  | { kind: "LAST_SHAVE"; playerId: PlayerId; both: boolean }
   | { kind: "LOVER"; playerId: PlayerId } //               "SEVGİLİSİ DE Y" — eşini çok severdi, kendini öldürdü
   | { kind: "REMORSE"; playerId: PlayerId } //             vampir olmayanı vuran Avcı: vicdan azabıyla kendini öldürdü
   | { kind: "REVENGE"; enisteId: PlayerId } //             10 sn geri sayım, Enişte seçer
@@ -264,18 +321,20 @@ export interface DeathChainState {
   activeRevenge: PlayerId | null;
   /** Küçük Enişte seçti; son sayım bitince ölür (eski kayıtlarda yok). */
   revengeTarget?: PlayerId | null;
+  /** Çoban'ın seçtiği kişi; son sayım bitince açıklanır. */
+  shepherdTarget?: PlayerId | null;
   returnTo: ChainReturn;
 }
 
 export type Phase =
   | { kind: "SETUP"; step: SetupStep; endsAt: Millis }
   /** BET: sabah kumarı (Kumarbaz oyundaysa). INTRO: DAY_INTRO sesi + "GÜNDÜZ BAŞLADI"; OPEN: sayaç ve oylama. */
-  | { kind: "DAY"; round: number; stage: "BET" | "INTRO" | "DRUNK" | "OPEN"; endsAt: Millis }
+  | { kind: "DAY"; round: number; stage: "BET" | "INTRO" | "DRUNK" | "MAIL" | "LETTER" | "OPEN" | "DEFENSE"; endsAt: Millis; /** DEFENSE (Avukat müvekkilini seçti) bitince tartışmanın süresi. */ resumeMs?: Millis }
   /** REVEAL: "X AVCIYDI"; AIM: hedef seçer. Gündüz sayacı durur; kalan süre saklanır (ateş etmezse oradan sürer). */
   | { kind: "HUNTER_AIM"; round: number; stage: "REVEAL" | "AIM"; hunterId: PlayerId; /** Avcı seçti; son sayım bitince ateş edilir. */ target?: PlayerId | null; /** Silahını çektiği ve hedefini seçtiği an (sesler için). */ drawnAt?: Millis; firedAt?: Millis; endsAt: Millis; resumeRemainingMs: Millis }
   /** SUSPENSE: ölecek kişi görünür, gerilim şarkısı çalar; RESULT: sonuç ekranı. */
   /** CLOSED: "oylama bitti" anonsu; sonra SUSPENSE / RESULT. */
-  | { kind: "VOTE_REVEAL"; round: number; stage: "CLOSED" | "VERDICT" | "SUSPENSE" | "RESULT"; endsAt: Millis; result: VoteResult; /** hiç oy yoksa null */ verdict: VoteVerdict | null }
+  | { kind: "VOTE_REVEAL"; round: number; stage: "CLOSED" | "VERDICT" | "SUSPENSE" | "RESULT"; endsAt: Millis; result: VoteResult; /** hiç oy yoksa null */ verdict: VoteVerdict | null; /** Avukat araya girdi: gerilim bitince gündüz ek süreyle sürer, kimse asılmaz. */ defended?: boolean }
   | {
       kind: "NIGHT";
       round: number;
@@ -293,14 +352,12 @@ export type Phase =
 
 // ── Sonuç ───────────────────────────────────────────────────────────────
 
-export type Winner = "KOYLU" | "VAMPIR" | "KUMARBAZ" | "BERABERE";
+export type Winner = "KOYLU" | "VAMPIR" | "KUMARBAZ" | "TARIKATCI" | "BERABERE";
 
 export interface GameResult {
   winner: Winner;
   winners: PlayerId[];
   endedAt: Millis;
-  /** Polis bu oyunda öldüyse true → sonraki oyunda Yedek Polis, Polis olur. */
-  seerDied: boolean;
 }
 
 // ── Oyun durumu ─────────────────────────────────────────────────────────
@@ -334,6 +391,20 @@ export interface GameState {
   lastSilence: Record<PlayerId, PlayerId>;
   lastSong: Record<PlayerId, PlayerId>;
   lastCuffs: Record<PlayerId, [PlayerId, PlayerId]>;
+  lastCoffee: Record<PlayerId, PlayerId>;
+  lastCurse: Record<PlayerId, PlayerId>;
+  /** Son gece bırakılan mektuplar. */
+  lastLetters: Letter[];
+  /** Tarikata katılanlar (Tarikatçı'nın kendisi hariç). */
+  cult: PlayerId[];
+  /** Berber → tıraş edip rolünü öğrendikleri; kendi ekranında kalıcı yazar. */
+  shaved: Record<PlayerId, Record<PlayerId, ShavedRole>>;
+  /** Polis → sorguladıkları ve gördüğü son sonuç; kendi ekranında kalıcı yazar, Yedek Polis'e geçmez. */
+  seen: Record<PlayerId, Record<PlayerId, SeerResult>>;
+  /** Hakkını kullanmış Avukatlar. */
+  lawyersUsed: PlayerId[];
+  /** Avukat şarkılarından hangisi çalacak; oda her kullanımdan sonra değiştirir (eski kayıtlarda yok = 0). */
+  lawyerSong?: 0 | 1;
   /** Yarasa'ların önceki gece öğrendikleri; ertesi gece vampir takımının ekranında görünür (eski kayıtlarda yok). */
   lastScouts?: { target: PlayerId; role: RoleId }[];
   /** Kumarbaz'ın toplam doğru tahmini. */
@@ -346,3 +417,6 @@ export interface GameState {
   /** Vampir / Sevgili bakış adımında "Gördüm" diyenler (adım başına sıfırlanır). */
   lookAcks?: PlayerId[];
 }
+
+/** Yedek Polis: görev onda mı (Polis öldü / kahvede), kaos gecesinde olabilir mi (MAYBE). */
+export type PoliceDuty = "DEAD" | "CAFE" | "MAYBE";

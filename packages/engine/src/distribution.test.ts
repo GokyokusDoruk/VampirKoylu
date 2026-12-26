@@ -35,7 +35,7 @@ describe("özel rol seti doğrulaması", () => {
     expect(validateRoleCounts({ KURT_ADAM: 1, KOYLU: 3 }, 4)).toEqual([]);
   });
   it("birden fazla Muhtar'ı reddeder", () => {
-    expect(validateRoleCounts({ VAMPIR: 1, MUHTAR: 2, KOYLU: 2 }, 5)).toEqual(["MUHTAR_EN_FAZLA_1"]);
+    expect(validateRoleCounts({ VAMPIR: 1, MUHTAR: 2, KOYLU: 2 }, 5)).toEqual(["OZEL_ROL_EN_FAZLA_1"]);
     expect(validateRoleCounts({ VAMPIR: 1, MUHTAR: 1, KOYLU: 3 }, 5)).toEqual([]);
   });
   it("tek Sevgili'yi reddeder", () => {
