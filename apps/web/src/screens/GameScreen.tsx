@@ -1,8 +1,8 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Capacitor } from "@capacitor/core";
 import { KeepAwake } from "@capacitor-community/keep-awake";
-import { MAX_LETTER_LENGTH, MUSIC_CUES, NARRATION_TEXT, REVEAL_LABELS, ROLES, isEvil, SKIP_VOTE, type InfoNote, type VoteVerdict, type NightTurnKind, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PoliceDuty, type PublicPlayer, type SeerResult, type ShavedRole } from "@vk/engine";
+import { MAX_LETTER_LENGTH, MUSIC_CUES, NARRATION_TEXT, REVEAL_LABELS, ROLES, ghostHeat, isEvil, SKIP_VOTE, type GhostColor, type InfoNote, type VoteVerdict, type NightTurnKind, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PoliceDuty, type PublicPlayer, type SeerResult, type ShavedRole } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
 import { Center } from "../Fit.tsx";
 import { RoleArt } from "../RoleArt.tsx";
@@ -118,7 +118,7 @@ export function GameScreen({ room, view, onLeave }: Props) {
           <div className="dead-title">☠ VEFAT ETTİN</div>
           {view.me.isNarrator
             ? "Anlatıcı sensin: anonslar ve müzik bu telefondan çaldığı için telefonunu açık tut."
-            : "Artık oy veremezsin; istersen telefonunu kapatabilirsin."}
+            : "Artık oy veremezsin ama gündüzleri isimleri boyayıp ipucu verebilirsin."}
           <div className="dead-actions">
             <button className="btn small-btn" onClick={() => setSnakeOpen(true)}>🐍 Yılan oyna</button>
             {view.snakeBest && <span className="muted">En yüksek: {view.snakeBest.name} — {view.snakeBest.score}</span>}
@@ -146,6 +146,8 @@ export function GameScreen({ room, view, onLeave }: Props) {
         }}
         onPlayAgain={() => room.send({ t: "PLAY_AGAIN" })}
         onKick={(id) => room.send({ t: "KICK", playerId: id })}
+        ghosts={room.ghosts}
+        onGhost={(target, color) => room.send({ t: "GHOST_TAP", target, color })}
       />
       </CultContext>
       </SeenContext>
@@ -171,9 +173,11 @@ interface BodyProps {
   onPlayAgain: () => void;
   onLeave: () => void;
   onKick: (id: PlayerId) => void;
+  ghosts: RoomState["ghosts"];
+  onGhost: (id: PlayerId, color: GhostColor) => void;
 }
 
-function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave, onKick }: BodyProps) {
+function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave, onKick, ghosts, onGhost }: BodyProps) {
   const game = view.game!;
   const name = (id: PlayerId) => byId(id)?.name ?? "?";
   const left = "endsAt" in phase && phase.endsAt !== null ? phase.endsAt - now : null;
@@ -288,8 +292,8 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave
             <span className="label">GÜNDÜZ {game.round}</span>
             <Countdown ms={left} big />
           </header>
-          <DayVoting phase={phase} view={view} now={now} act={act} avatarOf={avatarOf} onKick={onKick} />
-          {!game.me.alive || game.allRoles ? null : <HoldHint />}
+          <DayVoting phase={phase} view={view} now={now} act={act} avatarOf={avatarOf} onKick={onKick} ghosts={ghosts} onGhost={onGhost} />
+          {game.me.alive && <HoldHint />}
         </>
       );
 
@@ -710,12 +714,14 @@ function useWakeLock(enabled: boolean) {
 
 type DayPhase = Extract<PhaseView, { kind: "DAY" }>;
 
-function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhase; view: PlayerView; now: number; act: (a: GameAction) => void; avatarOf: (id: PlayerId) => string | null | undefined; onKick: (id: PlayerId) => void }) {
+function DayVoting({ phase, view, now, act, avatarOf, onKick, ghosts, onGhost }: { ghosts: RoomState["ghosts"]; onGhost: (id: PlayerId, color: GhostColor) => void; phase: DayPhase; view: PlayerView; now: number; act: (a: GameAction) => void; avatarOf: (id: PlayerId) => string | null | undefined; onKick: (id: PlayerId) => void }) {
   const [confirmFire, setConfirmFire] = useState(false);
   const [defending, setDefending] = useState(false);
   const me = view.me.id;
   const name = (id: PlayerId) => (id === SKIP_VOTE ? "Kimse ölmesin" : (view.players.find((p) => p.id === id)?.name ?? "?"));
   const votes = phase.votes;
+  const heatOf = (id: PlayerId) => ghostHeat(ghosts.heat[id] ?? 0, Date.now() - ghosts.at);
+  const amGhost = view.players.find((p) => p.id === me)?.alive === false;
   const votersFor = (id: PlayerId) => (votes ? Object.entries(votes).filter(([, t]) => t === id).map(([v]) => name(v)) : []);
 
   return (
@@ -795,14 +801,26 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
       </p>
       {phase.decided && phase.votedCount < phase.eligibleCount && <p className="center-text day-mark">Sonuç kesinleşti: kalan oylar değiştiremez, oylama bitiyor.</p>}
 
+      {amGhost && (
+        <div className="ghost-help">
+          <b>👻 Hayaletsin: yaşayanlara ipucu ver</b>
+          <span>Kimin ne olduğunu düşünüyorsan ismini boya. Ne kadar sık dokunursan renk o kadar canlanır. Kimin boyadığı görünmez.</span>
+        </div>
+      )}
+
       <ul className="players vote-list">
         {view.players.map((p) => {
           const dead = p.alive === false;
           const off = p.disconnectedSince ? now - p.disconnectedSince : 0;
           const canPick = phase.canVote && !dead && p.id !== me && p.id !== phase.defended;
           const voters = votersFor(p.id);
+          const heat = dead ? 0 : heatOf(p.id);
           return (
-            <li key={p.id} className={`${dead ? "dead-row" : ""}${phase.myVote === p.id ? " voted" : ""}`}>
+            <li
+              key={p.id}
+              className={`${dead ? "dead-row" : ""}${phase.myVote === p.id ? " voted" : ""}${heat ? ` ghosted ${heat > 0 ? "good" : "bad"}` : ""}`}
+              style={heat ? ({ "--heat": Math.abs(heat).toFixed(2) } as CSSProperties) : undefined}
+            >
               <button className="row-btn" disabled={!canPick} onClick={() => act({ type: "DAY_VOTE", target: p.id })}>
                 <Avatar name={p.name} src={avatarOf(p.id)} size={44} dim={dead || !p.connected} />
                 <span className="pname">
@@ -813,12 +831,19 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick }: { phase: DayPhas
                   {!dead && phase.cuffs.some((c) => c.includes(p.id)) && " 🔗"}
                   {!dead && phase.gossiped.includes(p.id) && " 🗣️"}
                   {p.id === phase.defended && " ⚖️"}
+                  {heat !== 0 && <small className="ghost-word">{heat > 0 ? "KÖYLÜ" : "VAMPİR"}</small>}
                   {voters.length > 0 && <small className="voters">← {voters.join(", ")}</small>}
                 </span>
                 {!dead && <VoteCount n={phase.tally[p.id] ?? 0} voters={phase.eligibleCount} />}
                 {p.revealed && <span className={`tagx ${isEvil(p.revealed) ? "bad" : ""}`}>{REVEAL_LABELS[p.revealed]}</span>}
                 {!p.connected && !dead && <span className={`status${off >= GRACE_MS ? " late" : ""}`}>koptu</span>}
               </button>
+              {amGhost && !dead && (
+                <span className="ghost-taps">
+                  <button className="good" aria-label={`${p.name} köylü`} onClick={() => onGhost(p.id, "KOYLU")} />
+                  <button className="bad" aria-label={`${p.name} vampir`} onClick={() => onGhost(p.id, "VAMPIR")} />
+                </span>
+              )}
               {view.me.isHost && !p.connected && !dead && off >= GRACE_MS && (
                 <button className="btn small-btn" onClick={() => onKick(p.id)}>
                   Oyundan çıkar

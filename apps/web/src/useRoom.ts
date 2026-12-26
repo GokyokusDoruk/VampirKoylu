@@ -1,6 +1,6 @@
 // Odaya WebSocket bağlantısı: kopunca kendiliğinden yeniden bağlanır, her bağlanmada tam görünüm alır.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ClientMessage, PlayerView, ServerMessage } from "@vk/engine";
+import type { ClientMessage, GhostHeat, PlayerView, ServerMessage } from "@vk/engine";
 import { wsUrl } from "./config.ts";
 import { narrate, onNarrationIdle } from "./narrator.ts";
 import type { Session } from "./storage.ts";
@@ -15,6 +15,8 @@ export interface RoomState {
   conn: ConnState;
   view: PlayerView | null;
   avatars: Record<string, string | null>;
+  /** Hayaletlerin boyadığı isimler ve bu bilginin geldiği an (cihaz saati). */
+  ghosts: { heat: GhostHeat; at: number };
   /** sunucu saati − cihaz saati */
   clockOffset: number;
   error: string | null;
@@ -22,7 +24,7 @@ export interface RoomState {
 
 /** `onEnded`: odadan çıkarıldı, ayrıldı veya oturum geçersiz — oturum silinmeli. */
 export function useRoom(session: Session, onEnded: (reason: string) => void) {
-  const [state, setState] = useState<RoomState>({ conn: "connecting", view: null, avatars: {}, clockOffset: 0, error: null });
+  const [state, setState] = useState<RoomState>({ conn: "connecting", view: null, avatars: {}, ghosts: { heat: {}, at: 0 }, clockOffset: 0, error: null });
   const wsRef = useRef<WebSocket | null>(null);
   const onEndedRef = useRef(onEnded);
   onEndedRef.current = onEnded;
@@ -54,6 +56,8 @@ export function useRoom(session: Session, onEnded: (reason: string) => void) {
               return { ...s, conn: "open", view: msg.view, clockOffset: msg.serverNow - Date.now() };
             case "AVATARS":
               return { ...s, avatars: { ...s.avatars, ...msg.avatars } };
+            case "GHOSTS":
+              return { ...s, ghosts: { heat: msg.heat, at: Date.now() } };
             case "ERROR":
               return { ...s, error: msg.message };
             case "NARRATE":

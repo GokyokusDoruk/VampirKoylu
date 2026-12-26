@@ -221,7 +221,7 @@ Gözler kapalıyken masa yalnızca anonsların aralığını duyar. Canlı oyunc
 Titreşim, bildirim sesi ve dokunma sesi yok. Gece tüm ekranlar aynı karanlık ekranı gösterir; sırası gelen oyuncunun ekranı yalnızca kısık ışıkla aktifleşir.
 
 ### 6.4 Ölü oyuncular
-Oy veremez, aksiyon alamaz, talimatları dinlemez (gözleri açık kalabilir). Telefonu izleyici moduna geçer. Gözleri açık olduğu için masada her şeyi zaten görür → ölülerin telefonunda tüm rolleri göstermek ek bir sızıntı yaratmaz *(S6)*.
+Oy veremez, aksiyon alamaz, talimatları dinlemez (gözleri açık kalabilir). Telefonu izleyici moduna geçer. Gözleri açık olduğu için masada her şeyi zaten görür → ölülerin telefonunda tüm rolleri göstermek ek bir sızıntı yaratmaz *(S6)*. **(v9 ile değişti: ölüler rolleri görmez, §19.)**
 
 ---
 
@@ -409,3 +409,10 @@ Kurtarma ve her ölüm ayrı ekranlarda sırayla çıkar.
 **Kazanma:** Canlı vampir takımı kalanlara eşitlenince vampirler kazanır; sarhoş vampir istisnası kalktı. Tarikatçı ve Kumarbaz bu sayımda köylü tarafındadır.
 
 **Kaos gecesi:** herkes aynı anda seçtiği için kahve ve büyü gece sonunda uygulanır. Kahveci ya da Büyücü oyundaysa Polis, Falcı, Medyum, Yarasa ve Berber de sonucunu gece sonunda görür. Kahvedekini seçenin hamlesi boşa gider; vampirlerin hepsi onu seçtiyse kimse ölmez.
+
+## 19. Hayaletler (v9)
+
+- Ölen oyuncu, gündüz tartışmasında yaşayanların ismini **yeşile (KÖYLÜ)** ya da **kırmızıya (VAMPİR)** boyar. Sık dokundukça renk ve yazı canlanır; bırakınca 2,5 saniyede yarıya iner ve söner.
+- Aynı isme yeşil ve kırmızı dokunuşlar birbirini götürür. Kimin boyadığı kimseye gönderilmez.
+- **Ölüler artık kimsenin rolünü bilmez** (S6 kalktı): roller telefonlarına oyun bitene kadar gönderilmez. Boyamak yalnızca tahmindir, yanıltmak serbesttir.
+- Oyunun durumunu değiştirmez, kaydedilmez. Renkler saniyede en çok 5 kez yayınlanır.

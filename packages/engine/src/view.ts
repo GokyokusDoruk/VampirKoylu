@@ -24,12 +24,10 @@ export function viewFor(state: GameState, playerId: PlayerId): GameView | null {
   const me = state.players[playerId];
   if (!me) return null;
   const over = state.phase.kind === "GAME_OVER";
-  // Ölmek üzere olan Çoban seçimini yapana kadar ölülerin gördüğünü görmez.
-  const chain = state.phase.kind === "DEATH_CHAIN" ? state.phase.chain : null;
-  const choosing = chain !== null && [chain.frame, ...chain.frames].some((f) => f?.kind === "SHEPHERD_PICK" && f.playerId === playerId);
+  // Ölüler de rolleri oyun bitene kadar bilmez (hayaletler, docs/01 §19).
   const hasRole = (role: RoleId) => Object.values(state.players).some((p) => p.role === role);
   const allRoles: Record<PlayerId, RoleId> | null =
-    (!me.alive && !choosing) || over ? Object.fromEntries(Object.values(state.players).map((p) => [p.id, p.role])) : null;
+    over ? Object.fromEntries(Object.values(state.players).map((p) => [p.id, p.role])) : null;
 
   return {
     round: state.round,

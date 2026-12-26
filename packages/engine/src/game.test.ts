@@ -193,7 +193,7 @@ describe("sabah çözümü", () => {
     expect(viewFor(s, "k")!.phase).toMatchObject({ kind: "DEATH_CHAIN", frame: { kind: "ROLE", playerId: "e", category: "KUCUK_ENISTE" } });
     expect(s.players.e!.alive).toBe(false);
     s = until(s, isDay(2));
-    expect(viewFor(s, "e")!.allRoles).not.toBeNull();
+    expect(viewFor(s, "e")!.allRoles).toBeNull(); // ölüler de rolleri bilmez
     expect(viewFor(s, "k")!.allRoles).toBeNull();
   });
 
