@@ -9,15 +9,11 @@ export interface RoleAssignment {
   rng: number;
 }
 
-/**
- * Rolleri rastgele dağıtır.
- * @param forcedPolis Önceki oyunda Polis öldüyse Yedek Polis olan oyuncu (docs/01 §2).
- */
+/** Rolleri rastgele dağıtır. */
 export function assignRoles(
   playerIds: readonly PlayerId[],
   counts: RoleCounts,
   rngState: number,
-  forcedPolis: PlayerId | null = null,
 ): RoleAssignment {
   if (totalRoles(counts) !== playerIds.length) {
     throw new RangeError(`Rol sayısı (${totalRoles(counts)}) oyuncu sayısına (${playerIds.length}) eşit değil`);
@@ -29,18 +25,8 @@ export function assignRoles(
   }
 
   const roles: Record<PlayerId, RoleId> = {};
-  let pool = [...playerIds];
-  if (forcedPolis !== null && pool.includes(forcedPolis)) {
-    const k = deck.indexOf("POLIS");
-    if (k !== -1) {
-      deck.splice(k, 1);
-      roles[forcedPolis] = "POLIS";
-      pool = pool.filter((p) => p !== forcedPolis);
-    }
-  }
-
   const shuffled = rng.shuffle(deck);
-  pool.forEach((p, i) => {
+  playerIds.forEach((p, i) => {
     roles[p] = shuffled[i]!;
   });
 

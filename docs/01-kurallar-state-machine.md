@@ -46,7 +46,7 @@ Host rol setini değiştirebilir; doğrulama: en az 1 vampir, vampirler oyuncula
 | Köylü | Köylü | KÖYLÜ | — | |
 | Duktur | Köylü | KÖYLÜ *(S1)* | Evet | Kendini koruyamaz; önceki gece koruduğunu koruyamaz; yalnızca vampire karşı korur. |
 | Polis | Köylü | KÖYLÜ *(S1)* | Evet | Sonuç: yalnızca "Vampir" / "Köylü". |
-| Yedek Polis | Köylü | KÖYLÜ | — | Polis bu oyunda öldüyse, aynı odadaki sonraki oyunda Polis kartı bu oyuncuya verilir. Polis turunda Polis'le birlikte gözünü açar ve birbirlerini tanırlar; seçim yapmaz, Polis de onu sorgulayamaz. Kaos gecesinde tanışma ekranda yazar. |
+| Yedek Polis | Köylü | KÖYLÜ | — | Polis ölünce ya da o gece kahvedeyken sorguyu devralır (§18). Polis turunda Polis'le birlikte gözünü açar ve birbirlerini tanırlar; Polis görevdeyken seçim yapmaz, Polis de onu sorgulayamaz. Kaos gecesinde tanışma ekranda yazar. |
 | Küçük Enişte | Köylü | KÜÇÜK ENİŞTE | — | Ölünce intikam hedefi seçer (§5). |
 | Bekçi | Köylü | KÖYLÜ *(S1)* | Evet | Kendini seçemez. Hedefe gelenlerden rastgele birinin **adını** görür. |
 | Sarhoş | Köylü | KÖYLÜ *(S1)* | Evet | Önceki gece seçtiğini seçemez; kendini seçemez. Hedef ertesi gündüz oy veremez. |
@@ -230,7 +230,7 @@ Oy veremez, aksiyon alamaz, talimatları dinlemez (gözleri açık kalabilir). T
 Yalnızca zincir tamamen çözüldükten sonra kontrol edilir. Öncelik:
 1. Herkes ölü → **Berabere**
 2. Canlı vampir yok → **Köylüler** (Sevgililer dahil)
-3. Canlı vampir ≥ canlı vampir-olmayan → **Vampirler**. İstisna: sabah kontrolünde ertesi gündüz sarhoş olacak (ya da gündüz ortasında o gün sarhoş olan) bir vampir sayılmaz; o oy veremeyeceği için köylüler gündüz onu asabilir. Örn. 1–1, 2–2, 3–3'te vampirlerden biri sarhoşsa oyun gündüz oylamasıyla sürer; 2 vampir – 1 köylüde yine biter. Gündüz o vampir asılmazsa bir sonraki kontrolde eşitlik kuralı normal işler.
+3. Canlı vampir ≥ canlı vampir-olmayan → **Vampirler**. (v9'da kalktı, bkz. §18) İstisna: sabah kontrolünde ertesi gündüz sarhoş olacak (ya da gündüz ortasında o gün sarhoş olan) bir vampir sayılmaz; o oy veremeyeceği için köylüler gündüz onu asabilir. Örn. 1–1, 2–2, 3–3'te vampirlerden biri sarhoşsa oyun gündüz oylamasıyla sürer; 2 vampir – 1 köylüde yine biter. Gündüz o vampir asılmazsa bir sonraki kontrolde eşitlik kuralı normal işler.
 
 ---
 
@@ -351,7 +351,7 @@ Oyun sırasında kurucunun bağlantısı kesilirse oyun durur: süreler donar, h
 |---|---|---|---|
 | Yarasa | Vampir | VAMPİR | Vampir turunda önce kurbana oy verir, sonra birinin gerçek rolünü öğrenir. O gece yalnızca kendisi görür; ertesi gece vampir turunda bütün vampir takımının (Vampir, Kurt Adam, Yarasa) ekranında yazar. Polis onu Vampir görür; Bekçi baktığı kişiye uğradığını görebilir. |
 | Türkücü | Köylü | KÖYLÜ | Seçtiği kişi ertesi gün yalnızca şarkı söyleyerek konuşabilir (kurala masa bakar). Kendini ve önceki gece seçtiğini seçemez. |
-| Kelepçeci | Köylü | KÖYLÜ | İki kişiyi kelepçeler. Ertesi gün ilk oy veren ikisinin de oyunu belirler; birbirlerine oy veremezler. Sarhoşun oyu yine yoktur; biri ölürse kelepçe çözülür. Önceki gece kelepçelediklerini seçemez. |
+| Kelepçeci | Köylü | KÖYLÜ | İki kişiyi kelepçeler; kimler olduğunu yalnızca kendisi ve kelepçelenenler görür. Ertesi gün ilk oy veren ikisinin de oyunu belirler; birbirlerine oy veremezler. Sarhoşun oyu yine yoktur; biri ölürse kelepçe çözülür. Önceki gece kelepçelediklerini seçemez. |
 | Kumarbaz (en fazla 1) | Tek başına | KÖYLÜ | Her sabah, tartışmadan önce bugün asılacak ve bu gece vampirlerin öldüreceği kişiyi tahmin eder. |
 
 **Kumarbaz**
@@ -370,3 +370,42 @@ Oyun sırasında kurucunun bağlantısı kesilirse oyun durur: süreler donar, h
 - **Her hamle:** varsayılan 20 saniye; hamle tamamlanınca 3 sn sayılır. Gece rolleri (kaos gecesi dahil), kumar, Avcı'nın nişanı, Küçük Enişte'nin seçimi ve tanışma gecesindeki bakışlar için geçerlidir. Kurucu gündüz ve gece hamle sürelerini lobide değiştirebilir.
 - **Sahibi ölü rolün turu:** yine anons edilir ve her seferinde rastgele **6–10 saniye** sürer (son sayım dahil). Kaos gecesinde de ölü roller 6–10. saniyede "seçmiş" sayılır.
 - Avcı'nın ve Küçük Enişte'nin seçimi kesindir; son sayımda seçtikleri kişi yalnızca kendi ekranlarında görünür.
+
+---
+
+## 18. Yedi yeni rol (v9 — önceki bölümlerin üzerine)
+
+**Sayılar:** Vampir ve Köylü istenen sayıda, Sevgili 0 ya da 2, diğer her rol en fazla 1 kişidir.
+
+| Rol | Takım | Ölünce ekranda | Kural |
+|---|---|---|---|
+| Avukat | Köylü | KÖYLÜ | Gece uyanmaz. Oyunda bir kez ve yalnızca gündüz: tartışmada istediğini ya da asılacak kişi ekrandayken onu korur; kendini koruyamaz. "AVUKAT MÜVEKKİLİNİ SEÇTİ" yazılıp okunur, Avukat'ın adı söylenmez. Bütün oylar iade edilir, o gündüz müvekkile oy verilemez (dedikodu oyu da işlemez), Avcı yine vurabilir. Tartışmada kullanılırsa kalan süreye 30 sn eklenir; asılmaktan kurtarırsa gündüz 1 dakikayla sürer. |
+| Büyücü | Köylü | KÖYLÜ | Kahveci'den sonra, Polis'ten önce uyanır ve birini büyüler. O gece Polis (ya da görevi devralan Yedek Polis) büyülüyü ters görür; Kurt Adam büyülenince Vampir görünür. Falcı, Medyum, Yarasa, Çoban ve Berber yanılmaz. Kendini ve önceki gece büyülediğini seçemez; seçmezse kimse büyülenmez. |
+| Kahveci | Köylü | KÖYLÜ | Gece ilk uyanır, birini kahveye kapatır. O kişi rolünü oynayamaz (vampirse oylamaya katılmaz) ve kimsenin hedefi olamaz. Turu yine anons edilir, 6–10 sn sürer. Kendini ve önceki gece seçtiğini seçemez. Tek vampir kahvedeyse o gece saldırı olmaz. |
+| Çoban | Köylü | "ÇOBANDI", ardından KÖYLÜ | Gece uyanmaz. Asılınca, Avcı vurunca ya da Küçük Enişte götürünce (gece ölen Enişte sabah götürse de) ölmeden önce 10 sn içinde birini seçer; gerçek rolü herkese açıklanır (Kurt Adam dahil). Gece ölürse yeteneği çalışmaz. |
+| Postacı | Köylü | KÖYLÜ | Birini seçip en fazla 120 harflik mektup yazar (en az 45 sn). Mektup "Gündüz tartışmalar başladı" anonsundan sonra herkesin ekranında çıkar ve kurucunun telefonundan okunur. Yazan açıklanmaz. |
+| Berber | Köylü | KÖYLÜ | Her gece birini tıraş eder. Vampir takımından değilse gerçek rolünü öğrenir; rol yalnızca Berber'in ekranında kalıcı yazar. Vampir takımındansa (Kurt Adam dahil) sabah ölür. Rolünü bildiğini yeniden seçemez. |
+| Tarikatçı | Tek başına | KÖYLÜ | Her gece birini tarikata katar; üye sabah öğrenir ve kendi rolünü oynamayı sürdürür. Üyeler kendilerini ve birbirlerini yeşil görür, lideri göremez. Yaşayan herkes tarikattaysa Tarikatçı tek başına kazanır. |
+
+**Gece sırası:** Kahveci → Büyücü → Vampirler → Duktur → Fedai → Polis → … → Medyum → Berber → … → Kelepçeci → Tarikatçı → Postacı → Bekçi.
+
+**Polis ve Yedek Polis:** birlikte uyanır, birbirini tanır. Polis yaşadıkça yalnızca o sorgular; ölünce ertesi geceden itibaren Yedek Polis sorgular ("Polis öldü. Görevini sen yap!"). Polis o gece kahvedeyse de sorguyu Yedek Polis yapar ("Amirin kahvede, sen görevdesin!"); kaos gecesinde kahve sonda belli olduğu için Kahveci oyundaysa Yedek de seçer ve Polis kahvede çıkarsa seçimi geçerli olur. Polis'in öğrendikleri yalnızca kendi ekranında adların altında kalıcı yazar, Yedek Polis'e geçmez. Sonuç "vampir / köylü takımından" diye yazar; yanıltabilecek rol (Kurt Adam, Büyücü) oyundaysa altında uyarısı çıkar. Yedek Polis'in sonraki oyunda Polis olması kalktı.
+
+**Sabah (vampir tıraş eden Berber de vampirlerin hedefi gibi tehlikededir):**
+
+| Durum | Sonuç |
+|---|---|
+| Duktur tehlikedekini koruduysa | Yaşar; yalnızca "DOKTOR KURTARDI" yazar, ad yazmaz |
+| Fedai tehlikedekini koruduysa | Fedai ölür: "Ali, Mehmet için kendini feda etti" |
+| Fedai'yi vampirler öldürdüyse | Kimseyi kurtaramaz; normal ölüm |
+| Duktur Fedai'yi koruduysa | İkisi de yaşar |
+| Berber kurtulmadıysa | "Berber son tıraşını yaptı"; vampirler de onu seçtiyse bu da yazar |
+| Berber kurtulduysa | Tıraş ettiği kişi ekranında "Vampir takımı" diye kalıcı yazar |
+
+Kurtarma ve her ölüm ayrı ekranlarda sırayla çıkar.
+
+**Süre:** Avukat rolü oyundaysa (ölmüş ya da hakkını kullanmış olsa da) oylar kesinleşince 10 sn sayılır, asılacak kişi 5 sn görünür. Rol yoksa bu süreler 3 sn ve 3 sn olur.
+
+**Kazanma:** Canlı vampir takımı kalanlara eşitlenince vampirler kazanır; sarhoş vampir istisnası kalktı. Tarikatçı ve Kumarbaz bu sayımda köylü tarafındadır.
+
+**Kaos gecesi:** herkes aynı anda seçtiği için kahve ve büyü gece sonunda uygulanır. Kahveci ya da Büyücü oyundaysa Polis, Falcı, Medyum, Yarasa ve Berber de sonucunu gece sonunda görür. Kahvedekini seçenin hamlesi boşa gider; vampirlerin hepsi onu seçtiyse kimse ölmez.

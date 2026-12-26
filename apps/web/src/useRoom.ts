@@ -57,7 +57,7 @@ export function useRoom(session: Session, onEnded: (reason: string) => void) {
             case "ERROR":
               return { ...s, error: msg.message };
             case "NARRATE":
-              narrate(msg.clip);
+              narrate(msg.clip, msg.text);
               return s;
           }
         });

@@ -26,7 +26,7 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
 }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 
 .screen {
   max-width: 480px;
@@ -537,3 +537,25 @@ body:has(.role-dialog[open]) { overflow: hidden; }
   .dead-actions .muted { display: none; }
   .center-col { gap: 10px; }
 }
+
+/* Tarikat üyeleri (yalnızca üyelerin ve Tarikatçı'nın telefonunda) */
+.cult-name { color: #4ade80; font-weight: 700; }
+
+/* Postacı'nın mektubu */
+.letter { margin: 8px 0; padding: 18px 20px; max-width: 100%; border-radius: 10px; background: #f4e8cc; color: #2b1d0e; font-size: 22px; line-height: 1.35; overflow-wrap: anywhere; box-shadow: 0 8px 30px rgba(0, 0, 0, .45); }
+.letter-form { display: grid; gap: 10px; }
+.letter-form textarea { display: block; width: 100%; margin-top: 8px; padding: 12px; font-size: 18px; resize: none; border-radius: 12px; border: 1px solid var(--line); background: var(--card); user-select: text; -webkit-user-select: text; }
+.letter-ideas { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Berber'in öğrendiği rol (yalnızca onun telefonunda) */
+.shaved { display: block; margin-top: 2px; color: #ffd0d8; font-size: 13px; font-weight: 600; }
+
+/* Polis'in öğrendiği takım (yalnızca onun telefonunda) */
+.seen { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; }
+.seen.bad { color: #ff9a9a; }
+.seen.good { color: #a9c9ff; }
+.doubt { display: block; margin-top: 4px; font-weight: 400; }
+
+/* Avukat müvekkilini seçiyor */
+.defend-box { border: 2px solid var(--moon); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; text-align: center; background: var(--bg2); }
+.defend-box p { margin: 0; }

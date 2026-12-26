@@ -59,9 +59,9 @@ export interface RoomRecord {
   narratorId: PlayerId;
   members: Member[];
   settings: RoomSettings;
-  /** Önceki oyunda Polis öldüyse sonraki oyunda Polis olacak Yedek Polis. */
-  forcedPolis: PlayerId | null;
   game: GameState | null;
+  /** Avukat şarkılarından sıradaki: her kullanımda değişir, oyunlar arasında korunur. */
+  lawyerSong?: 0 | 1;
   /** Ölülerin yılan oyunu rekoru (oyun başında sıfırlanır). */
   snakeBest?: { playerId: PlayerId; score: number } | null;
   /** Kurucu oyun sırasında çıktıysa çıktığı an; dönene kadar oyun durur. */
@@ -112,7 +112,6 @@ export function createRoom(
     narratorId: playerId,
     members: [{ id: playerId, ...profile.value, tokenHash, joinedAt: now, disconnectedSince: null }],
     settings: { ...DEFAULT_SETTINGS },
-    forcedPolis: null,
     game: null,
     lastActivityAt: now,
   });
@@ -209,7 +208,6 @@ function removeMember(room: RoomRecord, playerId: PlayerId): RoomRecord {
     members,
     hostId: room.hostId === playerId ? successor : room.hostId,
     narratorId: room.narratorId === playerId ? successor : room.narratorId,
-    forcedPolis: room.forcedPolis === playerId ? null : room.forcedPolis,
   };
 }
 
@@ -272,12 +270,12 @@ export function startGame(room: RoomRecord, by: PlayerId, now: Millis, seed: num
   const errors = validateRoleCounts(counts, ids.length);
   if (errors.length > 0) return fail("GECERSIZ_HAMLE", errors.map((e) => ROLE_SET_ERROR_TEXT[e]).join(". "));
 
-  const assignment = assignRoles(ids, counts, seed, room.forcedPolis);
-  const { state, effects } = createGame({ id: gameId, playerIds: ids, assignment, config: makeConfig(room.settings), now });
-  return ok({ room: { ...room, status: "IN_GAME", game: state, forcedPolis: null, snakeBest: null, lastActivityAt: now }, effects });
+  const assignment = assignRoles(ids, counts, seed);
+  const { state, effects } = createGame({ id: gameId, playerIds: ids, assignment, config: makeConfig(room.settings), now, lawyerSong: room.lawyerSong ?? (seed % 2 === 0 ? 0 : 1) });
+  return ok({ room: { ...room, status: "IN_GAME", game: state, snakeBest: null, lastActivityAt: now }, effects });
 }
 
-const PLAYER_ACTIONS: ReadonlySet<string> = new Set<GameAction["type"]>(["ACK_ROLE", "DAY_VOTE", "HUNTER_FIRE", "HUNTER_TARGET", "BET", "NIGHT_PICK", "REVENGE_PICK"]);
+const PLAYER_ACTIONS: ReadonlySet<string> = new Set<GameAction["type"]>(["ACK_ROLE", "DAY_VOTE", "HUNTER_FIRE", "HUNTER_TARGET", "BET", "NIGHT_PICK", "LETTER", "DEFEND", "SHEPHERD_PICK", "REVENGE_PICK"]);
 
 /** Telefondan gelen hamle. Yalnızca oyuncu hamleleri geçer; TICK, REMOVE_PLAYER gibi olayları telefon gönderemez. */
 export function applyPlayerAction(room: RoomRecord, by: PlayerId, action: GameAction | undefined, now: Millis): Result<GameStep> {
@@ -285,7 +283,7 @@ export function applyPlayerAction(room: RoomRecord, by: PlayerId, action: GameAc
   return applyGameEvent(room, { ...action, by, now } as GameEvent);
 }
 
-/** Motor olayını uygular; oyun biterse oda POST_GAME olur ve Yedek Polis devri hazırlanır. */
+/** Motor olayını uygular; oyun biterse oda POST_GAME olur. */
 export function applyGameEvent(room: RoomRecord, event: GameEvent): Result<GameStep> {
   if (!room.game || room.status !== "IN_GAME") return fail("GECERSIZ_HAMLE", "Şu an oyun yok");
   if (room.pausedAt != null) return fail("GECERSIZ_HAMLE", "Oda kurucusunun dönmesi bekleniyor");
@@ -296,13 +294,22 @@ export function applyGameEvent(room: RoomRecord, event: GameEvent): Result<GameS
     if (e instanceof GameError) return fail("GECERSIZ_HAMLE", e.message);
     throw e;
   }
-  let updated: RoomRecord = { ...room, game: next.state };
-  for (const eff of next.effects) {
-    if (eff.type !== "GAME_ENDED") continue;
-    const backup = Object.values(next.state.players).find((p) => p.role === "YEDEK_POLIS");
-    updated = { ...updated, status: "POST_GAME", forcedPolis: eff.result.seerDied && backup ? backup.id : null };
+  const defended = next.state.lawyersUsed.length > (room.game.lawyersUsed?.length ?? 0);
+  const ended = next.effects.some((e) => e.type === "GAME_ENDED");
+  return ok({ room: { ...room, game: next.state, ...(defended ? { lawyerSong: next.state.lawyerSong === 1 ? (0 as const) : (1 as const) } : {}), ...(ended ? { status: "POST_GAME" as const } : {}) }, effects: next.effects });
+}
+
+/** Kaydın ardından kurucunun telefonunun kendi sesiyle okuyacağı metin (adlar ve mektup önceden kaydedilemez). */
+export function speechFor(room: RoomRecord, e: Extract<Effect, { type: "NARRATE" }>): string | undefined {
+  const name = (id: PlayerId | undefined) => room.members.find((m) => m.id === id)?.name;
+  if (e.letter) {
+    const to = name(e.letter.to);
+    return `${to ? `${to}, sana` : "Sana"} bir mektup var. ${e.letter.text}`;
   }
-  return ok({ room: updated, effects: next.effects });
+  const [a, b] = (e.who ?? []).map(name);
+  if (e.clip === "LAWYER" && a) return `${a} bu gündüz asılamaz.`;
+  if (e.clip === "SACRIFICE" && a && b) return `${a}, ${b} için kendini feda etti.`;
+  return undefined;
 }
 
 export function playAgain(room: RoomRecord, by: PlayerId): Result<RoomRecord> {

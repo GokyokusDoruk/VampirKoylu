@@ -20,12 +20,6 @@ describe("assignRoles", () => {
     expect(differs).toBe(true);
   });
 
-  it("Yedek Polis devrinde oyuncu Polis olur", () => {
-    for (let seed = 0; seed < 20; seed++) {
-      expect(assignRoles(ids(12), defaultRoleCounts(12), seed, "p5").roles.p5).toBe("POLIS");
-    }
-  });
-
   it("Sevgili çiftini döndürür", () => {
     const { roles, lovers } = assignRoles(ids(10), defaultRoleCounts(10), 3);
     expect(lovers).not.toBeNull();

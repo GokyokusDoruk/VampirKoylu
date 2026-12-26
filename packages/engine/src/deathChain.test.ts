@@ -220,17 +220,9 @@ describe("kazanma önceliği (docs/01 §7)", () => {
     expect(r.winners).toEqual(expect.arrayContaining(["l1", "l2"]));
   });
 
-  it("sarhoş vampir eşitlikte sayılmaz: 1–1, 2–2, 3–3 sürer; 2–1 biter", () => {
-    expect(checkWin(game({ v: "VAMPIR", k: "KOYLU" }, {}), 0, ["v"])).toBeNull();
-    expect(checkWin(game({ v: "VAMPIR", w: "VAMPIR", k: "KOYLU", k2: "KOYLU" }, {}), 0, ["w"])).toBeNull();
-    expect(checkWin(game({ v: "VAMPIR", w: "VAMPIR", x: "VAMPIR", k: "KOYLU", k2: "KOYLU", k3: "KOYLU" }, {}), 0, ["x"])).toBeNull();
-    expect(checkWin(game({ v: "VAMPIR", w: "VAMPIR", k: "KOYLU" }, {}), 0, ["w"])?.winner).toBe("VAMPIR");
-    expect(checkWin(game({ v: "VAMPIR", w: "VAMPIR", k: "KOYLU", k2: "KOYLU" }, {}), 0, ["k"])?.winner).toBe("VAMPIR");
-  });
-
-  it("vampirler sayıca eşitlenince kazanır; Polis öldüyse seerDied", () => {
+  it("vampirler sayıca eşitlenince kazanır", () => {
     const s = game({ v: "VAMPIR", k: "KOYLU" }, { p: "POLIS", d: "DUKTUR" });
-    expect(checkWin(s, 0)).toMatchObject({ winner: "VAMPIR", seerDied: true });
+    expect(checkWin(s, 0)).toMatchObject({ winner: "VAMPIR" });
   });
 });
 
@@ -376,6 +368,7 @@ describe("rol açıklanınca çalan ses", () => {
     const take = (target: string) => {
       let s = nightKill(newGame(CAST), "e");
       s = until(s, revengeOf("e"));
+      expect(musicFor(s)!.fx).toMatchObject({ cue: "ENISTE_CHOOSE", plays: 2, since: t(s), until: nextDeadline(s) });
       s = ev(s, { type: "REVENGE_PICK", by: "e", target, now: t(s) });
       return until(s, roleFrame(target));
     };

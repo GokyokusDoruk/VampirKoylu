@@ -241,7 +241,7 @@ describe("sabah çözümü", () => {
     s = send(s, { type: "REMOVE_PLAYER", playerId: "p", now: now(s) }).state;
     s = send(s, { type: "NIGHT_PICK", by: "v", target: "k", now: now(s) }).state;
     s = until(s, (x) => x.phase.kind === "GAME_OVER");
-    expect(s.phase).toMatchObject({ kind: "GAME_OVER", result: { winner: "VAMPIR", seerDied: true } });
+    expect(s.phase).toMatchObject({ kind: "GAME_OVER", result: { winner: "VAMPIR" } });
   });
 });
 
@@ -492,19 +492,8 @@ describe("sarhoş vampir eşitliği", () => {
     return until(s, (x) => x.phase.kind === "GAME_OVER" || isDay(2)(x));
   };
 
-  it("2 vampir – 2 köylüde vampirlerden biri sarhoşsa oyun bitmez, gündüz oylanır ve vampir asılabilir", () => {
-    let s = nightWith("w");
-    expect(s.phase).toMatchObject({ kind: "DAY", round: 2 });
-    s = until(s, isDay(2, "OPEN"));
-    expect(viewFor(s, "w")!.phase).toMatchObject({ canVote: false });
-    for (const by of ["s", "k2", "v"]) s = send(s, { type: "DAY_VOTE", by, target: by === "v" ? "k2" : "w", now: now(s) }).state;
-    s = until(s, (x) => x.phase.kind === "NIGHT" || x.phase.kind === "GAME_OVER");
-    expect(s.players.w!.alive).toBe(false);
-    expect(s.phase.kind).toBe("NIGHT"); // 1 vampir – 2 köylü: oyun sürer
-  });
-
-  it("sarhoş köylüyse eşitlikte vampirler kazanır", () => {
-    expect(nightWith("k2").phase).toMatchObject({ kind: "GAME_OVER", result: { winner: "VAMPIR" } });
+  it("eşitlikte vampirler kazanır; vampirlerden biri sarhoş olsa da", () => {
+    for (const drunk of ["w", "k2"]) expect(nightWith(drunk).phase).toMatchObject({ kind: "GAME_OVER", result: { winner: "VAMPIR" } });
   });
 });
 

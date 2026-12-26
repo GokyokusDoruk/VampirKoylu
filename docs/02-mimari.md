@@ -194,13 +194,19 @@ Lobide "Kaos modu" açıksa (yalnızca oda kurucusu, oyun dışında) her gece r
 
 Eski müziklerin tümü kaldırıldı; telefonda daha önce seçilmiş dosyalar da kullanılmaz. Dosyalar `apps/web/public/audio/` altındadır, repoya girmez; dosyası olmayan ses sessiz geçer. Eşleme: `apps/web/src/sounds.ts`, ne zaman çalacağı: `packages/engine/src/view.ts` (`musicFor`).
 
-**Tekrar kuralı:** yalnız gündüz tartışma müziği başa sarar; alkış 3 kez çalar. Diğer her ses bir kez çalar, süresi bitince susar ve durum her tekrarlandığında (her gece, her gündüz) baştan başlar. Kendi süresi dolmadan ekran değişirse son 0,8 saniyede kısılır.
+**Tekrar kuralı:** yalnız gündüz tartışma müziği başa sarar; alkış ve Postacı turu 3, Küçük Enişte'nin seçimi 2 kez çalar. Diğer her ses bir kez çalar, süresi bitince susar ve durum her tekrarlandığında (her gece, her gündüz) baştan başlar. Kendi süresi dolmadan ekran değişirse son 0,8 saniyede kısılır.
 
 | Dosya | Ne zaman |
 |---|---|
 | `intro` | Açılış ekranına ilk dokunuş (her telefonda; süren bir oyuna geri dönülüyorsa çalmaz) |
 | `role_look` | Oyun başında roller bakılırken |
 | `vampire_turn`, `guard_turn`, `police_turn`, `fortune_turn`, `medium_turn`, `drunk_turn`, `gossip_turn`, `silence_turn`, `singer_turn`, `cuff_turn`, `watch_turn` | Anons bitince o rolün gece turunda; rolün sahibi ölüyse de çalar |
+| `cafe_turn`, `wizard_turn`, `barber_turn`, `cult_turn` | Kahveci, Büyücü, Berber, Tarikatçı turu |
+| `postman_turn` | Postacı turu; yazma süresi uzun olduğu için en fazla 3 kez |
+| `eniste_choose` | Küçük Enişte kimi götüreceğini seçerken (20 sn, 2 kez) |
+| `shepherd` | Gündüz ölen Çoban, 10 sn içinde seçerken; seçince kısılır |
+| `lawyer_1`, `lawyer_2` | Avukat müvekkilini seçince (10 sn); her kullanımda sıra öbür şarkıya geçer, oda oyunlar arasında hatırlar |
+| `letter` | Gündüz, mektup okunmadan önce (10 sn) |
 | `doctor` | Duktur turu (artık sitede de var; `private-audio` klasörü boş) |
 | `night_death` | Gece biri öldüyse sabah yazısıyla |
 | `applause` | Duktur kurtarınca, 3 kez |

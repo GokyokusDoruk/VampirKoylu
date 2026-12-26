@@ -6,6 +6,7 @@ import {
   ROLE_SET_ERROR_TEXT,
   defaultRoleCounts,
   totalRoles,
+  maxRoleCount,
   validateRoleCounts,
   type ClientMessage,
   type PlayerView,
@@ -161,7 +162,7 @@ export function LobbyScreen({ room, onLeave }: Props) {
   );
 }
 
-const ROLE_ORDER: readonly RoleId[] = ["VAMPIR", "KURT_ADAM", "YARASA", "KOYLU", "MUHTAR", "DUKTUR", "FEDAI", "POLIS", "YEDEK_POLIS", "FALCI", "MEDYUM", "BEKCI", "SARHOS", "DEDIKODUCU", "KAYNANA", "TURKUCU", "KELEPCECI", "AVCI", "KUCUK_ENISTE", "SEVGILI", "KUMARBAZ"];
+const ROLE_ORDER: readonly RoleId[] = ["VAMPIR", "KURT_ADAM", "YARASA", "KOYLU", "MUHTAR", "DUKTUR", "FEDAI", "POLIS", "YEDEK_POLIS", "FALCI", "MEDYUM", "BEKCI", "SARHOS", "DEDIKODUCU", "KAYNANA", "TURKUCU", "KELEPCECI", "KAHVECI", "BUYUCU", "AVUKAT", "COBAN", "POSTACI", "BERBER", "AVCI", "KUCUK_ENISTE", "SEVGILI", "KUMARBAZ", "TARIKATCI"];
 
 /** Rol setindeki ilk sorun (yoksa null): oyun bu düzelmeden başlamaz. */
 function roleProblem(counts: RoleCounts, players: number): string | null {
@@ -240,7 +241,7 @@ function RoleSetup({ count, custom, editable, onChange }: { count: number; custo
         {shown.map((role) => {
           const n = counts[role] ?? 0;
           const by = role === "SEVGILI" ? 2 : 1; // Sevgililer çifttir
-          const max = role === "SEVGILI" ? 2 : role === "MUHTAR" || role === "KUMARBAZ" ? 1 : MAX_PLAYERS;
+          const max = maxRoleCount(role);
           const label = ROLES[role].label;
           return (
             <li key={role} className={n === 0 ? "none" : ""}>
@@ -290,6 +291,14 @@ function RoleSetup({ count, custom, editable, onChange }: { count: number; custo
         (Lorc, Delapouite ve diğerleri),{" "}
         <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">
           CC BY 3.0
+        </a>
+        . Anons sesi: Piper TTS,{" "}
+        <a href="https://github.com/marytts/dfki-ot-data" target="_blank" rel="noreferrer">
+          DFKI Türkçe ses verisi
+        </a>{" "}
+        (değiştirildi),{" "}
+        <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">
+          CC BY-NC-SA 4.0
         </a>
       </p>
     </section>
