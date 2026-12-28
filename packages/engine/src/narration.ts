@@ -174,6 +174,52 @@ export const NARRATION_TEXT: Record<ClipId, string> = {
   TURN_SLEEP_POSTACI: CLOSE_EYES,
 };
 
+// ── Aynı anonsların İngilizcesi (kurucunun telefonu İngilizceyse) ──
+
+const CLOSE_EYES_EN = "Everyone, close your eyes.";
+const TURN_EN: Record<SpokenTurn, string> = {
+  VAMPIR: "Vampires",
+  DUKTUR: "Doctor",
+  FEDAI: "Bodyguard",
+  POLIS: "Police Officer or Backup Officer",
+  SARHOS: "Drunkard",
+  BEKCI: "Watchman",
+  FALCI: "Fortune Teller",
+  MEDYUM: "Medium",
+  DEDIKODUCU: "Gossip",
+  KAYNANA: "Mother-in-Law",
+  TURKUCU: "Folk Singer",
+  KELEPCECI: "Handcuffer",
+  KAHVECI: "Café Owner",
+  BUYUCU: "Wizard",
+  TARIKATCI: "Cult Leader",
+  BERBER: "Barber",
+  POSTACI: "Postman",
+};
+const turnsEn = (kind: string, text: (who: string) => string) => Object.fromEntries(Object.entries(TURN_EN).map(([turn, who]) => [`TURN_${kind}_${turn}`, text(who)]));
+
+export const NARRATION_TEXT_EN = {
+  DAY_START: "The day begins. Let the discussion start.",
+  VOTE_CLOSED: "Voting is over.",
+  NIGHT_START: "Night is falling. Close your eyes.",
+  VAMPIRES_WAKE: "Vampires, open your eyes.",
+  LOVERS_WAKE: "Lovers, open your eyes.",
+  EYES_CLOSE: CLOSE_EYES_EN,
+  SETUP_WAKE: "Everyone, open your eyes.",
+  NIGHT_END: "Everyone, open your eyes. The night is over.",
+  GAMBLE_START: "Time to bet. Everyone, make your guess.",
+  LETTER: "The Postman left a letter.",
+  LAWYER: "The Lawyer chose a client.",
+  SACRIFICE: "There was a sacrifice last night.",
+  LAST_SHAVE: "The Barber gave a last shave.",
+  LAST_SHAVE_BOTH: "The Barber gave a last shave. The vampires chose the Barber too.",
+  CHAOS_START: "Chaos night begins. Everyone, choose on your phone.",
+  CHAOS_END: "The night is over.",
+  ...turnsEn("WAKE", (who) => `${who}, open your eyes.`),
+  ...turnsEn("NEXT", (who) => `${CLOSE_EYES_EN} ${who}, open your eyes.`),
+  ...turnsEn("SLEEP", () => CLOSE_EYES_EN),
+} as Record<ClipId, string>;
+
 /** TTS süresi tahmini (anlatıcıdan "bitti" haberi gelmezse kullanılır). */
 export const DEFAULT_CLIP_MS = {
   ...Object.fromEntries(Object.entries(NARRATION_TEXT).map(([id, text]) => [id, Math.max(2500, Math.round(text.length * 80) + 900)])),

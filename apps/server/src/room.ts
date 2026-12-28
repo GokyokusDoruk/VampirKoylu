@@ -300,15 +300,17 @@ export function applyGameEvent(room: RoomRecord, event: GameEvent): Result<GameS
 }
 
 /** Kaydın ardından kurucunun telefonunun kendi sesiyle okuyacağı metin (adlar ve mektup önceden kaydedilemez). */
-export function speechFor(room: RoomRecord, e: Extract<Effect, { type: "NARRATE" }>): string | undefined {
+export function speechFor(room: RoomRecord, e: Extract<Effect, { type: "NARRATE" }>, lang: "tr" | "en" = "tr"): string | undefined {
+  const en = lang === "en";
   const name = (id: PlayerId | undefined) => room.members.find((m) => m.id === id)?.name;
   if (e.letter) {
     const to = name(e.letter.to);
+    if (en) return `${to ? `${to}, there` : "There"} is a letter for you. ${e.letter.text}`;
     return `${to ? `${to}, sana` : "Sana"} bir mektup var. ${e.letter.text}`;
   }
   const [a, b] = (e.who ?? []).map(name);
-  if (e.clip === "LAWYER" && a) return `${a} bu gündüz asılamaz.`;
-  if (e.clip === "SACRIFICE" && a && b) return `${a}, ${b} için kendini feda etti.`;
+  if (e.clip === "LAWYER" && a) return en ? `${a} cannot be hanged today.` : `${a} bu gündüz asılamaz.`;
+  if (e.clip === "SACRIFICE" && a && b) return en ? `${a} gave their life for ${b}.` : `${a}, ${b} için kendini feda etti.`;
   return undefined;
 }
 

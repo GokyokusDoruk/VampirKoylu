@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { fileToAvatar } from "../avatar.ts";
 import { Avatar } from "../Avatar.tsx";
 import type { Profile } from "../storage.ts";
+import { getLang, serverText, t } from "../i18n/index.tsx";
 
 const MAX_NAME = 16;
 
@@ -24,7 +25,7 @@ export function ProfileScreen({ initial, onDone }: { initial: Profile | null; on
 
   return (
     <main className="screen center">
-      <h1 className="logo">Vampir<br />Köylü</h1>
+      <h1 className="logo">{getLang() === "en" ? <>Vampire<br />Village</> : <>{t("Vampir")}<br />{t("Köylü")}</>}</h1>
       <form
         className="card stack"
         onSubmit={(e) => {
@@ -34,23 +35,23 @@ export function ProfileScreen({ initial, onDone }: { initial: Profile | null; on
       >
         <button type="button" className="avatar-pick" onClick={() => fileRef.current?.click()}>
           <Avatar name={trimmed || "?"} src={avatar} size={96} />
-          <span>{avatar ? "Fotoğrafı değiştir" : "Profil fotoğrafı ekle"}</span>
+          <span>{avatar ? t("Fotoğrafı değiştir") : t("Profil fotoğrafı ekle")}</span>
         </button>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void pick(e.target.files?.[0])} />
         <label className="field">
-          <span>Kullanıcı adı</span>
+          <span>{t("Kullanıcı adı")}</span>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={MAX_NAME}
             autoComplete="nickname"
             enterKeyHint="done"
-            placeholder="Adın"
+            placeholder={t("Adın")}
             autoFocus={!initial}
           />
         </label>
-        {error && <p className="error">{error}</p>}
-        <button className="btn primary" disabled={!trimmed}>Devam</button>
+        {error && <p className="error">{serverText(error)}</p>}
+        <button className="btn primary" disabled={!trimmed}>{t("Devam")}</button>
       </form>
     </main>
   );

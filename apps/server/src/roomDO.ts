@@ -234,8 +234,9 @@ export class RoomDO extends DurableObject<Env> {
     for (const e of effects) {
       if (e.type !== "NARRATE") continue;
       const text = speechFor(room, e);
+      const textEn = speechFor(room, e, "en");
       for (const s of this.sockets()) {
-        if (s.playerId === room.narratorId) this.send(s.ws, { t: "NARRATE", clip: e.clip, ...(text ? { text } : {}), serverNow: now });
+        if (s.playerId === room.narratorId) this.send(s.ws, { t: "NARRATE", clip: e.clip, ...(text ? { text } : {}), ...(textEn ? { textEn } : {}), serverNow: now });
       }
     }
   }

@@ -16,7 +16,7 @@ import {
 } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
 import { RoleArt } from "../RoleArt.tsx";
-import { ROLE_GUIDE } from "../roleInfo.ts";
+import { rich, roleGuide, roleName, serverText, t } from "../i18n/index.tsx";
 import { unlockNarration } from "../narrator.ts";
 import { PUBLIC_ORIGIN } from "../config.ts";
 import type { RoomState } from "../useRoom.ts";
@@ -56,9 +56,9 @@ export function LobbyScreen({ room, onLeave }: Props) {
   if (!view) {
     return (
       <main className="screen center">
-        <p className="muted pulse">Odaya bağlanılıyor…</p>
+        <p className="muted pulse">{t("Odaya bağlanılıyor…")}</p>
         <button className="btn" onClick={onLeave}>
-          Vazgeç
+          {t("Vazgeç")}
         </button>
       </main>
     );
@@ -67,11 +67,11 @@ export function LobbyScreen({ room, onLeave }: Props) {
   const isHost = view.me.isHost;
   const count = view.players.length;
   const custom = view.settings.customRoles;
-  const problem = count < MIN_PLAYERS ? `En az ${MIN_PLAYERS} oyuncu gerekli` : custom ? roleProblem(custom, count) : null;
+  const problem = count < MIN_PLAYERS ? t("En az {n} oyuncu gerekli", { n: MIN_PLAYERS }) : custom ? roleProblem(custom, count) : null;
   const share = async () => {
     const url = `${PUBLIC_ORIGIN}/?kod=${view.code}`;
     try {
-      if (navigator.share) await navigator.share({ title: "Vampir Köylü", text: `Oda kodu: ${view.code}`, url });
+      if (navigator.share) await navigator.share({ title: t("Vampir Köylü"), text: t("Oda kodu: {code}", { code: view.code }), url });
       else await navigator.clipboard.writeText(url);
     } catch {
       /* kullanıcı vazgeçti */
@@ -80,19 +80,19 @@ export function LobbyScreen({ room, onLeave }: Props) {
 
   return (
     <main className="screen lobby">
-      {conn !== "open" && <div className="banner warn">Bağlantı koptu, yeniden bağlanılıyor…</div>}
+      {conn !== "open" && <div className="banner warn">{t("Bağlantı koptu, yeniden bağlanılıyor…")}</div>}
 
       <header className="room-code">
-        <span className="label">ODA KODU</span>
-        <button className="code" onClick={() => void share()} title="Paylaş">
+        <span className="label">{t("ODA KODU")}</span>
+        <button className="code" onClick={() => void share()} title={t("Paylaş")}>
           {view.code}
         </button>
-        <span className="muted">Kodu masadakilere söyle ya da dokunup paylaş</span>
+        <span className="muted">{t("Kodu masadakilere söyle ya da dokunup paylaş")}</span>
       </header>
 
       <section>
         <h2>
-          Oyuncular <span className="muted">{count}/{MAX_PLAYERS}</span>
+          {t("Oyuncular")} <span className="muted">{count}/{MAX_PLAYERS}</span>
         </h2>
         <ul className="players">
           {view.players.map((p) => {
@@ -102,15 +102,15 @@ export function LobbyScreen({ room, onLeave }: Props) {
                 <Avatar name={p.name} src={avatars[p.id]} size={52} dim={!p.connected} />
                 <span className="pname">
                   {p.name}
-                  {p.isHost && <span title="Oda kurucusu"> 👑</span>}
+                  {p.isHost && <span title={t("Oda kurucusu")}> 👑</span>}
                 </span>
                 {!p.connected && (
                   <span className={`status${offFor >= GRACE_MS ? " late" : ""}`}>
-                    {p.disconnectedSince ? `koptu · ${mmss(offFor)}` : "bekleniyor"}
+                    {p.disconnectedSince ? t("koptu · {time}", { time: mmss(offFor) }) : t("bekleniyor")}
                   </span>
                 )}
                 {isHost && p.id !== view.me.id && (
-                  <button className="kick" aria-label={`${p.name} oyuncusunu çıkar`} onClick={() => send({ t: "KICK", playerId: p.id })}>
+                  <button className="kick" aria-label={t("{name} oyuncusunu çıkar", { name: p.name })} onClick={() => send({ t: "KICK", playerId: p.id })}>
                     ✕
                   </button>
                 )}
@@ -125,7 +125,7 @@ export function LobbyScreen({ room, onLeave }: Props) {
 
       {error && (
         <p className="toast" role="alert">
-          {error}
+          {serverText(error)}
         </p>
       )}
 
@@ -139,13 +139,13 @@ export function LobbyScreen({ room, onLeave }: Props) {
               send({ t: "START_GAME" });
             }}
           >
-            {problem ?? "Oyunu Başlat"}
+            {problem ?? t("Oyunu Başlat")}
           </button>
         ) : (
           <p className="muted center-text">
             {view.players.some((p) => p.isHost && !p.connected)
-              ? `Oda kurucusu ${view.players.find((p) => p.isHost)?.name} çıktı; geri dönmesi bekleniyor…`
-              : "Oda kurucusunun oyunu başlatması bekleniyor…"}
+              ? t("Oda kurucusu {name} çıktı; geri dönmesi bekleniyor…", { name: view.players.find((p) => p.isHost)?.name ?? "?" })
+              : t("Oda kurucusunun oyunu başlatması bekleniyor…")}
           </p>
         )}
         <button
@@ -155,7 +155,7 @@ export function LobbyScreen({ room, onLeave }: Props) {
             onLeave();
           }}
         >
-          Odadan ayrıl
+          {t("Odadan ayrıl")}
         </button>
       </footer>
     </main>
@@ -167,10 +167,10 @@ const ROLE_ORDER: readonly RoleId[] = ["VAMPIR", "KURT_ADAM", "YARASA", "KOYLU",
 /** Rol setindeki ilk sorun (yoksa null): oyun bu düzelmeden başlamaz. */
 function roleProblem(counts: RoleCounts, players: number): string | null {
   const diff = players - totalRoles(counts);
-  if (diff > 0) return `${diff} rol eksik`;
-  if (diff < 0) return `${-diff} rol fazla`;
+  if (diff > 0) return t("{n} rol eksik", { n: diff });
+  if (diff < 0) return t("{n} rol fazla", { n: -diff });
   const first = validateRoleCounts(counts, players)[0];
-  return first ? ROLE_SET_ERROR_TEXT[first] : null;
+  return first ? serverText(ROLE_SET_ERROR_TEXT[first]) : null;
 }
 
 const TEAM_LABEL = { KOYLU: "Köylü takımı", VAMPIR: "Vampir takımı", TEK: "Tek başına" } as const;
@@ -182,28 +182,29 @@ function RoleDialog({ role, onClose }: { role: RoleId; onClose: () => void }) {
     const el = ref.current;
     if (el && !el.open) el.showModal();
   }, []);
-  const { label, team } = ROLES[role];
-  const { night, day, note } = ROLE_GUIDE[role];
+  const { team } = ROLES[role];
+  const label = roleName(role);
+  const { night, day, note } = roleGuide(role);
   return (
     <dialog ref={ref} className="role-dialog" aria-label={label} onClose={onClose} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
       <div className="role-dialog-body">
         <RoleArt role={role} size={96} />
         <h3 className={team === "VAMPIR" ? "vamp" : ""}>{label}</h3>
-        <span className="muted">{TEAM_LABEL[team]}</span>
+        <span className="muted">{t(TEAM_LABEL[team])}</span>
         <dl>
-          <dt>🌙 Gece</dt>
+          <dt>{t("🌙 Gece")}</dt>
           <dd>{night}</dd>
-          <dt>☀️ Gündüz</dt>
+          <dt>{t("☀️ Gündüz")}</dt>
           <dd>{day}</dd>
           {note && (
             <>
-              <dt>❗ Unutma</dt>
+              <dt>{t("❗ Unutma")}</dt>
               <dd>{note}</dd>
             </>
           )}
         </dl>
         <button className="btn primary" onClick={() => ref.current?.close()}>
-          Kapat
+          {t("Kapat")}
         </button>
       </div>
     </dialog>
@@ -234,15 +235,15 @@ function RoleSetup({ count, custom, editable, onChange }: { count: number; custo
   return (
     <section>
       <h2>
-        Roller {!editable && <span className="muted">(oda kurucusu ayarlar)</span>}
+        {t("Roller")} {!editable && <span className="muted">{t("(oda kurucusu ayarlar)")}</span>}
       </h2>
-      <p className="muted small">Ne yaptığını görmek için role dokun.</p>
+      <p className="muted small">{t("Ne yaptığını görmek için role dokun.")}</p>
       <ul className="role-setup">
         {shown.map((role) => {
           const n = counts[role] ?? 0;
           const by = role === "SEVGILI" ? 2 : 1; // Sevgililer çifttir
           const max = maxRoleCount(role);
-          const label = ROLES[role].label;
+          const label = roleName(role);
           return (
             <li key={role} className={n === 0 ? "none" : ""}>
               <button className="role-about" aria-haspopup="dialog" onClick={() => setOpenRole(role)}>
@@ -250,13 +251,13 @@ function RoleSetup({ count, custom, editable, onChange }: { count: number; custo
                 <span className="pname">{label}</span>
               </button>
               {editable && (
-                <button className="step" aria-label={`${label} azalt`} disabled={n <= 0} onClick={() => step(role, -by)}>
+                <button className="step" aria-label={t("{role} azalt", { role: label })} disabled={n <= 0} onClick={() => step(role, -by)}>
                   −
                 </button>
               )}
               <b className="role-n">{n}</b>
               {editable && (
-                <button className="step" aria-label={`${label} artır`} disabled={n >= max} onClick={() => step(role, by)}>
+                <button className="step" aria-label={t("{role} artır", { role: label })} disabled={n >= max} onClick={() => step(role, by)}>
                   +
                 </button>
               )}
@@ -266,37 +267,37 @@ function RoleSetup({ count, custom, editable, onChange }: { count: number; custo
       </ul>
       {openRole && <RoleDialog role={openRole} onClose={() => setOpenRole(null)} />}
       <p className={`role-total${problem ? " bad" : ""}`} role="status">
-        Toplam <b>{totalRoles(counts)}</b> rol / <b>{count}</b> oyuncu{problem ? ` — ${problem}` : ""}
+        {rich("Toplam {roles} rol / {players} oyuncu", { roles: <b>{totalRoles(counts)}</b>, players: <b>{count}</b> })}{problem ? ` — ${problem}` : ""}
       </p>
       {count >= MIN_PLAYERS && (
         <div className="role-tip">
           <p>
-            💡 <b>{count} kişi için önerimiz:</b>{" "}
+            💡 <b>{t("{n} kişi için önerimiz:", { n: count })}</b>{" "}
             {ROLE_ORDER.filter((r) => suggestion[r])
-              .map((r) => `${suggestion[r]} ${ROLES[r].label}`)
+              .map((r) => `${suggestion[r]} ${roleName(r)}`)
               .join(", ")}
           </p>
           {editable && !automatic && (
             <button className="btn small-btn" onClick={() => change(null)}>
-              Öneriyi uygula
+              {t("Öneriyi uygula")}
             </button>
           )}
         </div>
       )}
       <p className="muted small">
-        Rol çizimleri:{" "}
+        {t("Rol çizimleri:")}{" "}
         <a href="https://game-icons.net" target="_blank" rel="noreferrer">
           game-icons.net
         </a>{" "}
-        (Lorc, Delapouite ve diğerleri),{" "}
+        {t("(Lorc, Delapouite ve diğerleri),")}{" "}
         <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">
           CC BY 3.0
         </a>
-        . Anons sesi: Piper TTS,{" "}
+        {t(". Anons sesi: Piper TTS,")}{" "}
         <a href="https://github.com/marytts/dfki-ot-data" target="_blank" rel="noreferrer">
-          DFKI Türkçe ses verisi
+          {t("DFKI Türkçe ses verisi")}
         </a>{" "}
-        (değiştirildi),{" "}
+        {t("(değiştirildi),")}{" "}
         <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">
           CC BY-NC-SA 4.0
         </a>
@@ -307,19 +308,19 @@ function RoleSetup({ count, custom, editable, onChange }: { count: number; custo
 
 const DAY_OPTIONS = [120_000, 180_000, 240_000, 360_000, 480_000, 600_000];
 const TURN_OPTIONS = [20_000, 30_000, 45_000, 60_000, 90_000, 120_000, 180_000];
-const fmt = (ms: number) => (ms >= 60_000 ? `${ms / 60_000} dk` : `${ms / 1000} sn`);
+const fmt = (ms: number) => (ms >= 60_000 ? t("{n} dk", { n: ms / 60_000 }) : t("{n} sn", { n: ms / 1000 }));
 
 function Settings({ view, editable, onChange }: { view: PlayerView; editable: boolean; onChange: (s: Partial<RoomSettings>) => void }) {
   const s = view.settings;
   return (
     <section>
-      <h2>Ayarlar {!editable && <span className="muted">(oda kurucusu değiştirir)</span>}</h2>
+      <h2>{t("Ayarlar")} {!editable && <span className="muted">{t("(oda kurucusu değiştirir)")}</span>}</h2>
       <div className="settings">
-        <Select label="Gündüz süresi" value={s.dayDurationMs} options={DAY_OPTIONS} disabled={!editable} onChange={(v) => onChange({ dayDurationMs: v })} />
-        <Select label="Gece hamle süresi" value={s.nightTurnMaxMs} options={TURN_OPTIONS} disabled={!editable} onChange={(v) => onChange({ nightTurnMaxMs: v })} />
+        <Select label={t("Gündüz süresi")} value={s.dayDurationMs} options={DAY_OPTIONS} disabled={!editable} onChange={(v) => onChange({ dayDurationMs: v })} />
+        <Select label={t("Gece hamle süresi")} value={s.nightTurnMaxMs} options={TURN_OPTIONS} disabled={!editable} onChange={(v) => onChange({ nightTurnMaxMs: v })} />
         <div className="setting">
-          <span>Oylama</span>
-          <div className="segmented" role="radiogroup" aria-label="Oylama">
+          <span>{t("Oylama")}</span>
+          <div className="segmented" role="radiogroup" aria-label={t("Oylama")}>
             {(["OPEN", "CLOSED"] as const).map((m) => (
               <button
                 key={m}
@@ -329,17 +330,17 @@ function Settings({ view, editable, onChange }: { view: PlayerView; editable: bo
                 disabled={!editable}
                 onClick={() => onChange({ votingMode: m })}
               >
-                {m === "OPEN" ? "Açık" : "Kapalı"}
+                {m === "OPEN" ? t("Açık") : t("Kapalı")}
               </button>
             ))}
           </div>
         </div>
         <div className="setting chaos-setting">
           <span>
-            Kaos modu
-            <small className="muted"> geceleri tüm roller aynı anda oynar</small>
+            {t("Kaos modu")}
+            <small className="muted"> {t("geceleri tüm roller aynı anda oynar")}</small>
           </span>
-          <div className="segmented" role="radiogroup" aria-label="Kaos modu">
+          <div className="segmented" role="radiogroup" aria-label={t("Kaos modu")}>
             {([false, true] as const).map((on) => (
               <button
                 key={String(on)}
@@ -349,7 +350,7 @@ function Settings({ view, editable, onChange }: { view: PlayerView; editable: bo
                 disabled={!editable}
                 onClick={() => onChange({ chaos: on })}
               >
-                {on ? "Açık" : "Kapalı"}
+                {on ? t("Açık|kaos") : t("Kapalı|kaos")}
               </button>
             ))}
           </div>

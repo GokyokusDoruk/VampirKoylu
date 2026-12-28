@@ -455,7 +455,7 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: v
 .intro-tag { margin: 16px 0 0; font-style: italic; letter-spacing: .08em; color: var(--muted); font-size: clamp(15px, 4.4vw, 21px); opacity: 0; animation: introIn 1s ease-out 10.6s forwards; }
 
 .intro-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, .75) 100%); }
-.intro-skip { position: absolute; right: 14px; top: max(14px, env(safe-area-inset-top)); background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.intro-skip { position: absolute; left: 14px; top: max(14px, env(safe-area-inset-top)); background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 13px; color: var(--muted); cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   .intro-bat, .intro-mist, .intro-flash { display: none; }
@@ -571,3 +571,11 @@ body:has(.role-dialog[open]) { overflow: hidden; }
 .ghost-taps .good { background: #2f9e44; }
 .ghost-taps .bad { background: var(--blood2); }
 .ghost-taps button:active { transform: scale(.82); }
+
+/* Dil seçimi: her ekranda sağ üstte; ekranlar üstte ona yer bırakır (açılış hariç). */
+.lang-toggle { position: absolute; z-index: 4; top: max(10px, calc(env(safe-area-inset-top) + 4px)); right: max(14px, env(safe-area-inset-right), calc(50% - 226px)); display: flex; border: 1px solid var(--line); border-radius: 999px; background: var(--bg2); padding: 2px; }
+.lang-toggle button { position: relative; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 13px; font-weight: 700; min-width: 40px; height: 28px; cursor: pointer; }
+.lang-toggle button::after { content: ""; position: absolute; inset: -8px 0; } /* parmakla basılabilir alan */
+.lang-toggle button.on { background: var(--blood); color: #fff; }
+.lang-toggle:has(+ .intro) { position: fixed; z-index: 1001; }
+.screen { padding-top: max(52px, calc(env(safe-area-inset-top) + 46px)); }

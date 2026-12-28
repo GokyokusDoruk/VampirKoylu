@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createRoom, joinRoom } from "../api.ts";
 import { Avatar } from "../Avatar.tsx";
 import type { Profile, Session } from "../storage.ts";
+import { serverText, t } from "../i18n/index.tsx";
 
 interface Props {
   profile: Profile;
@@ -30,18 +31,18 @@ export function HomeScreen({ profile, initialCode, notice, onSession, onEditProf
 
   return (
     <main className="screen center">
-      <h1 className="logo small">Vampir Köylü</h1>
+      <h1 className="logo small">{t("Vampir Köylü")}</h1>
       <button className="me" onClick={onEditProfile}>
         <Avatar name={profile.name} src={profile.avatar} size={44} />
         <span>{profile.name}</span>
-        <span className="muted">düzenle</span>
+        <span className="muted">{t("düzenle")}</span>
       </button>
-      {notice && <p className="notice">{notice}</p>}
+      {notice && <p className="notice">{serverText(notice)}</p>}
       <section className="card stack">
         <button className="btn primary big" disabled={busy !== null} onClick={() => void run("create")}>
-          {busy === "create" ? "Oda kuruluyor…" : "Oyun Kur"}
+          {busy === "create" ? t("Oda kuruluyor…") : t("Oyun Kur")}
         </button>
-        <div className="divider"><span>veya</span></div>
+        <div className="divider"><span>{t("veya")}</span></div>
         <form
           className="stack"
           onSubmit={(e) => {
@@ -50,7 +51,7 @@ export function HomeScreen({ profile, initialCode, notice, onSession, onEditProf
           }}
         >
           <label className="field">
-            <span>Oda kodu</span>
+            <span>{t("Oda kodu")}</span>
             <input
               className="code-input"
               value={code}
@@ -62,10 +63,10 @@ export function HomeScreen({ profile, initialCode, notice, onSession, onEditProf
             />
           </label>
           <button className="btn" disabled={code.length !== 4 || busy !== null}>
-            {busy === "join" ? "Bağlanılıyor…" : "Oyuna Bağlan"}
+            {busy === "join" ? t("Bağlanılıyor…") : t("Oyuna Bağlan")}
           </button>
         </form>
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error">{serverText(error)}</p>}
       </section>
     </main>
   );

@@ -6,10 +6,21 @@ import { LobbyScreen } from "./screens/LobbyScreen.tsx";
 import { ProfileScreen } from "./screens/ProfileScreen.tsx";
 import { loadProfile, loadSession, saveProfile, saveSession, type Profile, type Session } from "./storage.ts";
 import { useRoom } from "./useRoom.ts";
+import { LangToggle, t, useLang } from "./i18n/index.tsx";
 
 const codeFromUrl = () => new URLSearchParams(location.search).get("kod")?.replace(/\D/g, "").slice(0, 4) ?? "";
 
 export function App() {
+  useLang(); // dil değişince bütün ekran yeniden çizilir
+  return (
+    <>
+      <LangToggle />
+      <Screens />
+    </>
+  );
+}
+
+function Screens() {
   const [profile, setProfile] = useState<Profile | null>(loadProfile);
   const [editing, setEditing] = useState(false);
   const [session, setSession] = useState<Session | null>(loadSession);
@@ -60,9 +71,9 @@ function Room({ session, onEnd }: { session: Session; onEnd: (reason: string | n
     return (
       <main className="screen center">
         <section className="card stack">
-          <p>Oyun başka bir sekmede açık.</p>
+          <p>{t("Oyun başka bir sekmede açık.")}</p>
           <button className="btn primary" onClick={room.reclaim}>
-            Burada devam et
+            {t("Burada devam et")}
           </button>
         </section>
       </main>

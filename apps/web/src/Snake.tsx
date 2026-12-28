@@ -1,5 +1,6 @@
 // Ölenler için eski usul yılan oyunu (duvara veya kendine çarpınca biter).
 import { useCallback, useEffect, useRef, useState } from "react";
+import { t } from "./i18n/index.tsx";
 
 const N = 18;
 const TICK_MS = 104; // 130 ms idi: %25 daha hızlı (130 / 1,25)
@@ -149,29 +150,29 @@ export function Snake({ best, onScore, onClose }: Props) {
   return (
     <div className="snake" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
       <div className="snake-head">
-        <b>🐍 Yılan</b>
-        <span>Skor: {score}</span>
-        <button className="btn small-btn" onClick={onClose}>Kapat</button>
+        <b>{t("🐍 Yılan")}</b>
+        <span>{t("Skor: {n}", { n: score })}</span>
+        <button className="btn small-btn" onClick={onClose}>{t("Kapat")}</button>
       </div>
       <p className="muted snake-best">
-        {best ? `En yüksek: ${best.name} — ${best.score}` : "Henüz skor yok"}
+        {best ? t("En yüksek: {name} — {score}", { name: best.name, score: best.score }) : t("Henüz skor yok")}
       </p>
       <div className="snake-body">
         <div className="snake-board" style={{ width: size, height: size }}>
           <canvas ref={canvas} width={N * 20} height={N * 20} style={{ width: size, height: size }} {...swipe} />
           {!running && (
             <div className="snake-overlay">
-              {over && <p>Oyun bitti — {score} puan</p>}
-              <button className="btn primary big" onClick={start}>{over ? "Tekrar" : "Başla"}</button>
+              {over && <p>{t("Oyun bitti — {n} puan", { n: score })}</p>}
+              <button className="btn primary big" onClick={start}>{over ? t("Tekrar") : t("Başla")}</button>
             </div>
           )}
         </div>
-        <div className="snake-pad" aria-label="Yön tuşları">
-          <button className="btn" onClick={() => turn("U")} aria-label="Yukarı">▲</button>
+        <div className="snake-pad" aria-label={t("Yön tuşları")}>
+          <button className="btn" onClick={() => turn("U")} aria-label={t("Yukarı")}>▲</button>
           <div>
-            <button className="btn" onClick={() => turn("L")} aria-label="Sol">◀</button>
-            <button className="btn" onClick={() => turn("D")} aria-label="Aşağı">▼</button>
-            <button className="btn" onClick={() => turn("R")} aria-label="Sağ">▶</button>
+            <button className="btn" onClick={() => turn("L")} aria-label={t("Sol")}>◀</button>
+            <button className="btn" onClick={() => turn("D")} aria-label={t("Aşağı")}>▼</button>
+            <button className="btn" onClick={() => turn("R")} aria-label={t("Sağ")}>▶</button>
           </div>
         </div>
       </div>

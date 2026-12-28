@@ -223,3 +223,10 @@ Eski müziklerin tümü kaldırıldı; telefonda daha önce seçilmiş dosyalar 
 | `vampire_hanged` | Rol yazısıyla: asılan vampir çıkınca |
 
 Linç öncesi gerilim ekranı, gündüz sarhoş duyurusu ve kaos gecesi sessizdir.
+
+## Diller (TR / EN)
+
+- Her telefon kendi dilini seçer (sağ üstteki EN/TR; `localStorage: vk.lang`, seçilmediyse Türkçe). Oda dili diye bir şey yoktur.
+- Ekran yazıları `apps/web/src/i18n/en.ts` sözlüğünden gelir; anahtar Türkçe yazının kendisidir (`t("…")`). Karşılığı olmayan yazıda typecheck hata verir. Rol metinleri `roleInfo.ts` ve `i18n/roles.en.ts` içindedir.
+- Sunucu ve motor hataları Türkçe gönderir, ekran çevirir; eksik çeviriyi `apps/server/src/i18n.test.mjs` yakalar.
+- Anonslar kurucunun telefonunun dilinde okunur. Türkçede kayıtlar (`audio/narration/`), İngilizcede telefonun kendi sesi (`NARRATION_TEXT_EN`). İngilizce kayıt eklenirse `narrator.ts` içindeki `CLIP_DIR` ayarlanır.

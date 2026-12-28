@@ -92,7 +92,7 @@ class MusicPlayer {
 
   private voices = new Map<string, Promise<AudioBuffer | null>>();
 
-  /** Kendi kaydın varsa anonsun ses dosyasını çalar; çalındıysa true (bitince çözülür), dosya yoksa false. */
+  /** `clip`: audio/ altındaki yol, uzantısız (narration/DAY_START). Kendi kaydın varsa anonsun ses dosyasını çalar; çalındıysa true (bitince çözülür), dosya yoksa false. */
   async playVoice(clip: string): Promise<boolean> {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== "running" || !this.master) return false;
@@ -117,7 +117,7 @@ class MusicPlayer {
       p = (async () => {
         for (const ext of ["mp3", "wav"]) {
           try {
-            const res = await withTimeout(fetch(`/audio/narration/${clip}.${ext}`), 15_000);
+            const res = await withTimeout(fetch(`/audio/${clip}.${ext}`), 15_000);
             // Dosya yoksa site ana sayfayı döndürür; onu ses sanma.
             if (!res.ok || res.headers.get("content-type")?.includes("text/html")) continue;
             return await withTimeout(this.context().decodeAudioData(await res.arrayBuffer()), 15_000);

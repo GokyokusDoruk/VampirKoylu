@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { INTRO_SOUND } from "./sounds.ts";
+import { t } from "./i18n/index.tsx";
 
 /** Toplam süre (sn): ~10 sn açılış + son yazı 2.8 sn kalır, sonra uygulama açılır. */
 const TOTAL_MS = 12800;
@@ -74,16 +75,16 @@ export function Intro({ onDone, withSound }: { onDone: () => void; withSound: bo
       <div className="intro-stage">
         <p className="intro-line l1">
           <span className="intro-brand">DorukPlays</span>
-          <span className="intro-sub">gururla sunar</span>
+          <span className="intro-sub">{t("gururla sunar")}</span>
         </p>
         <p className="intro-line l2">
-          Hepiniz iyi ki varsınız,
+          {t("Hepiniz iyi ki varsınız,")}
           <br />
-          <strong>hoş geldiniz</strong>
+          <strong>{t("hoş geldiniz")}</strong>
         </p>
         <div className="intro-line l3">
-          <h1 className="intro-title">Vampir Köylü</h1>
-          <p className="intro-tag">Köy uyur… vampirler uyanır.</p>
+          <h1 className="intro-title">{t("Vampir Köylü")}</h1>
+          <p className="intro-tag">{t("Köy uyur… vampirler uyanır.")}</p>
         </div>
       </div>
 
@@ -95,7 +96,7 @@ export function Intro({ onDone, withSound }: { onDone: () => void; withSound: bo
           tap();
         }}
       >
-        Geç
+        {t("Geç")}
       </button>
     </div>
   );

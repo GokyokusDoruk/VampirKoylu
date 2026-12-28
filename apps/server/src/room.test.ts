@@ -294,6 +294,11 @@ it("mektup, müvekkil ve fedakârlık adlarla okunur", () => {
   expect(say({ clip: "LAWYER", who: ["p1"] })).toBe("Ayşe bu gündüz asılamaz.");
   expect(say({ clip: "SACRIFICE", who: ["p2", "p1"] })).toBe("Ali, Ayşe için kendini feda etti.");
   expect(say({ clip: "DAY_START" })).toBeUndefined();
+  const sayEn = (e: object) => speechFor(room, { type: "NARRATE", ...e } as never, "en");
+  expect(sayEn({ clip: "LETTER", letter: { to: "p1", text: "Dikkat et." } })).toBe("Ayşe, there is a letter for you. Dikkat et.");
+  expect(sayEn({ clip: "LAWYER", who: ["p1"] })).toBe("Ayşe cannot be hanged today.");
+  expect(sayEn({ clip: "SACRIFICE", who: ["p2", "p1"] })).toBe("Ali gave their life for Ayşe.");
+  expect(sayEn({ clip: "DAY_START" })).toBeUndefined();
 });
 
 it("Avukat'ın iki şarkısı oyunlar arasında sırayla çalar", () => {

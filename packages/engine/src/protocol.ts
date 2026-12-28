@@ -86,7 +86,7 @@ export type GameAction =
 export type ServerMessage =
   | { t: "WELCOME"; code: string; playerId: PlayerId }
   | { t: "SNAPSHOT"; view: PlayerView; serverNow: Millis }
-  | { t: "NARRATE"; clip: ClipId; /** Kaydın ardından telefonun kendi sesiyle okunacak metin (mektup). */ text?: string; serverNow: Millis } //  yalnızca anlatıcıya
+  | { t: "NARRATE"; clip: ClipId; /** Kaydın ardından telefonun kendi sesiyle okunacak metin (mektup). */ text?: string; /** Aynı metnin İngilizcesi; hangisinin okunacağını telefonun dili belirler. */ textEn?: string; serverNow: Millis } //  yalnızca anlatıcıya
   | { t: "AVATARS"; avatars: Record<PlayerId, string | null> }
   /** Hayaletlerin boyadığı isimler; kimin boyadığı hiç gönderilmez. */
   | { t: "GHOSTS"; heat: GhostHeat }
