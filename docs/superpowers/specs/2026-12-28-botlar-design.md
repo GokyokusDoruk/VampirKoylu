@@ -48,12 +48,25 @@ Kimin kime oy verdiğini **yalnızca açık oylamada** bilir. Kapalıda o da yal
 
 | | Kolay | Orta | Zor |
 |---|---|---|---|
-| Hafıza | Yok | Son gün | Bütün oyun |
-| Oy analizi | Yok | O gün çok oy alanlar | Kim kimi astırdı, kim vampiri korudu, kimler birlikte oy veriyor |
+| Hafıza | Yok | Bugün ve önceki gün | Bütün oyun |
+| Oy analizi | Yok | O günün ve önceki günün oyları: kim kime oy verdi, kim çok oy aldı | Bütün günlerin oyları: kim kimi astırdı, kim vampiri korudu, kimler birlikte oy veriyor |
 | Ölümler | Önemsemez | Köylü astıranlardan biraz şüphelenir | Her açıklamadan sonra geçmiş oyları baştan değerlendirir |
 | Gece gücü | Rastgele | Çoğunlukla mantıklı | En çok bilgi veren / en tehlikeli hedef |
 | Kendi öğrendiği | Bazen göz ardı eder | Kullanır | Kullanır; Kurt Adam ve büyü payını hesaplar |
 | Oy | Rastgele, saçma hatalarla | Şüphelilerinden birine | Çoğunlukla en yüksek ihtimale |
+
+**Oylar ana kanıttır** (orta ve zor). Açık oylamada her günün "kim kime oy verdi" kaydı tutulur ve ölenlerin kimliği açıklandıkça yorumlanır:
+
+| Görülen | Yorumu |
+|---|---|
+| Vampir çıkan birine oy vermişti | Daha masum |
+| Köylü çıkan birinin asılmasına oy vermişti | Biraz daha şüpheli |
+| Vampir asılırken başkasına ya da "kimse ölmesin"e oy vermişti | Daha şüpheli |
+| Vampir çıkan biri ona hiç oy vermemişti | Biraz daha şüpheli |
+| Vampir çıkan biriyle sürekli aynı kişilere oy vermişti | Daha şüpheli (yalnız zor) |
+| Sonucu belli oylamada son anda çoğunluğa katıldı | Zayıf kanıt sayılır (yalnız zor) |
+
+Hiçbiri kesin kanıt değildir, yalnızca puanı değiştirir. Orta bot bunları son iki güne, zor bot bütün oyuna uygular. Kapalı oylamada kişi kişi kayıt olmadığından yalnızca toplam oylar kullanılır.
 
 **Olasılık**
 - Her bot yaşayan herkes için kendi şüphe puanını tutar. Rolleri ve bildikleri farklı olduğu için puanlar farklıdır.
