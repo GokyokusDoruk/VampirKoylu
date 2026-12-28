@@ -94,11 +94,12 @@ describe("gündüz", () => {
     }
   });
 
-  it("asılmasına 1–2 oy kalan bot yaklaşık %10 ihtimalle, günde en fazla bir kez gerçek rolünü itiraf eder", () => {
+  it("asılmasına 1–2 oy kalan bot yaklaşık %10 ihtimalle, günde en fazla bir kez rolünü itiraf eder; itirafların yaklaşık %40’ı yalandır", () => {
     const { room, now } = game(["ORTA", "ZOR", "ZOR", "KOLAY", "ORTA", "ZOR"]);
     let n = 0;
     let threats = 0;
-    for (let s = 0; s < 600; s++) {
+    let honest = 0;
+    for (let s = 0; s < 1500; s++) {
       const votes = (count: number): RoomRecord => ({ ...room, bots: { ...room.bots!, rng: s, say: [] }, game: { ...room.game!, day: { ...room.game!.day!, votes: Object.fromEntries(["host", "b1", "b2"].slice(0, count).map((id) => [id, "b0"])) } } });
       expect(syncBots(votes(1), now).bots!.say).toEqual([]); // tek oy tehlike değil
       const after = syncBots(syncBots(votes(2), now), now);
@@ -110,10 +111,14 @@ describe("gündüz", () => {
       if (confess.length === 0) continue;
       n++;
       const said = runBots(after, confess[0]!.at).room.bots!.chat.find((m) => m.by === "b0")!;
-      expect(said.line).toEqual({ kind: "ITIRAF", role: room.game!.players.b0!.role });
+      if (said.line.kind !== "ITIRAF") throw new Error("İtiraf bekleniyordu");
+      if (said.line.role === room.game!.players.b0!.role) honest++;
+      else expect(isEvil(said.line.role)).toBe(false);
     }
-    expect(n).toBeGreaterThan(35);
-    expect(n).toBeLessThan(85);
+    expect(n).toBeGreaterThan(110);
+    expect(n).toBeLessThan(190);
+    expect(honest / n).toBeGreaterThan(0.48);
+    expect(honest / n).toBeLessThan(0.72);
     expect(threats).toBeGreaterThan(100);
   });
 
@@ -193,6 +198,7 @@ describe("deneme oyunları", () => {
     const rng = createRng(9);
     const seen = new Set<RoleId>();
     const lines = new Set<string>();
+    const fakes = new Set<RoleId>();
     for (let n = 4; n <= 20; n++) {
       for (let k = 0; k < 6; k++) {
         const levels = Array.from({ length: n - 1 }, () => rng.pick<BotLevel>(["KOLAY", "ORTA", "ZOR"]));
@@ -202,7 +208,9 @@ describe("deneme oyunları", () => {
         for (const r of Object.keys(roles) as RoleId[]) seen.add(r);
         for (const m of over.bots!.chat) {
           lines.add(m.line.kind);
-          if (m.line.kind === "ACIKLA") expect(m.round).toBeGreaterThan(1); // ilk gün kimse rolünü açıklamaz
+          if (m.line.kind !== "ACIKLA") continue;
+          expect(m.round).toBeGreaterThan(1); // ilk gün kimse rolünü açıklamaz
+          if (over.game!.players[m.by]!.role !== m.line.role) fakes.add(m.line.role);
         }
         // Botlar gerçekten oynuyor: kimse reddedilen bir hamlede kalmadı.
         expect(Object.values(over.bots!.passed).filter((key) => !key.endsWith("DEFEND"))).toEqual([]);
@@ -210,5 +218,6 @@ describe("deneme oyunları", () => {
     }
     expect(seen.size).toBe(Object.keys(ROLES).length);
     expect(lines.size).toBe(10);
+    expect(fakes.size).toBeGreaterThan(6); // yalnızca Polis değil, her rolün sahtesi çıkar
   }, 120_000);
 });

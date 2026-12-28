@@ -23,7 +23,7 @@ function banterText(l: BanterLine, name: Name): string {
         const who = l.about ? name(l.about) : t("Abdülhamit");
         return t("{b}, sen {a} savundun!", { b: to, a: getLang() === "tr" ? accusative(who) : who });
       }
-      return l.part === 1 ? t("Hayır, ben savunmadım! Çıkart göster!") : t("Alçak! Kalleş!");
+      return l.part === 1 ? t("Hayır, ben savunmadım! Çıkart göster!") : t("Alçak, puşt!");
     case "SUSTUN":
       if (l.part === 0) return t("{b}, çok sustun. Kesin bir şey saklıyorsun!", { b: to });
       return l.part === 1 ? t("Düşünüyorum! Sana hesap mı vereceğim?") : t("Kavga etmeyin, vampirler bize gülüyor!");
@@ -75,6 +75,7 @@ function lineText(l: BotLine, name: Name): string {
     case "ITIRAF":
       return t("Durun! İtiraf ediyorum, benim rolüm {role}.", { role: roleName(l.role) });
     case "ACIKLA":
+      if (l.facts.length === 0) return t("Haberiniz olsun, benim rolüm {role}.", { role: roleName(l.role) });
       return t("Rolüm {role}. Bildiklerim: {facts}.", { role: roleName(l.role), facts: l.facts.map((f) => claimText(f, name)).join("; ") });
   }
 }

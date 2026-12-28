@@ -97,10 +97,10 @@ Gündüz oylama listesinin en altında durur. Herkes okur (ölüler dahil), yaln
 - **Vampir bot yalan söyler:** masumu suçlar, arkadaşını aklar. Kolay beceriksizce, zor inandırıcı biçimde.
 - Köylü bot düşündüğünü yazar.
 - **Bilgi veren roller** (Polis, Yedek Polis, Duktur, Bekçi, Falcı, Medyum, Berber) gücünü mantıklı ama yanılabilir kullanır; kimse %100 bilmez. Rolünü ve bildiklerini **ilk gün asla**, ikinci günden sonra **yalnızca bazen** açıklar: "Ben Polis: Ali vampir takımından, Can köylü takımından."
-- Zor vampir bot çok seyrek olarak Polis taklidi yapar (oyunda en fazla bir kez). Botlar açıklamalara körü körüne inanmaz; zor bot çelişen sözü fark eder.
-- **İtiraf:** gündüz en çok oyu alan ve çoğunluğa 1–2 oyu kalan bot, günde bir kez **%10 ihtimalle** gerçek rolünü itiraf eder (vampirse de).
+- **Sahte rol:** vampir botlar oyundaki herhangi bir köylü rolünü sahiplenip bilgi uydurabilir (zor daha sık; oyunda en fazla iki kez, hep aynı rol). Söyleyecek bilgisi olmayan köylü bot da arada blöf yapar ama kimseyi suçlamaz. Botlar açıklamalara körü körüne inanmaz; zor bot çelişen sözü fark eder.
+- **İtiraf:** gündüz en çok oyu alan ve çoğunluğa 1–2 oyu kalan bot, günde bir kez **%10 ihtimalle** rolünü itiraf eder; itiraf %60 doğru, %40 yalandır.
 - **Tehdit:** asılmak üzere olup itiraf etmeyen bot bazen (%40) "Beni asarsanız sonuçlarına katlanırsınız!" der.
-- **Atışma:** her gündüz bir kez botlar birbirine laf atar: "Eren, sen Doruk'u savundun!" (bazen alakasızca "Abdülhamit'i") → "Hayır, ben savunmadım! Çıkart göster!" → üçüncü bot "Alçak! Kalleş!". İki kalıp daha vardır. Kimsenin şüphesini etkilemez.
+- **Atışma:** her gündüz bir kez botlar birbirine laf atar: "Eren, sen Doruk'u savundun!" (bazen alakasızca "Abdülhamit'i") → "Hayır, ben savunmadım! Çıkart göster!" → üçüncü bot "Alçak, puşt!". İki kalıp daha vardır. Kimsenin şüphesini etkilemez.
 - Kaynana'nın susturduğu bot o gün yazmaz. Türkücü'nün seçtiğinin cümlesi ♪ ile çıkar (öneri). Ölen bot yazmaz.
 - Cümleler telefonun diline göre Türkçe ya da İngilizce görünür (oyun iki dilli).
 - Oyun bitince her botun gün gün **ne yazdığı ve gerçekte kimden şüphelendiği** listelenir. Oyun sürerken gerçek düşünceler hiçbir telefona gönderilmez.

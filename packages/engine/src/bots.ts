@@ -32,9 +32,9 @@ export type BotLine =
   | { kind: "SUPHELI"; a: PlayerId }
   | { kind: "TAKIM"; a: PlayerId; b: PlayerId }
   | { kind: "EMIN_DEGIL" }
-  /** Rolünü ve bildiklerini açıklar (ilk gün hiç, sonra yalnızca bazen). Zor vampir bunu uydurabilir. */
+  /** Rolünü ve bildiklerini açıklar (ilk gün hiç, sonra yalnızca bazen). Uydurma olabilir; gece bilgisi olmayan rolde `facts` boştur. */
   | { kind: "ACIKLA"; role: RoleId; facts: BotClaim[] }
-  /** Asılmak üzereyken gerçek rolünü itiraf eder. */
+  /** Asılmak üzereyken rolünü itiraf eder; yalan olabilir. */
   | { kind: "ITIRAF"; role: RoleId }
   /** Asılmak üzereyken: "Beni asarsanız sonuçlarına katlanırsınız!" */
   | { kind: "TEHDIT" }
@@ -305,8 +305,9 @@ function claimEvidence(view: PlayerView, mind: BotMind, known: Map<PlayerId, boo
     const rivals = claims.some((c) => c.by !== by && c.line.role === line.role);
     let trust = fake || known.get(by) === true ? 0 : known.get(by) === false ? 1 : hard ? 1 - (current[by] ?? 0) : 0.7;
     if (rivals && known.get(by) !== false) trust *= 0.5;
-    if (fake) add(by, 5);
-    else if (hard) add(by, rivals ? 0.4 : -0.5);
+    // Bilgi uyduran vampirdir; boş rol iddiası köylünün blöfü de olabilir.
+    if (fake) add(by, line.facts.length > 0 ? 5 : 1);
+    else if (hard && line.facts.length > 0) add(by, rivals ? 0.4 : -0.3);
     for (const f of line.facts) {
       if (f.kind === "TAKIM") {
         const truth = known.get(f.a);
@@ -395,7 +396,7 @@ export function suspicion(view: PlayerView, mind: BotMind, rng: Rng): Record<Pla
       const say = m.line.kind === "VAMPIR" ? 0.3 : m.line.kind === "SUPHELI" ? 0.15 : m.line.kind === "MASUM" ? -0.2 : 0;
       if (m.line.kind !== "EMIN_DEGIL" && m.line.kind !== "ACIKLA" && m.line.kind !== "ITIRAF" && m.line.kind !== "LAF" && m.line.kind !== "TEHDIT" && m.line.a in logit) logit[m.line.a]! += say * trust * traits.talk;
     }
-    for (const [id, role] of Object.entries(mind.confessed)) if (id in logit) logit[id]! += isEvil(role) ? 5 : -1.2; // vampirim diyene inanır, köylüyüm diyene biraz
+    for (const [id, role] of Object.entries(mind.confessed)) if (id in logit) logit[id]! += isEvil(role) ? 5 : role === game.me.role && role !== "KOYLU" ? 1.5 : -0.3; // vampirim diyene inanır; diğer itiraflar yalan olabilir
     claimEvidence(view, mind, known, current, (id, n) => {
       if (id in logit) logit[id]! += n;
     });
@@ -657,6 +658,8 @@ export function banter(speakers: readonly PlayerId[], alive: readonly PlayerId[]
 
 /** Asılmak üzere olan botun rolünü itiraf etme ihtimali. */
 export const CONFESS_CHANCE = 0.1;
+/** İtirafın doğru olma ihtimali. */
+export const CONFESS_TRUTH = 0.6;
 /** İtiraf etmeyenin köyü tehdit etme ihtimali. */
 export const THREAT_CHANCE = 0.4;
 
@@ -696,21 +699,76 @@ function findings(view: PlayerView, seat: BotSeat): BotClaim[] {
   }
 }
 
+/** Sahiplenebileceği yalan rol: oyunda olan ve kendisinin olmayan bir köylü rolü (Sevgili'nin eşi yalanı bozar). */
+function falseRole(view: PlayerView, rng: Rng): RoleId | null {
+  const own = view.game!.me.role;
+  const roles = (Object.entries(roleSet(view)) as [RoleId, number][]).filter(([r, n]) => n > 0 && r !== own && r !== "SEVGILI" && ROLES[r].team === "KOYLU").map(([r]) => r);
+  const special = roles.filter((r) => r !== "KOYLU");
+  return special.length > 0 ? rng.pick(special) : (roles[0] ?? null);
+}
+
+/** Vampirin uydurduğu gece bilgisi: masumu suçlar ya da arkadaşını aklar. */
+function falseFindings(role: RoleId, view: PlayerView, mind: BotMind, rng: Rng): BotClaim[] {
+  const others = aliveOthers(view);
+  const allies = alliesOf(view).filter((id) => others.includes(id));
+  const victims = others.filter((id) => !allies.includes(id));
+  if (victims.length === 0) return [];
+  const a = rng.pick(victims);
+  const goodRoles = (Object.keys(roleSet(view)) as RoleId[]).filter((r) => ROLES[r].team === "KOYLU" && r !== role && (roleSet(view)[r] ?? 0) > 0);
+  switch (role) {
+    case "POLIS":
+    case "YEDEK_POLIS":
+      return [allies.length > 0 && rng.next() < 0.3 ? { kind: "TAKIM", a: rng.pick(allies), evil: false } : { kind: "TAKIM", a, evil: true }];
+    case "DUKTUR":
+      return [{ kind: "KORUDUM", a }];
+    case "BEKCI": {
+      // Dün gece ölen varsa kapısında bir masumu "görür".
+      const { round } = view.game!;
+      const before = mind.days.find((d) => d.round === round - 1);
+      const died = view.players.find((p) => !p.alive && before?.alive.includes(p.id) && before.hanged !== p.id)?.id;
+      const home = died ?? others.find((id) => id !== a);
+      return home ? [{ kind: "GELEN", a: home, b: a }] : [];
+    }
+    case "FALCI": {
+      const b = others.find((id) => id !== a);
+      return b ? [{ kind: "FAL", a, b, same: false }] : [];
+    }
+    case "MEDYUM": {
+      const dead = view.players.filter((p) => p.revealed === "KOYLU" && !p.alive);
+      return dead.length > 0 && goodRoles.length > 0 ? [{ kind: "ROL", a: rng.pick(dead).id, role: rng.pick(goodRoles) }] : [];
+    }
+    case "BERBER": // vampir tıraş ettiğini söyleyemez: o gece ölmüş olurdu
+      return goodRoles.length > 0 ? [{ kind: "ROL", a: allies.length > 0 ? rng.pick(allies) : a, role: rng.pick(goodRoles) }] : [];
+    default:
+      return [];
+  }
+}
+
+/** Asılmak üzere olanın itirafı: %60 doğru, %40 yalan. */
+export function confess(view: PlayerView, mind: BotMind, rng: Rng): BotLine {
+  const own = view.game!.me.role;
+  const lie = rng.next() >= CONFESS_TRUTH ? (mind.mine.find((c) => c.line.role !== own)?.line.role ?? falseRole(view, rng)) : null;
+  return { kind: "ITIRAF", role: lie ?? own };
+}
+
 /** İlk gün kimse rolünü açıklamaz; sonra bilgisi olan bazen açıklar, çoğu zaman susar. */
 function maybeClaim(view: PlayerView, mind: BotMind, rng: Rng): BotLine | null {
   const { round, me } = view.game!;
   const { level } = mind.seat;
   if (round < 2 || mind.mine.some((c) => c.round === round)) return null;
   if (amEvil(view)) {
-    // Zor vampir oyunda en fazla bir kez Polis taklidi yapar ve bir masumu suçlar.
-    if (level !== "ZOR" || mind.mine.length > 0 || !roleSet(view).POLIS || rng.next() > 0.05) return null;
-    const victims = aliveOthers(view).filter((id) => !alliesOf(view).includes(id));
-    return victims.length > 0 ? { kind: "ACIKLA", role: "POLIS", facts: [{ kind: "TAKIM", a: rng.pick(victims), evil: true }] } : null;
+    if (mind.mine.length >= 2 || rng.next() > { KOLAY: 0.06, ORTA: 0.1, ZOR: 0.15 }[level]) return null;
+    const role = mind.mine[0]?.line.role ?? falseRole(view, rng); // yalanını değiştirmez
+    return role && { kind: "ACIKLA", role, facts: falseFindings(role, view, mind, rng) };
   }
   const facts = findings(view, mind.seat);
   const told = mind.mine.flatMap((c) => c.line.facts.map((f) => JSON.stringify(f)));
   const news = facts.filter((f) => !told.includes(JSON.stringify(f)));
-  if (news.length === 0) return null;
+  if (news.length === 0) {
+    // Söyleyecek bilgisi olmayan köylü de arada blöf yapar: başka bir rolü sahiplenir ama kimseyi suçlamaz.
+    const bluff = facts.length === 0 && mind.mine.length === 0 && rng.next() < 0.05 ? falseRole(view, rng) : null;
+    return bluff && { kind: "ACIKLA", role: bluff, facts: [] };
+  }
   const alive = aliveOthers(view);
   const caught = news.some((f) => f.kind === "TAKIM" && f.evil && alive.includes(f.a));
   const chance = level === "KOLAY" ? 0.12 : caught ? 0.45 : 0.15;

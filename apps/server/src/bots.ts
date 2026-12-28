@@ -6,6 +6,7 @@ import {
   THREAT_CHANCE,
   banter,
   chooseVote,
+  confess,
   createRng,
   decide,
   eligibleVoters,
@@ -131,7 +132,7 @@ export function syncBots(room: RoomRecord, now: Millis): RoomRecord {
     for (const by of ids) {
       if (!alive(by) || bots.risked[by] === game.round || game.day!.silenced.includes(by) || !nearlyHanged(viewOf(room, by))) continue;
       bots.risked[by] = game.round;
-      const line: BotLine | null = rng.next() < CONFESS_CHANCE ? { kind: "ITIRAF", role: game.players[by]!.role } : rng.next() < THREAT_CHANCE ? { kind: "TEHDIT" } : null;
+      const line: BotLine | null = rng.next() < CONFESS_CHANCE ? confess(viewOf(room, by), mindOf(bots, by, game.round, {}), rng) : rng.next() < THREAT_CHANCE ? { kind: "TEHDIT" } : null;
       if (line) bots.say.push({ by, at: between(Math.min(700, left / 4), Math.min(2_200, left / 2)), line });
     }
     // Atışanlardan biri öldüyse atışma da biter.

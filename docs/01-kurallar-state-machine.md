@@ -426,7 +426,7 @@ Kurucu lobide istediği kadar **kolay / orta / zor** bot ekler (oda en fazla 20 
 - Oy her botun kendi şüphe puanlarıyla ağırlıklı kuradır; aynı seviyedeki botlar farklı kişilere oy verebilir.
 - **Süre:** cümleler tartışmanın ilk yarısında, oylar ikinci yarısında rastgele saniyelerde gelir. Oy verebilen bütün insanlar oy verdiyse (ya da hiç kalmadıysa) botlar 12 saniye içinde bitirir.
 - **Sohbet:** gündüz ekranının altındaki kutuya yalnızca botlar yazar; yaşayan her bot günde 1–2 kalıp cümle. Vampir bot yalan söyler. Susturulan yazmaz, Türkücü'nün seçtiği ♪ ile yazar.
-- **Rol açıklama:** bilgi veren roller bildiklerini ilk gün hiç, sonra yalnızca bazen açıklar. Zor vampir oyunda en fazla bir kez, çok seyrek Polis taklidi yapabilir.
+- **Rol açıklama:** bilgi veren roller bildiklerini ilk gün hiç, sonra yalnızca bazen açıklar. Vampir botlar her köylü rolünün sahtesini uydurabilir; köylü bot da arada başka bir rolü sahiplenir ama kimseyi suçlamaz.
 - **Atışma:** her gündüz bir kez üç bot (iki bot varsa ikisi) sırayla atışır; yalnızca eğlencedir, kimsenin şüphesini etkilemez.
-- **İtiraf:** en çok oyu alan ve çoğunluğa 1–2 oyu kalan bot, günde bir kez %10 ihtimalle gerçek rolünü itiraf eder (vampirse de); etmezse bazen köyü tehdit eder.
+- **İtiraf:** en çok oyu alan ve çoğunluğa 1–2 oyu kalan bot, günde bir kez %10 ihtimalle rolünü itiraf eder (%60 doğru, %40 yalan); etmezse bazen köyü tehdit eder.
 - Oyun bitince her botun gün gün yazdıkları ve gerçekte kimden şüphelendiği listelenir; oyun sürerken telefonlara gönderilmez.
