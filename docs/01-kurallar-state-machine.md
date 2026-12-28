@@ -333,6 +333,8 @@ Açık soru kalmadı — Task 1 tamamlandı.
 
 ## 15. Kurucu çıkınca
 
+**Odadan ayrıl** düğmesi her ekranda vardır ve önce sorar. Kurucu ayrılırsa oda kapanır: oyun sonlanır, herkes ana sayfaya döner. Başka biri oyun sürerken ayrılırsa ölmüş sayılır, oyun sürer; lobide ya da oyun sonunda ayrılırsa listeden silinir. Aşağıdakiler yalnızca kurucunun **bağlantısı kesilirse** geçerlidir.
+
 Oyun sırasında kurucunun bağlantısı kesilirse oyun durur: süreler donar, hamle kabul edilmez, herkeste "Oda kurucusu X çıktı — geri dönmesi bekleniyor" yazar. Kurucu dönünce (siteyi yeniden açarak ya da aynı oda kodu ve adla girerek) oyun kaldığı saniyeden sürer. Oyun sonunda da yeni oyun için kurucu beklenir; diğerleri isterse odadan ayrılabilir. Kurucu 30 dk içinde dönmez ve odada kimse kalmazsa oda kapanır.
 
 ---
@@ -349,7 +351,7 @@ Oyun sırasında kurucunun bağlantısı kesilirse oyun durur: süreler donar, h
 
 | Rol | Takım | Ölünce ekranda | Kural |
 |---|---|---|---|
-| Yarasa | Vampir | VAMPİR | Vampir turunda önce kurbana oy verir, sonra birinin gerçek rolünü öğrenir. O gece yalnızca kendisi görür; ertesi gece vampir turunda bütün vampir takımının (Vampir, Kurt Adam, Yarasa) ekranında yazar. Polis onu Vampir görür; Bekçi baktığı kişiye uğradığını görebilir. |
+| Yarasa | Vampir | VAMPİR | Vampir turunda önce kurbana oy verir, sonra birinin gerçek rolünü öğrenir. O gece yalnızca kendisi görür; ertesi geceden itibaren bütün vampir takımının (Vampir, Kurt Adam, Yarasa) gece ve gündüz ekranında o kişinin adının altında kalıcı yazar. Polis onu Vampir görür; Bekçi baktığı kişiye uğradığını görebilir. |
 | Türkücü | Köylü | KÖYLÜ | Seçtiği kişi ertesi gün yalnızca şarkı söyleyerek konuşabilir (kurala masa bakar). Kendini ve önceki gece seçtiğini seçemez. |
 | Kelepçeci | Köylü | KÖYLÜ | İki kişiyi kelepçeler; kimler olduğunu yalnızca kendisi ve kelepçelenenler görür. Ertesi gün ilk oy veren ikisinin de oyunu belirler; birbirlerine oy veremezler. Sarhoşun oyu yine yoktur; biri ölürse kelepçe çözülür. Önceki gece kelepçelediklerini seçemez. |
 | Kumarbaz (en fazla 1) | Tek başına | KÖYLÜ | Her sabah, tartışmadan önce bugün asılacak ve bu gece vampirlerin öldüreceği kişiyi tahmin eder. |
@@ -385,7 +387,7 @@ Oyun sırasında kurucunun bağlantısı kesilirse oyun durur: süreler donar, h
 | Çoban | Köylü | "ÇOBANDI", ardından KÖYLÜ | Gece uyanmaz. Asılınca, Avcı vurunca ya da Küçük Enişte götürünce (gece ölen Enişte sabah götürse de) ölmeden önce 10 sn içinde birini seçer; gerçek rolü herkese açıklanır (Kurt Adam dahil). Gece ölürse yeteneği çalışmaz. |
 | Postacı | Köylü | KÖYLÜ | Birini seçip en fazla 120 harflik mektup yazar (en az 45 sn). Mektup "Gündüz tartışmalar başladı" anonsundan sonra herkesin ekranında çıkar ve kurucunun telefonundan okunur. Yazan açıklanmaz. |
 | Berber | Köylü | KÖYLÜ | Her gece birini tıraş eder. Vampir takımından değilse gerçek rolünü öğrenir; rol yalnızca Berber'in ekranında kalıcı yazar. Vampir takımındansa (Kurt Adam dahil) sabah ölür. Rolünü bildiğini yeniden seçemez. |
-| Tarikatçı | Tek başına | KÖYLÜ | Her gece birini tarikata katar; üye sabah öğrenir ve kendi rolünü oynamayı sürdürür. Üyeler kendilerini ve birbirlerini yeşil görür, lideri göremez. Yaşayan herkes tarikattaysa Tarikatçı tek başına kazanır. |
+| Tarikatçı | Tek başına | KÖYLÜ | Her gece birini tarikata katar; üye sabah öğrenir ve kendi rolünü oynamayı sürdürür. Üyeler kendilerini ve birbirlerini 🕯️ işaretiyle (takımını bilmiyorsa yeşil) görür, lideri göremez. Yaşayan herkes tarikattaysa Tarikatçı tek başına kazanır. |
 
 **Gece sırası:** Kahveci → Büyücü → Vampirler → Duktur → Fedai → Polis → … → Medyum → Berber → … → Kelepçeci → Tarikatçı → Postacı → Bekçi.
 
@@ -403,6 +405,10 @@ Oyun sırasında kurucunun bağlantısı kesilirse oyun durur: süreler donar, h
 | Berber kurtulduysa | Tıraş ettiği kişi ekranında "Vampir takımı" diye kalıcı yazar |
 
 Kurtarma ve her ölüm ayrı ekranlarda sırayla çıkar.
+
+"Berber son tıraşını yaptı" çıktıysa Berber'in öldüğünü herkes bilir: sonraki gecelerde turu çağrılmaz, listede adının yanında KÖYLÜ yerine BERBER yazar. Başka türlü ölürse turu, diğer roller gibi, oynanmayı sürdürür.
+
+**İsim renkleri (gündüz ve gece):** vampir takımı takım arkadaşlarını kırmızı, herkesi yeşil görür. Diğerleri yalnızca rolünü öğrendiği kişileri renkli görür: vampir takımındansa kırmızı, değilse yeşil. Öğrenenler: Polis / Yedek Polis (sorgu sonucu; yanıltıldıysa yanlış renk), Berber, Medyum, Sevgililer, birlikte uyanan polisler ve Çoban'ın açtığı kişi ile silahını çeken Avcı için herkes. Falcı ve Bekçi rol öğrenmediği için renk görmez.
 
 **Süre:** Avukat rolü oyundaysa (ölmüş ya da hakkını kullanmış olsa da) oylar kesinleşince 10 sn sayılır, asılacak kişi 5 sn görünür. Rol yoksa bu süreler 3 sn ve 3 sn olur.
 

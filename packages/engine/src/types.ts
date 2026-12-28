@@ -42,7 +42,7 @@ export type RoleId =
 export type Team = "VAMPIR" | "KOYLU" | "TEK";
 
 /** Herkese açıklanan kategori (karar S1). AVCI yalnızca silahını çekip kendini belli eden Avcı içindir. */
-export type RevealCategory = "VAMPIR" | "KOYLU" | "SEVGILI" | "KUCUK_ENISTE" | "AVCI";
+export type RevealCategory = "VAMPIR" | "KOYLU" | "SEVGILI" | "KUCUK_ENISTE" | "AVCI" | "BERBER";
 
 /** Polis'in gördüğü sonuç. */
 /** Rolün son bilgisi (basılı tutunca rolün altında görünür); kişiye özeldir. */
@@ -401,12 +401,18 @@ export interface GameState {
   shaved: Record<PlayerId, Record<PlayerId, ShavedRole>>;
   /** Polis → sorguladıkları ve gördüğü son sonuç; kendi ekranında kalıcı yazar, Yedek Polis'e geçmez. */
   seen: Record<PlayerId, Record<PlayerId, SeerResult>>;
+  /** Kalıcı öğrenilen takımlar: Medyum'un konuştuğu, birlikte uyanan polisler, Çoban'ın herkese açtığı (eski kayıtlarda yok). */
+  learned?: Record<PlayerId, Record<PlayerId, SeerResult>>;
+  /** "Berber son tıraşını yaptı" ile ölen Berber: listede BERBER yazar, turu artık oynanmaz. */
+  lastShaved?: PlayerId;
   /** Hakkını kullanmış Avukatlar. */
   lawyersUsed: PlayerId[];
   /** Avukat şarkılarından hangisi çalacak; oda her kullanımdan sonra değiştirir (eski kayıtlarda yok = 0). */
   lawyerSong?: 0 | 1;
   /** Yarasa'ların önceki gece öğrendikleri; ertesi gece vampir takımının ekranında görünür (eski kayıtlarda yok). */
   lastScouts?: { target: PlayerId; role: RoleId }[];
+  /** Yarasa'nın öğrendiği bütün roller; ertesi geceden itibaren vampir takımının ekranında kalıcı yazar (eski kayıtlarda yok). */
+  scouted?: Record<PlayerId, RoleId>;
   /** Kumarbaz'ın toplam doğru tahmini. */
   gambleHits: number;
   /** Silahını çeken (kimliği açıklanan, tek mermisini kullanan) Avcılar. */

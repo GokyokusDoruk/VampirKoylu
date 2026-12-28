@@ -1,6 +1,6 @@
 import { nextDeadline } from "@vk/engine";
 import { describe, expect, it } from "vitest";
-import { applyPlayerAction, createRoom, joinRoom, kickFromLobby, leaveRoom, markConnected, markDisconnected, normalizeName, roomView, updateSettings, type RoomRecord, speechFor } from "./room.ts";
+import { applyPlayerAction, createRoom, findByTokenHash, joinRoom, kickFromLobby, leaveRoom, markConnected, markDisconnected, normalizeName, roomView, updateSettings, type RoomRecord, speechFor } from "./room.ts";
 
 const never = () => false;
 const always = () => true;
@@ -15,6 +15,15 @@ function add(room: RoomRecord, id: string, name: string, connected: (id: string)
   const r = joinRoom(room, id, `${id}-hash`, name, null, 2000, connected);
   if (!r.ok) throw new Error(r.message);
   return r.value.room;
+}
+
+function inGame(): RoomRecord {
+  let r = lobby();
+  ["Ece", "Can", "Su", "Efe", "Ada", "Kaan", "Nil"].forEach((name, i) => (r = add(r, `p${i + 1}`, name)));
+  // Rol seti verilir ki ayrılan kişinin rolü oyunu hemen bitirmesin.
+  const res = startGame({ ...r, settings: { ...r.settings, customRoles: { VAMPIR: 2, KOYLU: 6 } } }, "host", 3000, 1, "g");
+  if (!res.ok) throw new Error(res.message);
+  return res.value.room;
 }
 
 describe("oda kurma ve katılma", () => {
@@ -87,13 +96,34 @@ describe("ayarlar, çıkarma, ayrılma", () => {
     expect(k.ok && k.value.members.map((m) => m.id)).toEqual(["host", "p1"]);
   });
 
-  it("host ayrılırsa en eski üye host ve anlatıcı olur; son kişi çıkınca oda kapanır", () => {
+  it("kurucu ayrılırsa lobide de oyunda da oda kapanır; başkası ayrılırsa oda sürer", () => {
     const r = add(add(lobby(), "p1", "Ece"), "p2", "Can");
-    const l = leaveRoom(r, "host");
-    expect(l.ok && l.value?.hostId).toBe("p1");
-    expect(l.ok && l.value?.narratorId).toBe("p1");
-    const alone = leaveRoom(lobby(), "host");
-    expect(alone.ok && alone.value).toBeNull();
+    for (const room of [r, inGame()]) {
+      const l = leaveRoom(room, "host", 5000);
+      expect(l.ok && l.value).toBeNull();
+    }
+    const l = leaveRoom(r, "p1", 5000);
+    expect(l.ok && l.value?.room.members.map((m) => m.id)).toEqual(["host", "p2"]);
+  });
+
+  it("oyun sürerken ayrılan ölmüş sayılır, oturumu biter; lobiye dönülünce listeden silinir", () => {
+    const room = inGame();
+    const l = leaveRoom(room, "p1", 5000);
+    if (!l.ok || !l.value) throw new Error("ayrılamadı");
+    const next = l.value.room;
+    expect(next.game!.players.p1).toMatchObject({ alive: false, death: { cause: "AYRILDI" } });
+    expect(findByTokenHash(next, "p1-hash")).toBeUndefined();
+    expect(roomView(next, "host", always).players.find((p) => p.id === "p1")).toMatchObject({ name: "Ece", alive: false });
+    const lobbyAgain = playAgain({ ...next, status: "POST_GAME" }, "host");
+    expect(lobbyAgain.ok && lobbyAgain.value.members.some((m) => m.id === "p1")).toBe(false);
+    const back = joinRoom(next, "x", "yeni", "Ece", null, 6000, never);
+    expect(back.ok && back.value.playerId).toBe("p1");
+    expect(back.ok && back.value.room.members.find((m) => m.id === "p1")).not.toHaveProperty("left");
+  });
+
+  it("kurucu yokken oyun durmuşken de ayrılabilir; oyun durmuş kalır", () => {
+    const l = leaveRoom({ ...inGame(), pausedAt: 4000 }, "p1", 9000);
+    expect(l.ok && l.value?.room).toMatchObject({ status: "IN_GAME", pausedAt: 4000 });
   });
 });
 

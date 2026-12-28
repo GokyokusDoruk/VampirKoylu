@@ -4,7 +4,7 @@ import { validateRoleCounts } from "./distribution.ts";
 import { MAX_LETTER_LENGTH, createGame, makeConfig, nextDeadline, reduce, upgradeGame } from "./game.ts";
 import type { Effect } from "./protocol.ts";
 import type { GameState, PlayerId, RoleId } from "./types.ts";
-import { musicFor, viewFor } from "./view.ts";
+import { musicFor, publicStatus, viewFor } from "./view.ts";
 
 type Cast = Record<PlayerId, RoleId>;
 const newGame = (cast: Cast, chaos = false) =>
@@ -459,6 +459,28 @@ describe("Berber, Duktur ve Fedai", () => {
     expect(effects.at(-1)).toEqual({ type: "NARRATE", clip: "LAST_SHAVE_BOTH" });
     s = until(night({ kill: "b", shave: "k" }), frame("ROLE"));
     expect(phase(s, "k").frame).toEqual({ kind: "ROLE", playerId: "b", category: "KOYLU", intro: true });
+  });
+
+  it("son tıraş anonsuyla ölen Berber'in turu bir daha oynanmaz; başka türlü ölürse oynanır", () => {
+    const turns = (s: GameState) => {
+      const seen: string[] = [];
+      until(s, (x) => {
+        if (x.phase.kind === "NIGHT" && x.phase.round === 2 && !seen.includes(x.phase.turn)) seen.push(x.phase.turn);
+        return x.phase.kind === "DAWN" && x.phase.round === 2;
+      });
+      return seen;
+    };
+    expect(turns(night({ kill: "k4", shave: "v" }))).toEqual(["VAMPIR", "DUKTUR", "FEDAI"]);
+    expect(turns(night({ kill: "b", shave: "v" }))).not.toContain("BERBER");
+    expect(turns(night({ kill: "b", shave: "k" }))).toContain("BERBER"); // rolü bilinmiyor
+    expect(turns(night({ kill: "k4", shave: "v", save: "b" }))).toContain("BERBER"); // kurtuldu
+  });
+
+  it("son tıraş anonsuyla ölen Berber gündüz herkeste BERBER yazar; başka türlü ölürse KÖYLÜ", () => {
+    const label = (s: GameState) => publicStatus(until(s, day(2))).b;
+    expect(label(night({ kill: "k4", shave: "v" }))).toEqual({ alive: false, revealed: "BERBER" });
+    expect(label(night({ kill: "b", shave: "v" }))).toEqual({ alive: false, revealed: "BERBER" });
+    expect(label(night({ kill: "b", shave: "k" }))).toEqual({ alive: false, revealed: "KOYLU" });
   });
 
   it("Duktur Berber'i kurtarır; kurtulan Berber'de 'Vampir takımı' kalır", () => {

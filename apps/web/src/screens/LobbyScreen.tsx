@@ -17,6 +17,7 @@ import {
 } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
 import { BotTag, levelLabel } from "../BotChat.tsx";
+import { LeaveButton } from "../LeaveButton.tsx";
 import { RoleArt } from "../RoleArt.tsx";
 import { rich, roleGuide, roleName, serverText, t } from "../i18n/index.tsx";
 import { unlockNarration } from "../narrator.ts";
@@ -163,15 +164,13 @@ export function LobbyScreen({ room, onLeave }: Props) {
               : t("Oda kurucusunun oyunu başlatması bekleniyor…")}
           </p>
         )}
-        <button
-          className="btn ghost"
-          onClick={() => {
+        <LeaveButton
+          view={view}
+          onLeave={() => {
             send({ t: "LEAVE" });
             onLeave();
           }}
-        >
-          {t("Odadan ayrıl")}
-        </button>
+        />
       </footer>
     </main>
   );

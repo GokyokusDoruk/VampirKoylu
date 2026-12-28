@@ -57,6 +57,8 @@ export interface Member {
   disconnectedSince: Millis | null;
   /** Botsa seviyesi (insanlarda yok). */
   bot?: BotLevel;
+  /** Oyun sürerken kendisi ayrıldı: adı oyun bitene kadar listede kalır, lobiye dönülünce silinir. */
+  left?: true;
 }
 
 export interface RoomRecord {
@@ -151,8 +153,9 @@ export function joinRoom(
     room = { ...room, members: room.members.map((m) => (m.id === existing.id ? { ...m, name: renamed } : m)) };
   } else if (existing && !existing.bot) {
     if (isConnected(existing.id)) return fail("AD_ALINMIS", "Bu kullanıcı adı odada kullanılıyor");
+    const { left: _left, ...back } = existing; // ayrıldıysa geri döndü
     const members = room.members.map((m) =>
-      m.id === existing.id ? { ...m, tokenHash, avatar: profile.value.avatar ?? m.avatar } : m,
+      m.id === existing.id ? { ...back, tokenHash, avatar: profile.value.avatar ?? m.avatar } : m,
     );
     return ok({ room: { ...room, members }, playerId: existing.id, rejoined: true });
   }
@@ -224,11 +227,16 @@ export function kickFromLobby(room: RoomRecord, by: PlayerId, target: PlayerId):
   return ok(removeMember(room, target));
 }
 
-/** Lobiden ayrılma. Odada kimse kalmazsa null döner (oda kapanır). */
-export function leaveRoom(room: RoomRecord, playerId: PlayerId): Result<RoomRecord | null> {
-  if (room.status === "IN_GAME") return fail("OYUN_BASLADI", "Oyun sırasında ayrılmak için host seni oyundan çıkarmalı");
-  const next = removeMember(room, playerId);
-  return ok(next.members.some((m) => !m.bot) ? next : null); // yalnızca botlar kaldıysa da oda kapanır
+/** Odadan ayrılma. Kurucu ayrılırsa null döner: oyun biter, oda herkes için kapanır. Oyun sürerken ayrılan oyuncu ölmüş sayılır. */
+export function leaveRoom(room: RoomRecord, playerId: PlayerId, now: Millis): Result<GameStep | null> {
+  if (playerId === room.hostId) return ok(null);
+  if (room.status !== "IN_GAME") return ok({ room: removeMember(room, playerId), effects: [] });
+  // Kurucu yokken saatler durur: ayrılma da durduğu ana yazılır.
+  const { pausedAt } = room;
+  const res = applyGameEvent({ ...room, pausedAt: null }, { type: "REMOVE_PLAYER", playerId, now: pausedAt ?? now });
+  if (!res.ok) return res;
+  const members = res.value.room.members.map((m) => (m.id === playerId ? { ...m, left: true as const, tokenHash: "", disconnectedSince: now } : m));
+  return ok({ room: { ...res.value.room, members, pausedAt: res.value.room.status === "IN_GAME" ? (pausedAt ?? null) : null }, effects: res.value.effects });
 }
 
 function removeMember(room: RoomRecord, playerId: PlayerId): RoomRecord {
@@ -365,7 +373,7 @@ export function speechFor(room: RoomRecord, e: Extract<Effect, { type: "NARRATE"
 export function playAgain(room: RoomRecord, by: PlayerId): Result<RoomRecord> {
   if (by !== room.hostId) return fail("YETKI_YOK", "Yeni oyunu yalnızca oda kurucusu açabilir");
   if (room.status !== "POST_GAME") return fail("GECERSIZ_HAMLE", "Oyun henüz bitmedi");
-  return ok({ ...room, status: "LOBBY", game: null, bots: null });
+  return ok({ ...room, status: "LOBBY", game: null, bots: null, members: room.members.filter((m) => !m.left) });
 }
 
 /** Oyun sırasında host, 2 dakikadır bağlı olmayan oyuncuyu çıkarabilir (S9). */

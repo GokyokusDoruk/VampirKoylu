@@ -56,7 +56,7 @@ export const TURN_PROMPT: Record<NightTurnKind, string> = {
 export const ROLE_GUIDE: Record<RoleId, { night: string; day: string; note?: string }> = {
   VAMPIR: { night: "Vampir arkadaşlarınla uyanır, birlikte bir kurban seçersiniz.", day: "Köylü gibi davran, kendini belli etme ve oyları başkasına çek." },
   KURT_ADAM: { night: "Vampirlerle birlikte uyanır, kurbanı onlarla seçersin.", day: "Köylü gibi davran. Polis seni sorguladıysa Köylü görmüştür.", note: "Vampirlerle birbirinizi tanırsınız." },
-  YARASA: { night: "Vampirlerle önce kurbanı seçersin, sonra birinin gerçek rolünü öğrenirsin.", day: "Köylü gibi davran, öğrendiğin rolü takımın için kullan.", note: "Öğrendiğin rolü takımın da ertesi gece görür. Polis seni Vampir görür." },
+  YARASA: { night: "Vampirlerle önce kurbanı seçersin, sonra birinin gerçek rolünü öğrenirsin.", day: "Köylü gibi davran, öğrendiğin rolü takımın için kullan.", note: "Öğrendiğin rol, ertesi geceden itibaren bütün takımının ekranında o kişinin yanında yazar. Polis seni Vampir görür." },
   KOYLU: { night: "Uyursun, özel gücün yok.", day: "Tartış, vampirleri bulmaya çalış ve oy ver." },
   MUHTAR: { night: "Uyursun.", day: "Oyun gizlice 2 sayılır; ekranda herkes gibi 1 görünür." },
   DUKTUR: { night: "Birini korursun. Vampirler ona saldırırsa ya da o vampir tıraş eden Berber'se ölmez.", day: "Herkes gibi tartışır ve oy verirsin.", note: "Kendini ve önceki gece koruduğunu koruyamazsın. Kimi kurtardığın söylenmez." },
@@ -80,6 +80,6 @@ export const ROLE_GUIDE: Record<RoleId, { night: string; day: string; note?: str
   COBAN: { night: "Uyursun.", day: "Asılırsan, Avcı vurursa ya da Küçük Enişte seni götürürse ölmeden önce 10 saniyede birini seçersin; rolü herkese açıklanır.", note: "Vampirler seni gece öldürürse yeteneğin çalışmaz." },
   POSTACI: { night: "Birini seçer, ona kısa bir mektup yazarsın.", day: "Mektup, gündüz başlayınca oda kurucusunun telefonundan herkese okunur.", note: "Kimin yazdığı söylenmez. Süre dolmadan göndermezsen mektup bırakılmaz." },
   BERBER: { night: "Birini tıraş edersin. Vampir takımından değilse gerçek rolünü öğrenirsin.", day: "Öğrendiğin roller, yalnızca senin ekranında isimlerin yanında kalıcı yazar.", note: "Vampir takımından birini (Kurt Adam dahil) tıraş edersen sabah ölürsün. Duktur ya da Fedai seni kurtarırsa o kişinin vampir takımından olduğunu bilirsin." },
-  TARIKATCI: { night: "Birini tarikatına katarsın.", day: "Kendini belli etme; hayatta kalman gerekir.", note: "Yaşayan herkes tarikattaysa tek başına kazanırsın. Üyeler birbirini yeşil görür ama seni göremez. Üyeler kendi rollerini oynamaya devam eder." },
+  TARIKATCI: { night: "Birini tarikatına katarsın.", day: "Kendini belli etme; hayatta kalman gerekir.", note: "Yaşayan herkes tarikattaysa tek başına kazanırsın. Üyeler birbirini 🕯️ işaretiyle görür ama seni göremez. Üyeler kendi rollerini oynamaya devam eder." },
   KUMARBAZ: { night: "Uyursun; gece tahminin tutacak mı diye beklersin.", day: "Sabah, o gün kimin asılacağını ve gece vampirlerin kimi öldüreceğini tahmin edersin.", note: "Yeterince doğru tahmin yaparsan oyunu tek başına kazanırsın." },
 };

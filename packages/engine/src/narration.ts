@@ -69,7 +69,7 @@ export const MUSIC_CUES = [
   "VILLAGER_TAKEN", //  vuran, götüren ya da asan köylüye denk geldi; Avcı süreyi kaçırdı
   "ENISTE_VAMPIRE", //  Küçük Enişte vampiri götürdü
   "VAMPIRE_HANGED", //  asılan vampir çıktı
-  "TIE_DRAW", //        oylar eşit, kura çekiliyor
+  "TIE_DRAW", //        beraberlikte sonuç açıklanırken
   "APPLAUSE", //        Duktur hayat kurtardı (3 kez)
 ] as const;
 

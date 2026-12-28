@@ -1,9 +1,9 @@
 // Oyuncuya özel görünüm ve anlatıcı müziği. Başkasının rolü yalnızca kurallar izin verdiğinde görünür.
-import { betOptions, currentLetter, dayCounts, decoyOptions, eligibleVoters, inCafe, nightOptions, nightTurnOf, picksAfterVote, policeDuty, resultsAtEnd, revealOf, revengeOptions, shepherdOptions, voteDecided } from "./game.ts";
+import { betOptions, currentLetter, dayCounts, decoyOptions, eligibleVoters, inCafe, isTie, nightOptions, nightTurnOf, picksAfterVote, policeDuty, resultsAtEnd, revealOf, revengeOptions, shepherdOptions, voteDecided } from "./game.ts";
 import type { MusicCue, MusicPlan, MusicState } from "./narration.ts";
 import type { GameView, NightResult, PhaseView } from "./protocol.ts";
 import { gambleTarget, isEvil, isPolice } from "./roles.ts";
-import type { GameState, NightRecord, NightTurnKind, PlayerId, RevealCategory, RoleId } from "./types.ts";
+import type { GameState, NightRecord, NightTurnKind, PlayerId, RevealCategory, RoleId, SeerResult } from "./types.ts";
 
 export interface PublicStatus {
   alive: boolean;
@@ -32,7 +32,7 @@ export function viewFor(state: GameState, playerId: PlayerId): GameView | null {
   return {
     round: state.round,
     phase: phaseView(state, playerId),
-    me: { role: me.role, alive: me.alive, knownAllies: knownAllies(state, playerId), note: state.notes?.[playerId] ?? null, gamble: me.role === "KUMARBAZ" ? { hits: state.gambleHits, need: gambleTarget(state.startingCount) } : null, cult: me.role === "TARIKATCI" ? cultView(state, playerId) : null, shaved: state.shaved[playerId] ?? {}, seen: state.seen[playerId] ?? {}, cultMates: state.cult.includes(playerId) ? state.order.filter((id) => state.cult.includes(id)) : [] },
+    me: { role: me.role, alive: me.alive, knownAllies: knownAllies(state, playerId), note: state.notes?.[playerId] ?? null, gamble: me.role === "KUMARBAZ" ? { hits: state.gambleHits, need: gambleTarget(state.startingCount) } : null, cult: me.role === "TARIKATCI" ? cultView(state, playerId) : null, shaved: state.shaved[playerId] ?? {}, seen: state.seen[playerId] ?? {}, sides: knownSides(state, playerId), scouted: scoutedFor(state, me.role), cultMates: state.cult.includes(playerId) ? state.order.filter((id) => state.cult.includes(id)) : [] },
     doubts: { wolf: hasRole("KURT_ADAM"), curse: hasRole("BUYUCU") },
     allRoles,
   };
@@ -49,6 +49,28 @@ function knownAllies(state: GameState, playerId: PlayerId): PlayerId[] {
   if (isEvil(me.role)) return state.order.filter((id) => id !== playerId && isEvil(state.players[id]!.role));
   if (me.loverId) return [me.loverId];
   return [];
+}
+
+function scoutedFor(state: GameState, role: RoleId): Record<PlayerId, RoleId> {
+  if (!isEvil(role)) return {};
+  const fresh = role === "YARASA" ? (state.lastScouts ?? []).map((s) => [s.target, s.role] as const) : [];
+  return { ...state.scouted, ...Object.fromEntries(fresh) };
+}
+
+/** İsimlerin rengi. Polis yanıltıldıysa gördüğü renk kalır; gerçek ancak herkese açıklanınca düzelir. */
+function knownSides(state: GameState, playerId: PlayerId): Record<PlayerId, SeerResult> {
+  const me = state.players[playerId]!;
+  const side = (id: PlayerId): SeerResult => (isEvil(state.players[id]!.role) ? "VAMPIR" : "KOYLU");
+  const others = state.order.filter((id) => id !== playerId);
+  if (isEvil(me.role)) return Object.fromEntries(others.map((id) => [id, side(id)]));
+  const out: Record<PlayerId, SeerResult> = { ...state.seen[playerId] };
+  for (const [id, role] of Object.entries(state.shaved[playerId] ?? {})) out[id] = role === "VAMPIR_TAKIMI" ? "VAMPIR" : "KOYLU";
+  Object.assign(out, state.learned?.[playerId]);
+  if (me.loverId) out[me.loverId] = "KOYLU";
+  for (const id of others) {
+    if (state.huntersFired.includes(id) || (out[id] && !state.players[id]!.alive)) out[id] = side(id); // rolü / kategorisi herkese açıklandı
+  }
+  return out;
 }
 
 /** Yaşayan Polis ya da Yedek Polis için yaşayan diğer polisler; başkası için null. */
@@ -221,7 +243,7 @@ export function musicFor(state: GameState): MusicPlan | null {
       // Mektup yazma süresi uzun (45 sn): 16 saniyelik şarkısı tekrarlanır.
       return p.stage === "ACT" ? bed({ ...once(TURN_MUSIC[p.turn], state.phaseStartedAt), until: p.endsAt, ...(p.turn === "POSTACI" ? { plays: 3 } : {}) }) : null;
     case "VOTE_REVEAL":
-      return p.stage === "VERDICT" && p.verdict && p.verdict.tied.length > 0 ? fx(once("TIE_DRAW", state.phaseStartedAt)) : null;
+      return isTie(p) && (p.stage === "SUSPENSE" || p.stage === "RESULT") ? fx(once("TIE_DRAW", state.phaseStartedAt)) : null;
     case "DAWN":
       if (p.stage === "WAKE") return null; // "gece bitti" anonsu
       if (p.doctorSaved) return fx({ ...once("APPLAUSE", state.phaseStartedAt), plays: 3 });

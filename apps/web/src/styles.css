@@ -553,7 +553,10 @@ body:has(.role-dialog[open]) { overflow: hidden; }
 /* Polis'in öğrendiği takım (yalnızca onun telefonunda) */
 .seen { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; }
 .seen.bad { color: #ff9a9a; }
-.seen.good { color: #a9c9ff; }
+.seen.good { color: #4ade80; }
+/* Bildiği takımlar: vampir takımı kırmızı, diğerleri yeşil */
+.side-good { color: #4ade80; font-weight: 700; }
+.side-bad { color: #ff6b7d; font-weight: 700; }
 .doubt { display: block; margin-top: 4px; font-weight: 400; }
 
 /* Avukat müvekkilini seçiyor */
@@ -577,6 +580,8 @@ body:has(.role-dialog[open]) { overflow: hidden; }
 .lang-toggle button { position: relative; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 13px; font-weight: 700; min-width: 40px; height: 28px; cursor: pointer; }
 .lang-toggle button::after { content: ""; position: absolute; inset: -8px 0; } /* parmakla basılabilir alan */
 .lang-toggle button.on { background: var(--blood); color: #fff; }
+.leave-top { position: absolute; z-index: 4; top: max(10px, calc(env(safe-area-inset-top) + 4px)); left: max(14px, env(safe-area-inset-left), calc(50% - 226px)); height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg2); color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; }
+.leave-top::after { content: ""; position: absolute; inset: -6px 0; }
 .lang-toggle:has(+ .intro) { position: fixed; z-index: 1001; }
 .screen { padding-top: max(52px, calc(env(safe-area-inset-top) + 46px)); }
 

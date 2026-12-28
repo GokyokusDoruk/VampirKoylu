@@ -24,11 +24,8 @@ describe("lobi", () => {
     expect(joinRoom({ ...room, status: "IN_GAME" }, "p1", "hash", name, null, 0, () => false).ok).toBe(false);
   });
 
-  it("kurucu çıkınca bot kurucu olmaz; son insan çıkınca oda kapanır", () => {
-    const room = lobby(["ZOR"]);
-    const two = ok(joinRoom(room, "p1", "hash", "Can", null, 0, always)).room;
-    expect(ok(leaveRoom(two, "host"))).toMatchObject({ hostId: "p1", narratorId: "p1" });
-    expect(ok(leaveRoom(room, "host"))).toBeNull();
+  it("kurucu ayrılınca botlar kalsa da oda kapanır", () => {
+    expect(ok(leaveRoom(lobby(["ZOR"]), "host", 0))).toBeNull();
   });
 });
 

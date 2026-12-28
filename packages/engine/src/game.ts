@@ -355,14 +355,15 @@ function advance(state: GameState, now: Millis, effects: Effect[]): void {
       return resumeDay(state, p.resumeRemainingMs, now, effects);
     case "VOTE_REVEAL":
       if (p.stage === "CLOSED" && p.verdict) {
-        const ms = p.verdict.tied.length > 0 ? VERDICT_TIE_MS : p.verdict.muhtar !== null ? VERDICT_LONG_MS : READ_MS;
+        const ms = p.verdict.muhtar !== null ? VERDICT_LONG_MS : READ_MS;
         setPhase(state, { ...p, stage: "VERDICT", endsAt: now + ms }, now);
         return;
       }
       if (p.stage === "CLOSED" || p.stage === "VERDICT") {
         const suspense = p.result.kind === "ELIMINATED";
         // Avukat'ın rolü oyundaysa (ölü ya da hakkını kullanmış olsa da) karar verecek kadar beklenir.
-        const ms = suspense ? (lawyerInGame(state) ? LAWYER_SUSPENSE_MS : state.config.lynchSuspenseMs) : state.config.voteRevealMs;
+        const base = suspense ? (lawyerInGame(state) ? LAWYER_SUSPENSE_MS : state.config.lynchSuspenseMs) : state.config.voteRevealMs;
+        const ms = isTie(p) ? Math.max(base, TIE_RESULT_MS) : base;
         setPhase(state, { ...p, stage: suspense ? "SUSPENSE" : "RESULT", endsAt: now + ms }, now);
         return;
       }
@@ -384,8 +385,10 @@ const READ_MS = 3_000;
 const SONG_MS = 10_000;
 /** Muhtar açıklaması olan karar ekranı. */
 const VERDICT_LONG_MS = 4_500;
-/** Beraberlik ekranı: kura sesi (5,5 sn) sığsın. */
-const VERDICT_TIE_MS = 5_600;
+/** Beraberlikte sonucun açıklandığı ekran: beraberlik sesi (5,5 sn) sığsın. */
+const TIE_RESULT_MS = 5_600;
+/** Oylama berabere bitti mi (eski kayıtlarda verdict yok). */
+export const isTie = (p: Extract<Phase, { kind: "VOTE_REVEAL" }>): boolean => (p.verdict?.tied.length ?? 0) > 0;
 /** Avukat rolü oyundaysa (ölmüş olsa da) oylar kesinleşince sayılan süre; asılacak kişi görünürken LAWYER_SUSPENSE_MS. */
 const LAWYER_MS = 10_000;
 const LAWYER_SUSPENSE_MS = 5_000;
@@ -814,6 +817,7 @@ function emptyNight(round: number): NightRecord {
 }
 
 function startNight(state: GameState, now: Millis, effects: Effect[]): void {
+  for (const { target, role } of state.lastScouts ?? []) (state.scouted ??= {})[target] = role; // artık bütün takım bilir
   state.night = emptyNight(state.round);
   state.nightStartedAt = now;
   if (state.config.chaos) return startChaosNight(state, now, effects);
@@ -1318,6 +1322,10 @@ function pickVisitor(state: GameState, night: NightRecord, target: PlayerId, wat
   return seen;
 }
 
+function learn(state: GameState, who: PlayerId, target: PlayerId, side: SeerResult): void {
+  if (who !== target) ((state.learned ??= {})[who] ??= {})[target] = side;
+}
+
 function resolveDawn(state: GameState, now: Millis, effects: Effect[]): void {
   const night = state.night ?? emptyNight(state.round);
   const attacked = night.vampireTarget;
@@ -1348,6 +1356,13 @@ function resolveDawn(state: GameState, now: Millis, effects: Effect[]): void {
     if (!deaths.some((d) => d.playerId === barber)) (state.shaved[barber] ??= {})[target] = role;
   }
   for (const [police, { target, result }] of Object.entries(night.seers)) (state.seen[police] ??= {})[target] = result;
+  for (const [medium, { target, role }] of Object.entries(night.spirits)) learn(state, medium, target, isEvil(role) ? "VAMPIR" : "KOYLU");
+  // Polis turunda uyanan (sıralı gecede kahvede olmayan) polisler birbirini tanır.
+  const police = state.order.filter((id) => state.players[id]!.alive && isPolice(state.players[id]!.role));
+  for (const id of police) {
+    if (!state.config.chaos && Object.values(night.coffees).includes(id)) continue;
+    for (const mate of police) if (mate !== id) learn(state, id, mate, "KOYLU");
+  }
   state.lastProtected = night.protects;
   state.lastDrunk = night.drunks;
   state.lastGossip = night.gossips;
@@ -1453,6 +1468,7 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
     const target = state.players[chain.shepherdTarget ?? ""];
     if (target?.alive) {
       chain.frames.unshift({ kind: "SHEPHERD", playerId: chain.frame.playerId, target: target.id, role: target.role });
+      for (const id of state.order) learn(state, id, target.id, isEvil(target.role) ? "VAMPIR" : "KOYLU"); // herkes öğrendi
     }
     chain.shepherdTarget = null;
   }
@@ -1493,6 +1509,11 @@ function advanceDeathChain(state: GameState, now: Millis, effects: Effect[]): vo
       if (!victim?.alive) continue; // aynı kişi iki kez ölmez
       kill(state, victim, death.cause);
       chain.died.push(victim.id);
+      if (death.cause === "TIRAS" || death.shaved) {
+        // Berber olduğu ve öldüğü herkese açıklanıyor: gece turu da artık oynanmaz.
+        state.lastShaved = victim.id;
+        state.nightTurns = state.nightTurns.filter((k) => k !== "BERBER");
+      }
       const category = revealOf(state, victim.id);
       (chain.labels ??= {})[victim.id] = category;
 
@@ -1648,6 +1669,7 @@ function clipMs(state: GameState, clip: ClipId): Millis {
 
 /** Herkese açıklanan kategori: silahını çekmiş Avcı artık Avcı olarak bilinir, çekmemişse Köylü görünür. */
 export function revealOf(state: GameState, id: PlayerId): RevealCategory {
+  if (state.lastShaved === id) return "BERBER";
   return state.huntersFired.includes(id) ? "AVCI" : ROLES[state.players[id]!.role].reveal;
 }
 

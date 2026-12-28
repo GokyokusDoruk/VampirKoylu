@@ -49,6 +49,7 @@ export const REVEAL_LABELS: Record<RevealCategory, string> = {
   SEVGILI: "SEVGİLİ",
   KUCUK_ENISTE: "KÜÇÜK ENİŞTE",
   AVCI: "AVCI",
+  BERBER: "BERBER",
 };
 
 /** Vampir takımı (Vampir, Kurt Adam ve Yarasa). */

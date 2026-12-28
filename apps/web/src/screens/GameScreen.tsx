@@ -6,6 +6,7 @@ import { MAX_LETTER_LENGTH, MUSIC_CUES, ROLES, ghostHeat, isEvil, SKIP_VOTE, typ
 import { Avatar } from "../Avatar.tsx";
 import { BotChat, BotRecapList, BotTag } from "../BotChat.tsx";
 import { Center } from "../Fit.tsx";
+import { LeaveButton } from "../LeaveButton.tsx";
 import { RoleArt } from "../RoleArt.tsx";
 import { Snake } from "../Snake.tsx";
 import { BigFace, Mystery } from "../Mystery.tsx";
@@ -26,6 +27,12 @@ const ShavedContext = createContext<Readonly<Record<PlayerId, ShavedRole>>>({});
 /** Polis'in sorguladıklarının son sonucu: yalnızca onun ekranında adın altında yazar. */
 const SeenContext = createContext<Readonly<Record<PlayerId, SeerResult>>>({});
 
+/** Yarasa'nın öğrendiği roller: yalnızca vampir takımının ekranında adın altında yazar. */
+const ScoutedContext = createContext<Readonly<Record<PlayerId, RoleId>>>({});
+
+/** Bu telefonun sahibinin bildiği takımlar: vampir takımı kırmızı, diğerleri yeşil. */
+const SidesContext = createContext<Readonly<Record<PlayerId, SeerResult>>>({});
+
 const teamText = (team: SeerResult) => (team === "VAMPIR" ? t("Vampir takımı") : t("Köylü takımı"));
 const shavedLabel = (role: ShavedRole) => (role === "VAMPIR_TAKIMI" ? teamText("VAMPIR") : roleName(role));
 
@@ -43,9 +50,14 @@ function seerDoubt(result: SeerResult, { wolf, curse }: { wolf: boolean; curse: 
 function PName({ id, children }: { id: PlayerId; children: ReactNode }) {
   const shaved = useContext(ShavedContext)[id];
   const seen = useContext(SeenContext)[id];
+  const side = useContext(SidesContext)[id];
+  const scouted = useContext(ScoutedContext)[id];
+  const cult = useContext(CultContext).includes(id);
   return (
-    <span className={useContext(CultContext).includes(id) ? "cult-name" : undefined}>
+    <span className={side ? (side === "VAMPIR" ? "side-bad" : "side-good") : cult ? "cult-name" : undefined}>
       {children}
+      {cult && " 🕯️"}
+      {scouted && <small className="shaved">🦇 {roleName(scouted)}</small>}
       {shaved && <small className="shaved">✂️ {shavedLabel(shaved)}</small>}
       {seen && <small className={`seen ${seen === "VAMPIR" ? "bad" : "good"}`}>👮 {teamText(seen)}</small>}
     </span>
@@ -99,10 +111,22 @@ export function GameScreen({ room, view, onLeave }: Props) {
     );
   }
 
+  const leaveButton = (
+    <LeaveButton
+      view={view}
+      className="leave-top"
+      onLeave={() => {
+        room.send({ t: "LEAVE" });
+        onLeave();
+      }}
+    />
+  );
+
   if (view.paused && !view.me.isHost) {
     const host = players.find((p) => p.isHost);
     return (
       <main className={`screen game ${dark ? "night" : "day"}`}>
+        {leaveButton}
         <Center>
           <p className="label-lg">{t("OYUN DURDU")}</p>
           <Avatar name={host?.name ?? "?"} src={host && avatarOf(host.id)} size={120} dim />
@@ -116,6 +140,7 @@ export function GameScreen({ room, view, onLeave }: Props) {
 
   return (
     <main className={`screen game ${dark ? "night" : "day"}`} {...hold.handlers}>
+      {leaveButton}
       {room.conn !== "open" && <div className="banner warn">{t("Bağlantı koptu, yeniden bağlanılıyor…")}</div>}
       {view.me.isNarrator && <NarratorBar />}
       {/* Çoban seçimini yapana kadar ölmüş sayılmaz. */}
@@ -136,6 +161,8 @@ export function GameScreen({ room, view, onLeave }: Props) {
       )}
 
       <div className="phase-fade" key={phaseKey(phase)}>
+      <SidesContext value={game.me.sides}>
+      <ScoutedContext value={game.me.scouted}>
       <ShavedContext value={game.me.shaved}>
       <SeenContext value={game.me.seen}>
       <CultContext value={game.me.cult?.members ?? game.me.cultMates}>
@@ -146,10 +173,6 @@ export function GameScreen({ room, view, onLeave }: Props) {
         act={act}
         byId={byId}
         avatarOf={avatarOf}
-        onLeave={() => {
-          room.send({ t: "LEAVE" });
-          onLeave();
-        }}
         onPlayAgain={() => room.send({ t: "PLAY_AGAIN" })}
         onKick={(id) => room.send({ t: "KICK", playerId: id })}
         ghosts={room.ghosts}
@@ -158,6 +181,8 @@ export function GameScreen({ room, view, onLeave }: Props) {
       </CultContext>
       </SeenContext>
       </ShavedContext>
+      </ScoutedContext>
+      </SidesContext>
       </div>
 
       {room.error && (
@@ -177,13 +202,12 @@ interface BodyProps {
   byId: (id: PlayerId) => PublicPlayer | undefined;
   avatarOf: (id: PlayerId) => string | null | undefined;
   onPlayAgain: () => void;
-  onLeave: () => void;
   onKick: (id: PlayerId) => void;
   ghosts: RoomState["ghosts"];
   onGhost: (id: PlayerId, color: GhostColor) => void;
 }
 
-function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave, onKick, ghosts, onGhost }: BodyProps) {
+function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick, ghosts, onGhost }: BodyProps) {
   const game = view.game!;
   const name = (id: PlayerId) => byId(id)?.name ?? "?";
   const left = "endsAt" in phase && phase.endsAt !== null ? phase.endsAt - now : null;
@@ -483,16 +507,11 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave
               {t("Yeni oyun (lobiye dön)")}
             </button>
           ) : (
-            <>
-              <p className="muted center-text">
-                {view.players.some((p) => p.isHost && !p.connected)
-                  ? t("Oda kurucusu {name} çıktı; geri dönmesi bekleniyor…", { name: view.players.find((p) => p.isHost)?.name ?? "?" })
-                  : t("Oda kurucusunun yeni oyunu açması bekleniyor…")}
-              </p>
-              <button className="btn" onClick={onLeave}>
-                {t("Odadan ayrıl")}
-              </button>
-            </>
+            <p className="muted center-text">
+              {view.players.some((p) => p.isHost && !p.connected)
+                ? t("Oda kurucusu {name} çıktı; geri dönmesi bekleniyor…", { name: view.players.find((p) => p.isHost)?.name ?? "?" })
+                : t("Oda kurucusunun yeni oyunu açması bekleniyor…")}
+            </p>
           )}
         </>
       );
@@ -733,7 +752,7 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick, ghosts, onGhost }:
 
   return (
     <>
-      {view.game!.me.cultMates.length > 0 && <p className="center-text cult-name">{t("🕯️ Tarikattasın. Yeşil yazılanlar tarikat üyeleri; lideri kimse bilmez.")}</p>}
+      {view.game!.me.cultMates.length > 0 && <p className="center-text cult-name">{t("🕯️ Tarikattasın. 🕯️ işaretliler tarikat üyeleri; lideri kimse bilmez.")}</p>}
       {phase.drunk && <div className="banner warn">{t("Sarhoşsun! Bugün oy kullanamazsın.")}</div>}
       {phase.silenced.includes(me) && <div className="banner warn">{t("Kaynana seni susturdu! Bugün konuşamazsın ama oy verebilirsin.")}</div>}
       {phase.silenced.some((id) => id !== me) && (
@@ -1002,6 +1021,7 @@ const ROLE_WAS = {
   SEVGILI: "SEVGİLİYDİ",
   KUCUK_ENISTE: "KÜÇÜK ENİŞTEYDİ",
   AVCI: "AVCIYDI",
+  BERBER: "BERBERDİ",
 } as const satisfies Record<RevealCategory, TextKey>;
 
 
@@ -1012,6 +1032,7 @@ const FAREWELL_LABEL = {
   SEVGILI: "Sevgili",
   KUCUK_ENISTE: "Küçük Enişte",
   AVCI: "Avcı",
+  BERBER: "Berber",
 } as const satisfies Record<RevealCategory, TextKey>;
 
 /** Ölüm açıklamasının bir sahnesi (herkesin ekranında aynı). */

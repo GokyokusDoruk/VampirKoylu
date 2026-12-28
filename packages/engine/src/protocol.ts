@@ -157,6 +157,10 @@ export interface GameView {
     cult: { members: PlayerId[]; left: number } | null;
     /** Tarikata katıldıysa kendisi dahil tüm üyeler, değilse boş. Tarikatçı'nın kim olduğu üyelere gönderilmez. */
     cultMates: PlayerId[];
+    /** İsim renkleri: vampir takımı herkesi, diğerleri yalnızca rolünü öğrendiklerini görür (VAMPIR kırmızı, KOYLU yeşil). */
+    sides: Record<PlayerId, SeerResult>;
+    /** Yalnızca vampir takımı: Yarasa'nın öğrendiği roller (kalıcı; Yarasa'ya hemen sabah, takıma ertesi geceden itibaren). */
+    scouted: Record<PlayerId, RoleId>;
     /** Yalnızca Berber: tıraş ettiklerinin rolleri (kalıcı). */
     shaved: Record<PlayerId, ShavedRole>;
     /** Yalnızca Polis: sorguladıkları ve gördüğü son sonuç (kalıcı; Yedek Polis'e geçmez). */

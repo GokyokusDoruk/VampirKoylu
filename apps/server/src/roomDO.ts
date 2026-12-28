@@ -138,16 +138,17 @@ export class RoomDO extends DurableObject<Env> {
       case "ADD_BOT":
         return this.apply(ws, addBot(room, playerId, msg.level, newPlayerId(), Date.now()));
       case "LEAVE": {
-        const res = leaveRoom(room, playerId);
+        const res = leaveRoom(room, playerId, Date.now());
         if (!res.ok) return this.sendError(ws, res.error, res.message);
         this.closeSocketsOf(playerId, CLOSE_KICKED, "Odadan ayrıldın");
         if (res.value === null) {
+          // Kurucu ayrıldı: herkes ana sayfaya döner. Bağlı olmayanlar dönünce "Oda kapandı" görür.
           this.room = null;
+          for (const s of this.sockets()) s.ws.close(CLOSE_BAD_SESSION, "Oda kurucusu ayrıldı, oyun sonlandı");
           await this.ctx.storage.deleteAll();
           return;
         }
-        await this.save(res.value);
-        return this.broadcastViews();
+        return this.applyStep(ws, { ok: true, value: res.value });
       }
       case "NARRATION_DONE":
         // Yalnızca anlatıcı telefonun haberi geçerli; oyun yoksa sessizce yok say.
