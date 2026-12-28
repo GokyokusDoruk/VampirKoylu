@@ -42,6 +42,8 @@ export const EN = {
   "Oda kurucusu {name} çıktı; geri dönmesi bekleniyor…": "The host {name} left; waiting for them to return…",
   "Oda kurucusunun oyunu başlatması bekleniyor…": "Waiting for the host to start the game…",
   "Odadan ayrıl": "Leave room",
+  "☕ {name} kahveye kapatıldı; bu gece seçilemez.": "☕ {name} is locked in the café and cannot be chosen tonight.",
+  "☕ Kahvede": "☕ In the café",
   "Evet, ayrıl": "Yes, leave",
   "Odayı sen kurdun: ayrılırsan oyun sonlanır ve herkes ana sayfaya döner.": "You created this room: if you leave, the game ends and everyone goes back to the home page.",
   "Odayı sen kurdun: ayrılırsan oda kapanır ve herkes ana sayfaya döner.": "You created this room: if you leave, it closes and everyone goes back to the home page.",

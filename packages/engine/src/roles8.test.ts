@@ -76,6 +76,21 @@ describe("Kahveci", () => {
     expect(s.players.k!.alive).toBe(true);
   });
 
+  it("sonra uyanan herkes kahvedekini görür; kahvedeki, uyumakta olan ve Kahveci'nin turundakiler görmez", () => {
+    let s = pick(until(newGame(CAST), turn("KAHVECI")), "h", "k");
+    expect(phase(s, "h").cafeGuests).toEqual([]);
+    s = until(s, turn("VAMPIR"));
+    expect(phase(s, "v").cafeGuests).toEqual(["k"]);
+    for (const id of ["k", "k2", "d"]) expect(phase(s, id).cafeGuests).toEqual([]);
+    s = until(s, turn("POLIS"));
+    for (const id of ["p", "y"]) expect(phase(s, id).cafeGuests).toEqual(["k"]);
+    s = until(s, turn("VAMPIR", 2)); // ertesi gece kimse kapatılmadı
+    expect(phase(s, "v").cafeGuests).toEqual([]);
+    const own = until(pick(until(newGame(CAST), turn("KAHVECI")), "h", "v"), turn("VAMPIR"));
+    expect(phase(own, "v")).toMatchObject({ cafe: true, cafeGuests: [] });
+    expect(phase(own, "v2").cafeGuests).toEqual(["v"]);
+  });
+
   it("kahvedeki vampir oylamaya katılmaz; diğer vampir tek başına seçer", () => {
     let s = until(pick(until(newGame(CAST), turn("KAHVECI")), "h", "v"), turn("VAMPIR"));
     expect(phase(s, "v")).toMatchObject({ cafe: true, myTurn: null });

@@ -149,7 +149,7 @@ function phaseView(state: GameState, playerId: PlayerId): PhaseView {
       const wakes = acting && (nightTurnOf(state, playerId) === p.turn || (p.turn === "POLIS" && isPolice(me.role)));
       const cafe = wakes && inCafe(state, playerId);
       const myTurn = acting && !cafe && nightTurnOf(state, playerId) === p.turn ? turnView(state, playerId, p.turn, "ALL") : null;
-      return { kind: "NIGHT", turn: p.turn, stage: p.stage, endsAt: p.endsAt, policeMates: p.turn === "POLIS" && p.stage === "ACT" && !cafe ? policeMates(state, playerId) : null, policeDuty: myTurn && p.turn === "POLIS" ? policeDuty(state, playerId) : null, cafe, myTurn };
+      return { kind: "NIGHT", turn: p.turn, stage: p.stage, endsAt: p.endsAt, policeMates: p.turn === "POLIS" && p.stage === "ACT" && !cafe ? policeMates(state, playerId) : null, policeDuty: myTurn && p.turn === "POLIS" ? policeDuty(state, playerId) : null, cafe, cafeGuests: wakes && !cafe && p.turn !== "KAHVECI" ? Object.values(state.night!.coffees) : [], myTurn };
     }
     case "NIGHT_CHAOS": {
       const role = nightTurnOf(state, playerId);

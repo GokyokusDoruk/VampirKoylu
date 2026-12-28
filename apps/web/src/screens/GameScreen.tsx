@@ -335,6 +335,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick,
         // Yedek Polis: seçim yapmaz, yalnızca Polis'le tanışır.
         return (
           <Center>
+            <CafeNote ids={phase.cafeGuests} name={name} />
             <h1 className="title">{t("Polis ile tanış")}</h1>
             <PeopleRow ids={mates.filter((m) => m.role === "POLIS").map((m) => m.id)} name={name} avatarOf={avatarOf} />
             <p className="muted">{t("Sen Yedek Polis'sin. Bu gece görev Polis'te. O görevini yapamazsa sen devralırsın.")}</p>
@@ -351,7 +352,8 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onKick,
           </header>
           <PoliceMates mates={mates} name={name} />
           <PoliceDutyBanner duty={phase.policeDuty} />
-          <NightPicker mt={mt} title={turnPrompt(phase.turn)} left={left} name={name} avatarOf={avatarOf} act={act} doubts={game.doubts} turn={phase.turn} />
+          <CafeNote ids={phase.cafeGuests} name={name} />
+          <NightPicker mt={mt} cafeGuests={phase.cafeGuests} title={turnPrompt(phase.turn)} left={left} name={name} avatarOf={avatarOf} act={act} doubts={game.doubts} turn={phase.turn} />
         </>
       );
     }
@@ -585,6 +587,15 @@ function InCafe({ left }: { left: number | null }) {
       <Countdown ms={left} />
     </Center>
   );
+}
+
+/** Gece uyanan herkes kahvedekinin kim olduğunu görür. */
+function CafeNote({ ids, name }: { ids: PlayerId[]; name: (id: PlayerId) => string }) {
+  return ids.map((id) => (
+    <div key={id} className="banner warn">
+      {t("☕ {name} kahveye kapatıldı; bu gece seçilemez.", { name: name(id) })}
+    </div>
+  ));
 }
 
 /** Yedek Polis görevi devraldı (ya da kaos gecesinde devralabilir). */
@@ -1310,6 +1321,7 @@ type NightTurnView = NonNullable<Extract<PhaseView, { kind: "NIGHT" | "NIGHT_CHA
 /** Gece seçimi (sıralı gece ve kaos): dokunulan kişi hemen seçilir. Sonuç, liste kaydırılmış olsa da üstte görünür. */
 function NightPicker({
   mt,
+  cafeGuests = [],
   title,
   left,
   name,
@@ -1319,6 +1331,8 @@ function NightPicker({
   doubts,
 }: {
   mt: NightTurnView;
+  /** Listede soluk görünen, seçilemeyen kahvedekiler. */
+  cafeGuests?: PlayerId[];
   title: string;
   left: number | null;
   name: (id: PlayerId) => string;
@@ -1381,6 +1395,17 @@ function NightPicker({
             </li>
           );
         })}
+        {/* Medyum ölüleri seçer: kahvedeki zaten onun listesinde olmaz. */}
+        {turn !== "MEDYUM" &&
+          cafeGuests.map((id) => (
+            <li key={id}>
+              <button className="pick" disabled>
+                <Avatar name={name(id)} src={avatarOf(id)} size={60} />
+                <PName id={id}>{name(id)}</PName>
+                <small>{t("☕ Kahvede")}</small>
+              </button>
+            </li>
+          ))}
       </ul>
     </>
   );

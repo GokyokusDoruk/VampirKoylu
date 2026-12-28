@@ -243,6 +243,8 @@ export type PhaseView =
       policeDuty: PoliceDuty | null;
       /** Sırası geldi ama Kahveci onu kahveye kapattı: oynayamaz. */
       cafe: boolean;
+      /** Kahveye kapatılanlar: Kahveci'den sonra uyanan herkes görür, kimse seçemez. Uyanmayanda boş. */
+      cafeGuests: PlayerId[];
       /** Yalnızca sırası gelen canlı oyuncuda dolu; diğerleri karanlık ekran. */
       myTurn: {
         options: PlayerId[];
