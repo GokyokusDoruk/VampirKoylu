@@ -122,6 +122,54 @@ describe("gündüz", () => {
     expect(threats).toBeGreaterThan(100);
   });
 
+  it("gece turunun süresinden rolün sahibi canlı bot mu ölü mü anlaşılmaz", () => {
+    const roles: RoleCounts = { VAMPIR: 1, DUKTUR: 1, POLIS: 1, FALCI: 1, KELEPCECI: 1, POSTACI: 1, BEKCI: 1, KOYLU: 3 };
+    const spans: Record<"bot" | "dead", number[]> = { bot: [], dead: [] };
+    const doctor = new Set<number>();
+    for (let seed = 1; seed <= 40; seed++) {
+      let room = start(lobby(Array(9).fill("ORTA")), seed, roles);
+      let began = 0;
+      while (room.status !== "POST_GAME") {
+        const before = room;
+        let now: number;
+        ({ room, now } = step(room));
+        const [a, b] = [before.game!.phase, room.game!.phase];
+        if (b.kind === "NIGHT" && b.stage === "ACT" && !(a.kind === "NIGHT" && a.stage === "ACT")) began = now;
+        if (!(a.kind === "NIGHT" && a.stage === "ACT") || (b.kind === "NIGHT" && b.stage === "ACT") || a.turn === "VAMPIR") continue;
+        const owner = Object.entries(before.game!.players).find(([, p]) => p.role === a.turn)!;
+        if (owner[0] === "host" && owner[1].alive) continue; // insan oynamıyor
+        const span = (now - began) / 1000;
+        spans[owner[1].alive ? "bot" : "dead"].push(span);
+        if (a.turn === "DUKTUR" && owner[1].alive) doctor.add(Math.round(span));
+      }
+    }
+    for (const list of [spans.bot, spans.dead]) {
+      expect(list.length).toBeGreaterThan(60);
+      expect(Math.min(...list)).toBeGreaterThanOrEqual(5.9);
+      expect(Math.max(...list)).toBeLessThanOrEqual(10.1);
+    }
+    const mean = (l: number[]) => l.reduce((x, y) => x + y, 0) / l.length;
+    expect(Math.abs(mean(spans.bot) - mean(spans.dead))).toBeLessThan(0.5);
+    expect(doctor.size).toBeGreaterThanOrEqual(4); // hep aynı saniyede basmaz
+  });
+
+  it("vampir bot da rolüne ve arkadaşlarına bakıp Gördüm’e basar, hepsi başka anda", () => {
+    const acks = new Set<number>();
+    let room = start(lobby(Array(7).fill("ZOR")), 3, { VAMPIR: 2, KOYLU: 6 });
+    let looked = false;
+    while (room.game!.phase.kind === "SETUP") {
+      const p = room.game!.phase;
+      if (p.step === "LOOK_ROLE") for (const plan of Object.values(room.bots!.plan)) acks.add(plan.at);
+      const next = step(room);
+      // İki vampir de botsa adım, süre dolmadan biter: hepsi "Gördüm" dedi.
+      if (p.step === "VAMPIRES_LOOK" && next.room.game!.phase !== p && !(next.room.game!.phase.kind === "SETUP" && next.room.game!.phase.step === p.step)) looked = next.now < p.endsAt;
+      room = next.room;
+    }
+    expect(room.game!.players.host!.role).toBe("KOYLU");
+    expect(acks.size).toBeGreaterThanOrEqual(7);
+    expect(looked).toBe(true);
+  });
+
   it("Avukat oyları iade edince botlar yeniden oy verir", () => {
     const roles: RoleCounts = { VAMPIR: 1, AVUKAT: 1, KOYLU: 5 };
     // İnsanın Avukat olduğu bir dağıtım bul.

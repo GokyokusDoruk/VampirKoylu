@@ -269,8 +269,8 @@ function voteEvidence(x: PlayerId, day: DayLog, hard: boolean, evil: (id: Player
   const hangedEvil = hanged ? evil(hanged) : base;
   if (mine !== SKIP_VOTE) {
     const e = evil(mine);
-    // Vampire oy veren masum görünür; sonucu belli oylamaya son anda katılanın oyu zayıf kanıttır.
-    let innocence = e > base ? 1.5 * ((e - base) / (1 - base)) : 0;
+    // Vampire oy veren masum görünür (zor bot gizlenen vampiri de hesaba katar); sonucu belli oylamaya son anda katılanın oyu zayıf kanıttır.
+    let innocence = e > base ? (hard ? 0.7 : 1.5) * ((e - base) / (1 - base)) : 0;
     if (hard && innocence > 0) {
       const order = Object.keys(votes);
       const before = order.slice(0, order.indexOf(x)).filter((v) => votes[v] === mine).length;
@@ -286,8 +286,8 @@ function voteEvidence(x: PlayerId, day: DayLog, hard: boolean, evil: (id: Player
     const e = evil(voter);
     if (e <= base) continue;
     const w = (e - base) / (1 - base);
-    if (target === x) sum -= 1.1 * w; // vampir ona oy vermiş: takım arkadaşı olmasa gerek
-    else sum += 0.12 * w; // vampir ona dokunmamış
+    // Vampir ona oy vermiş ya da dokunmamış. Zor bot buna kanmaz: vampir arkadaşına da oy verip gizlenebilir.
+    if (!hard) sum += target === x ? -1.1 * w : 0.12 * w;
     if (hard && target === mine && target !== SKIP_VOTE) sum += 0.3 * w; // vampirle aynı kişiye oy vermiş
   }
   return sum;
@@ -473,6 +473,11 @@ export interface VoteChoice {
 
 /** Bugünkü oyu. */
 export function chooseVote(view: PlayerView, mind: BotMind, rng: Rng): VoteChoice {
+  const choice = pickVote(view, mind, rng);
+  return view.game!.round === 1 && rng.next() < FIRST_DAY_SKIP ? { ...choice, target: SKIP_VOTE } : choice;
+}
+
+function pickVote(view: PlayerView, mind: BotMind, rng: Rng): VoteChoice {
   const game = view.game!;
   const phase = game.phase;
   const { seat } = mind;
@@ -497,7 +502,12 @@ export function chooseVote(view: PlayerView, mind: BotMind, rng: Rng): VoteChoic
     const worth = importance(view, mind);
     if (victims.length === 0) return { target: SKIP_VOTE, thought: null };
     const target = draw(victims, (id) => (1 + (tally[id] ?? 0) * (seat.level === "ZOR" ? 1.4 : 0.8)) * Math.sqrt(worth[id]!) * loyal(id), rng);
-    // Zor vampir, kurtaramayacağı arkadaşına oy vererek kendini gizler.
+    // Arkadaşına hiç oy vermeyen vampir oylarından belli olur: orta ve zor vampir arada kendini böyle gizler.
+    // Zor vampir, oylara bakmayan kolay botlardan gizlenmek için arkadaşını harcamaz.
+    const watchers = victims.filter((id) => view.players.find((p) => p.id === id)!.bot !== "KOLAY").length / victims.length;
+    const friends = options.filter((id) => allies.includes(id));
+    if (friends.length > 0 && rng.next() < (seat.level === "ZOR" ? 0.3 * watchers : 0.15)) return { target: draw(friends, (id) => 1 + (tally[id] ?? 0), rng), thought: target };
+    // Zor vampir, kurtaramayacağı arkadaşına da oy verir.
     const doomed = seat.level === "ZOR" ? options.find((id) => allies.includes(id) && (tally[id] ?? 0) * 2 > (day?.eligibleCount ?? Infinity)) : undefined;
     return { target: doomed && rng.next() < 0.6 ? doomed : target, thought: target };
   }
@@ -588,7 +598,7 @@ export function decide(view: PlayerView, mind: BotMind, rng: Rng): { action: Gam
 /** Avcı: yeterince eminse silahını çeker (kolay Avcı bazen durup dururken). */
 function wantsToFire(view: PlayerView, mind: BotMind, rng: Rng): boolean {
   const { phase } = view.game!;
-  if (phase.kind !== "DAY" || !phase.canFire) return false;
+  if (phase.kind !== "DAY" || !phase.canFire || view.game!.round === 1) return false; // ilk gün ipucu yok, kimse ölmesin
   if (mind.seat.level === "KOLAY") return rng.next() < 0.12;
   return Math.max(0, ...Object.values(suspicion(view, mind, rng))) > (mind.seat.level === "ZOR" ? 0.8 : 0.6);
 }
@@ -658,6 +668,8 @@ export function banter(speakers: readonly PlayerId[], alive: readonly PlayerId[]
 
 /** Asılmak üzere olan botun rolünü itiraf etme ihtimali. */
 export const CONFESS_CHANCE = 0.1;
+/** İlk gündüz ipucu yoktur: her bot bu ihtimalle "kimse ölmesin" der. */
+export const FIRST_DAY_SKIP = 0.95;
 /** İtirafın doğru olma ihtimali. */
 export const CONFESS_TRUTH = 0.6;
 /** İtiraf etmeyenin köyü tehdit etme ihtimali. */

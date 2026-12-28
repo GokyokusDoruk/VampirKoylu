@@ -21,6 +21,13 @@ export function start(room: RoomRecord, seed: number, roles: RoleCounts | null =
   return syncBots(ok(startGame(r, "host", 0, seed, "g")).room, 0);
 }
 
+/** Vampir takımındaki botların seviyesini değiştirir. */
+export function withVampires(room: RoomRecord, level: BotLevel): RoomRecord {
+  const bots = structuredClone(room.bots!);
+  for (const [id, seat] of Object.entries(bots.seats)) if (isEvil(room.game!.players[id]!.role)) seat.level = level;
+  return { ...room, bots };
+}
+
 /** Saati sıradaki olaya (motor ya da bot) götürür. */
 export function step(room: RoomRecord): { room: RoomRecord; now: number } {
   const deadline = nextDeadline(room.game!) ?? Infinity;
@@ -54,7 +61,7 @@ export function accuracy(level: BotLevel, games: number, votingMode: "OPEN" | "C
   let split = 0;
   let village = 0;
   for (let s = first; s < first + games; s++) {
-    let room = start(allBots(lobby(Array(9).fill(level), s), level), s * 7 + 1, null, { votingMode });
+    let room = withVampires(start(allBots(lobby(Array(9).fill(level), s), level), s * 7 + 1, null, { votingMode }), "ORTA"); // rakip hep aynı güçte
     while (room.status !== "POST_GAME") {
       const before = room;
       room = step(room).room;

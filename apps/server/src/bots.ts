@@ -22,6 +22,7 @@ import {
   type GhostHeat,
   type Millis,
   type PlayerId,
+  type NightTurnKind,
   type PlayerView,
   type Rng,
 } from "@vk/engine";
@@ -37,6 +38,8 @@ const viewOf = (room: RoomRecord, id: PlayerId): PlayerView => roomView(room, id
 const isBanter = (s: BotsState["say"][number]): boolean => s.line?.kind === "LAF";
 /** Atışmada iki cümle arası. */
 const BANTER_GAP_MS = 2_200;
+/** Aynı turda iki seçim yapan roller. */
+const TWO_STEP: ReadonlySet<NightTurnKind> = new Set(["FALCI", "KELEPCECI", "POSTACI"]);
 const running = (room: RoomRecord): boolean => Boolean(room.bots && room.game && room.status === "IN_GAME" && room.pausedAt == null);
 const dayOpen = (room: RoomRecord): boolean => room.game?.phase.kind === "DAY" && room.game.phase.stage === "OPEN";
 
@@ -70,14 +73,16 @@ function jobOf(room: RoomRecord, view: PlayerView, now: Millis): { key: string; 
       if (p.stage !== "ACT" || !mine || mine.done || mine.options.length === 0) return null;
       const turn = p.kind === "NIGHT" ? p.turn : p.myTurn!.turn;
       const key = `N:${turn}:${mine.firstPick ?? ""}`;
-      if (mine.firstPick) return soon(key, 1_000, 4_000);
       const human = (id: PlayerId) => view.players.some((x) => x.id === id && x.bot === null && x.alive);
       if (turn === "VAMPIR" && game.me.knownAllies.some(human)) {
         // İnsan vampir arkadaşını bekler; o seçince hemen ona uyar.
         if (Object.keys(mine.allyPicks ?? {}).some(human)) return soon(`${key}:FOLLOW`, 1_000, 3_000);
         return soon(key, left * 0.6, left * 0.85);
       }
-      return soon(key, 2_000, 10_000);
+      if (p.kind === "NIGHT_CHAOS") return mine.firstPick ? soon(key, 1_000, 4_000) : soon(key, 2_000, 10_000);
+      // Süreden rolün canlı mı ölü mü, bot mu olduğu anlaşılmasın: hamle rastgele 3–7. saniyede biter,
+      // 3 sn son sayımla tur, ölü rolün sahte turu gibi 6–10 sn sürer. İki seçimli rolde süre ikiye bölünür.
+      return mine.firstPick || TWO_STEP.has(turn!) ? soon(key, 1_500, 3_500) : soon(key, 3_000, 7_000);
     }
     default:
       return null;

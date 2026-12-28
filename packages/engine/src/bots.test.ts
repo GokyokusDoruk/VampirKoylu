@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chooseVote, freeBotName, mindOf, newBots, speak, suspicion, type BotLevel, type BotMessage, type BotsState, type DayLog } from "./bots.ts";
 import type { PlayerView } from "./protocol.ts";
 import { createRng } from "./rng.ts";
-import type { PlayerId, RevealCategory, RoleId } from "./types.ts";
+import { SKIP_VOTE, type PlayerId, type RevealCategory, type RoleId } from "./types.ts";
 
 const IDS = ["me", "a", "b", "c", "d", "e", "v", "k"];
 
@@ -106,16 +106,36 @@ describe("rol açıklamaları", () => {
 });
 
 describe("karar", () => {
-  it("vampir bot arkadaşını suçlamaz ve ona oy vermez (orta, zor)", () => {
-    for (const level of ["ORTA", "ZOR"] as const) {
+  it("ilk gündüz her seviye ve rolde botların yaklaşık %95’i kimse ölmesin der, sonraki gün demez", () => {
+    for (const level of ["KOLAY", "ORTA", "ZOR"] as const) {
+      for (const role of ["VAMPIR", "POLIS", "KOYLU"] as const) {
+        const skips = (round: number) => {
+          const rng = createRng(9);
+          const v = view(role, {}, { round, allies: role === "VAMPIR" ? ["v"] : [] });
+          return Array.from({ length: 600 }, () => chooseVote(v, mindOf(bots(level, []), "me", round, {}), rng)).filter((c) => c.target === SKIP_VOTE).length / 600;
+        };
+        expect(skips(1)).toBeGreaterThan(0.91);
+        expect(skips(1)).toBeLessThan(0.985);
+        expect(skips(2)).toBeLessThan(0.3);
+      }
+    }
+  });
+
+  it("vampir bot arkadaşını suçlamaz; ona ancak gizlenmek için arada oy verir (zor daha sık)", () => {
+    for (const [level, low, high] of [["ORTA", 0.08, 0.22], ["ZOR", 0.22, 0.38]] as const) {
+      let friendly = 0;
       const rng = createRng(4);
       const v = view("VAMPIR", {}, { allies: ["v"] });
       const mind = mindOf(bots(level, []), "me", 3, {});
       for (let i = 0; i < 300; i++) {
-        expect(chooseVote(v, mind, rng).target).not.toBe("v");
+        const vote = chooseVote(v, mind, rng);
+        if (vote.target === "v") friendly++;
+        expect(vote.thought).not.toBe("v");
         const line = speak(v, mind, rng);
         if (line.kind === "VAMPIR" || line.kind === "SUPHELI") expect(line.a).not.toBe("v");
       }
+      expect(friendly / 300).toBeGreaterThan(low);
+      expect(friendly / 300).toBeLessThan(high);
     }
   });
 
