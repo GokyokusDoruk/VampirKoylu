@@ -32,10 +32,12 @@ Yapım biçimini kullanıcı bize bıraktı; seçim bizim.
 ## 3. Lobi
 
 - Yalnızca kurucu görür: **Bot ekle: Kolay / Orta / Zor**. Her dokunuş bir bot ekler; seviyeler karışabilir. İnsan + bot toplamı en fazla 20'dir.
-- Botun hazır listeden benzersiz bir Türkçe adı olur; yanında 🤖 ve seviyesi yazar. Bu işaret oyunda da görünür (öneri).
+- Bot adını şu listeden rastgele alır: Doruk, Dilan, Kadir, Şahin, Nil, Alper, Özlem, Ekin, Berk, Altay, Eren, Mert, Onur, Özge. Odadaki bir insanın ya da başka bir botun adı verilmez.
+- Listedeki 14 ad biterse sayı eklenir: "Doruk 2" (öneri).
+- Botun yanında 🤖 ve seviyesi yazar. Bu işaret oyunda da görünür (öneri).
 - Kurucu botu tek dokunuşla çıkarır. Botlar "yeni oyun"da odada kalır.
 - Bot her zaman bağlı sayılır. Kurucu ya da anlatıcı olamaz. Odada yalnızca botlar kalırsa oda kapanır.
-- Bir insan, botun adıyla odaya giremez (bugünkü "aynı adla geri dön" yolu botlara kapalıdır).
+- Lobide bir insan, botun adıyla girerse ad insanın olur, bot listeden boşta olan başka bir ada geçer (öneri). İnsan hiçbir durumda botun yerine geçmez; oyun sürerken zaten yeni oyuncu giremez.
 - Bot varken kapalı oylama seçiliyse not: "Botlar açık oylamada daha iyi oynar" (öneri).
 
 ## 4. Botun gördüğü
@@ -121,4 +123,4 @@ Gündüz oylama listesinin en altında durur. Herkes okur (ölüler dahil), yaln
 
 ## 10. Yapana bırakılanlar
 
-Puan ağırlıkları, kesin gecikmeler, bot adları, hazır mektuplar ve kutunun mevcut tasarıma uyan görünümü.
+Puan ağırlıkları, kesin gecikmeler, hazır mektuplar ve kutunun mevcut tasarıma uyan görünümü.
