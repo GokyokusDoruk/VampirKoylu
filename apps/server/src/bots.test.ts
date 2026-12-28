@@ -44,7 +44,8 @@ describe("gündüz", () => {
     while (open(room) && now < end - 10_500) {
       const before = room;
       ({ room, now } = step(room));
-      if (room.bots!.chat.length > before.bots!.chat.length) expect(now).toBeLessThanOrEqual(half);
+      const fresh = room.bots!.chat.slice(before.bots!.chat.length);
+      if (fresh.some((m) => m.line.kind !== "ITIRAF" && m.line.kind !== "TEHDIT")) expect(now).toBeLessThanOrEqual(half);
       const votes = Object.keys(room.game!.day?.votes ?? {}).length;
       if (votes > Object.keys(before.game!.day!.votes).length) {
         expect(now).toBeGreaterThanOrEqual(half);
@@ -55,7 +56,7 @@ describe("gündüz", () => {
     expect(at.length).toBeGreaterThanOrEqual(3);
     expect(new Set(at).size).toBe(at.length);
     for (const id of ["b0", "b1", "b2", "b3", "b4"]) {
-      const n = room.bots!.chat.filter((m) => m.by === id).length;
+      const n = room.bots!.chat.filter((m) => m.by === id && !["ITIRAF", "LAF", "TEHDIT"].includes(m.line.kind)).length;
       expect(n).toBeGreaterThanOrEqual(1);
       expect(n).toBeLessThanOrEqual(2);
     }
@@ -77,6 +78,43 @@ describe("gündüz", () => {
     expect(room.bots!.chat.some((m) => m.by === "b0")).toBe(false);
     expect(room.bots!.chat.filter((m) => m.by === "b1").every((m) => m.song)).toBe(true);
     expect(room.bots!.chat.some((m) => m.by === "b2" && !m.song)).toBe(true);
+  });
+
+  it("botlar her gün bir kez atışır: laf, cevap, araya giren; insan hemen oy verse de sıra bozulmaz", () => {
+    for (const hurry of [false, true]) {
+      for (let seed = 1; seed <= 12; seed++) {
+        let { room, now } = game(["ORTA", "ZOR", "KOLAY", "ZOR"], seed);
+        if (hurry) room = syncBots(ok(applyPlayerAction(room, "host", { type: "DAY_VOTE", target: SKIP_VOTE }, now)).room, now);
+        room = until(room, (r) => r.game!.phase.kind !== "DAY").room;
+        const laf = room.bots!.chat.flatMap((m) => (m.line.kind === "LAF" ? [{ ...m.line, by: m.by }] : []));
+        expect(laf.map((l) => l.part)).toEqual([0, 1, 2]);
+        expect(laf[1]!.by).toBe(laf[0]!.to);
+        expect(new Set(laf.map((l) => l.by)).size).toBe(3);
+      }
+    }
+  });
+
+  it("asılmasına 1–2 oy kalan bot yaklaşık %10 ihtimalle, günde en fazla bir kez gerçek rolünü itiraf eder", () => {
+    const { room, now } = game(["ORTA", "ZOR", "ZOR", "KOLAY", "ORTA", "ZOR"]);
+    let n = 0;
+    let threats = 0;
+    for (let s = 0; s < 600; s++) {
+      const votes = (count: number): RoomRecord => ({ ...room, bots: { ...room.bots!, rng: s, say: [] }, game: { ...room.game!, day: { ...room.game!.day!, votes: Object.fromEntries(["host", "b1", "b2"].slice(0, count).map((id) => [id, "b0"])) } } });
+      expect(syncBots(votes(1), now).bots!.say).toEqual([]); // tek oy tehlike değil
+      const after = syncBots(syncBots(votes(2), now), now);
+      expect(after.bots!.risked).toEqual({ b0: 1 });
+      expect(after.bots!.say.length).toBeLessThanOrEqual(1);
+      if (after.bots!.say[0]?.line?.kind === "TEHDIT") threats++;
+      const confess = after.bots!.say.filter((x) => x.line?.kind === "ITIRAF");
+      expect(confess.length).toBeLessThanOrEqual(1);
+      if (confess.length === 0) continue;
+      n++;
+      const said = runBots(after, confess[0]!.at).room.bots!.chat.find((m) => m.by === "b0")!;
+      expect(said.line).toEqual({ kind: "ITIRAF", role: room.game!.players.b0!.role });
+    }
+    expect(n).toBeGreaterThan(35);
+    expect(n).toBeLessThan(85);
+    expect(threats).toBeGreaterThan(100);
   });
 
   it("Avukat oyları iade edince botlar yeniden oy verir", () => {
@@ -171,6 +209,6 @@ describe("deneme oyunları", () => {
       }
     }
     expect(seen.size).toBe(Object.keys(ROLES).length);
-    expect(lines.size).toBe(7);
+    expect(lines.size).toBe(10);
   }, 120_000);
 });

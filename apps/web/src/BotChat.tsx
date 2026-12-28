@@ -1,9 +1,37 @@
 // Botların gündüz sohbeti ve oyun sonu dökümü. Cümleler telefonun diliyle kurulur.
 import { useEffect, useRef } from "react";
-import type { BotClaim, BotLevel, BotLine, BotMessage, BotRecap, PlayerId } from "@vk/engine";
-import { roleName, t } from "./i18n/index.tsx";
+import type { BanterLine, BotClaim, BotLevel, BotLine, BotMessage, BotRecap, PlayerId } from "@vk/engine";
+import { getLang, roleName, t } from "./i18n/index.tsx";
 
 type Name = (id: PlayerId) => string;
+
+/** "Doruk'u", "Ayşe'yi": Türkçe belirtme eki (yalnızca Türkçe cümlede kullanılır). */
+export function accusative(name: string): string {
+  const digit = /[0-9]$/.exec(name)?.[0];
+  if (digit) return `${name}'${["ı", "i", "yi", "ü", "ü", "i", "yı", "yi", "i", "u"][Number(digit)]}`;
+  const letters = name.toLocaleLowerCase("tr");
+  const vowel = [...letters].filter((c) => "aıeiouöü".includes(c)).at(-1) ?? "i";
+  const suffix = "aı".includes(vowel) ? "ı" : "ei".includes(vowel) ? "i" : "ou".includes(vowel) ? "u" : "ü";
+  return `${name}'${"aıeiouöü".includes(letters.at(-1) ?? "") ? "y" : ""}${suffix}`;
+}
+
+function banterText(l: BanterLine, name: Name): string {
+  const to = name(l.to);
+  switch (l.theme) {
+    case "SAVUNDUN":
+      if (l.part === 0) {
+        const who = l.about ? name(l.about) : t("Abdülhamit");
+        return t("{b}, sen {a} savundun!", { b: to, a: getLang() === "tr" ? accusative(who) : who });
+      }
+      return l.part === 1 ? t("Hayır, ben savunmadım! Çıkart göster!") : t("Alçak! Kalleş!");
+    case "SUSTUN":
+      if (l.part === 0) return t("{b}, çok sustun. Kesin bir şey saklıyorsun!", { b: to });
+      return l.part === 1 ? t("Düşünüyorum! Sana hesap mı vereceğim?") : t("Kavga etmeyin, vampirler bize gülüyor!");
+    case "YALANCI":
+      if (l.part === 0) return t("{b}, bu köyün en büyük yalancısı sensin!", { b: to });
+      return l.part === 1 ? t("Yalancı sensin, git aynaya bak!") : t("Bence ikiniz de yalancısınız!");
+  }
+}
 
 export const levelLabel = (level: BotLevel): string => ({ KOLAY: t("Kolay"), ORTA: t("Orta"), ZOR: t("Zor") })[level];
 
@@ -40,6 +68,12 @@ function lineText(l: BotLine, name: Name): string {
       return t("{a} ile {b} aynı takımda olabilir.", { a: name(l.a), b: name(l.b) });
     case "EMIN_DEGIL":
       return t("Henüz kimseden emin değilim.");
+    case "LAF":
+      return banterText(l, name);
+    case "TEHDIT":
+      return t("Beni asarsanız sonuçlarına katlanırsınız!");
+    case "ITIRAF":
+      return t("Durun! İtiraf ediyorum, benim rolüm {role}.", { role: roleName(l.role) });
     case "ACIKLA":
       return t("Rolüm {role}. Bildiklerim: {facts}.", { role: roleName(l.role), facts: l.facts.map((f) => claimText(f, name)).join("; ") });
   }

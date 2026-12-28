@@ -47,13 +47,13 @@ export const open = (r: RoomRecord) => r.game!.phase.kind === "DAY" && r.game!.p
 export const allBots = (r: RoomRecord, level: BotLevel): RoomRecord => ({ ...r, members: r.members.map((m) => ({ ...m, bot: m.bot ?? level })) });
 
 /** Köylü botların, gerçekten vampir takımına giden oylarının oranı; `luck`: rastgele oyun beklenen oranı. */
-export function accuracy(level: BotLevel, games: number, votingMode: "OPEN" | "CLOSED" = "OPEN") {
+export function accuracy(level: BotLevel, games: number, votingMode: "OPEN" | "CLOSED" = "OPEN", first = 0) {
   let hit = 0;
   let all = 0;
   let luck = 0;
   let split = 0;
   let village = 0;
-  for (let s = 0; s < games; s++) {
+  for (let s = first; s < first + games; s++) {
     let room = start(allBots(lobby(Array(9).fill(level), s), level), s * 7 + 1, null, { votingMode });
     while (room.status !== "POST_GAME") {
       const before = room;

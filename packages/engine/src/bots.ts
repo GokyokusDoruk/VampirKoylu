@@ -33,7 +33,23 @@ export type BotLine =
   | { kind: "TAKIM"; a: PlayerId; b: PlayerId }
   | { kind: "EMIN_DEGIL" }
   /** Rolünü ve bildiklerini açıklar (ilk gün hiç, sonra yalnızca bazen). Zor vampir bunu uydurabilir. */
-  | { kind: "ACIKLA"; role: RoleId; facts: BotClaim[] };
+  | { kind: "ACIKLA"; role: RoleId; facts: BotClaim[] }
+  /** Asılmak üzereyken gerçek rolünü itiraf eder. */
+  | { kind: "ITIRAF"; role: RoleId }
+  /** Asılmak üzereyken: "Beni asarsanız sonuçlarına katlanırsınız!" */
+  | { kind: "TEHDIT" }
+  | BanterLine;
+
+/** Atışma: yalnızca eğlence, kimsenin şüphesini etkilemez. part 0 laf atar, 1 cevap verir, 2 araya girer. */
+export type BanterLine = {
+  kind: "LAF";
+  theme: "SAVUNDUN" | "SUSTUN" | "YALANCI";
+  part: 0 | 1 | 2;
+  /** Laf atılan. */
+  to: PlayerId;
+  /** SAVUNDUN: kimi savunduğu; null = Abdülhamit. */
+  about: PlayerId | null;
+};
 
 export type BotClaim =
   | { kind: "TAKIM"; a: PlayerId; evil: boolean }
@@ -122,7 +138,9 @@ export interface BotsState {
   /** Vazgeçtiği ya da yapamadığı iş; aynı iş için yeniden plan yapılmaz. */
   passed: Record<PlayerId, string>;
   /** Bugün yazılacak cümleler. */
-  say: { by: PlayerId; at: number }[];
+  say: { by: PlayerId; at: number; /** Önceden belli cümle (itiraf, atışma); yoksa o an düşünür. */ line?: BotLine }[];
+  /** Asılma tehlikesinde itiraf kurasının çekildiği son gün (günde bir kez). */
+  risked: Record<PlayerId, number>;
   /** Cümleleri planlanan son gün. */
   sayRound: number;
   /** Tartışma bölündü (Avukat, Avcı): geciken cümleler dönünce yeniden zamanlanır. */
@@ -138,7 +156,7 @@ export function newBots(levels: Record<PlayerId, BotLevel>, seed: number): BotsS
       { level, traits: { votes: around(0.35), talk: around(0.6), focus: around(0.25) }, facts: { notes: [], mates: [], intel: {}, bet: null, accused: null } },
     ]),
   );
-  return { rng: rng.state, seats, days: [], shown: {}, chat: [], thoughts: [], plan: {}, passed: {}, say: [], sayRound: 0, held: false };
+  return { rng: rng.state, seats, days: [], shown: {}, chat: [], thoughts: [], plan: {}, passed: {}, say: [], risked: {}, sayRound: 0, held: false };
 }
 
 /** Herkese aynı görünen olayları kaydeder (herhangi bir oyuncunun ekranından). */
@@ -182,6 +200,8 @@ export interface BotMind {
   /** Oyun boyunca başkalarının rol açıklamaları ve kendisininkiler. */
   claims: Claim[];
   mine: Claim[];
+  /** İtiraf edilen roller. */
+  confessed: Record<PlayerId, RoleId>;
   heat: GhostHeat;
 }
 
@@ -196,6 +216,7 @@ export function mindOf(bots: BotsState, id: PlayerId, round: number, heat: Ghost
     chat: bots.chat.filter((m) => m.round === round && m.by !== id),
     claims: claims.filter((m) => m.by !== id),
     mine: claims.filter((m) => m.by === id),
+    confessed: Object.fromEntries(bots.chat.flatMap((m) => (m.line.kind === "ITIRAF" ? [[m.by, m.line.role]] : []))),
     heat,
   };
 }
@@ -354,12 +375,12 @@ export function suspicion(view: PlayerView, mind: BotMind, rng: Rng): Record<Pla
   const days = level === "KOLAY" ? [] : level === "ORTA" ? mind.days.filter((d) => d.round >= game.round - 1) : mind.days;
   let current = normalize(score, evilLeft);
   // Zor bot kimliği açıklanmamış kişilerin oylarını da şüphe oranında tartar ve bir kez daha düşünür.
-  for (let pass = 0; pass < (hard ? 3 : 1) && days.length > 0; pass++) {
+  for (let pass = 0; pass < (hard ? 3 : 2) && days.length > 0; pass++) {
     const prev = current;
     const evilOf = (id: PlayerId): number => {
       const team = known.get(id);
       if (team !== undefined) return team ? 1 : 0;
-      return hard && pass > 0 ? (prev[id] ?? base) : base;
+      return pass > 0 ? (prev[id] ?? base) : base;
     };
     const next = { ...score };
     for (const id of unknown) for (const day of days) next[id]! += traits.votes * voteEvidence(id, day, hard, evilOf, base);
@@ -372,8 +393,9 @@ export function suspicion(view: PlayerView, mind: BotMind, rng: Rng): Record<Pla
     for (const m of mind.chat) {
       const trust = known.get(m.by) === false ? 1.5 : hard ? Math.max(0, 1 - (current[m.by] ?? base) / Math.max(base, 0.1) / 1.5) : 1;
       const say = m.line.kind === "VAMPIR" ? 0.3 : m.line.kind === "SUPHELI" ? 0.15 : m.line.kind === "MASUM" ? -0.2 : 0;
-      if (m.line.kind !== "EMIN_DEGIL" && m.line.kind !== "ACIKLA" && m.line.a in logit) logit[m.line.a]! += say * trust * traits.talk;
+      if (m.line.kind !== "EMIN_DEGIL" && m.line.kind !== "ACIKLA" && m.line.kind !== "ITIRAF" && m.line.kind !== "LAF" && m.line.kind !== "TEHDIT" && m.line.a in logit) logit[m.line.a]! += say * trust * traits.talk;
     }
+    for (const [id, role] of Object.entries(mind.confessed)) if (id in logit) logit[id]! += isEvil(role) ? 5 : -1.2; // vampirim diyene inanır, köylüyüm diyene biraz
     claimEvidence(view, mind, known, current, (id, n) => {
       if (id in logit) logit[id]! += n;
     });
@@ -415,6 +437,8 @@ function importance(view: PlayerView, mind: BotMind): Record<PlayerId, number> {
       let n = 1;
       const role = roles[id];
       if (role) n += worth[role] ?? 0.5;
+      const said = mind.confessed[id];
+      if (said) n += (worth[said] ?? 0.5) * 0.8;
       for (const c of mind.claims) if (c.by === id) n += (worth[c.line.role] ?? 0.5) * 0.8; // rolünü açıklayan hedef olur
       for (const d of recent) {
         const target = d.votes?.[id];
@@ -438,7 +462,7 @@ function draw<T>(items: readonly T[], weight: (x: T) => number, rng: Rng): T {
 }
 
 /** Kuranın keskinliği: seviye yükseldikçe en yüksek ihtimal öne çıkar. */
-const focusOf = (seat: BotSeat): number => ({ KOLAY: 0, ORTA: 2.8, ZOR: 4.5 })[seat.level] * seat.traits.focus;
+const focusOf = (seat: BotSeat): number => ({ KOLAY: 0, ORTA: 3.2, ZOR: 4.5 })[seat.level] * seat.traits.focus;
 
 export interface VoteChoice {
   target: PlayerId;
@@ -620,6 +644,30 @@ function act(view: PlayerView, mind: BotMind, rng: Rng): GameAction | null {
 }
 
 // ── Sohbet ──────────────────────────────────────────────────────────────
+
+/** Günün atışması: konuşabilen botlardan üçü (iki bot varsa ikisi) sırayla konuşur; tek bot varsa olmaz. */
+export function banter(speakers: readonly PlayerId[], alive: readonly PlayerId[], rng: Rng): { by: PlayerId; line: BanterLine }[] {
+  if (speakers.length < 2) return [];
+  const [first, to, third] = rng.shuffle(speakers) as [PlayerId, PlayerId, PlayerId | undefined];
+  const theme = rng.pick(["SAVUNDUN", "SAVUNDUN", "SUSTUN", "YALANCI"] as const);
+  const others = alive.filter((id) => id !== first && id !== to);
+  const about = theme === "SAVUNDUN" && others.length > 0 && rng.next() < 0.5 ? rng.pick(others) : null;
+  return [first, to, ...(third ? [third] : [])].map((by, i) => ({ by, line: { kind: "LAF", theme, part: i as 0 | 1 | 2, to, about } }));
+}
+
+/** Asılmak üzere olan botun rolünü itiraf etme ihtimali. */
+export const CONFESS_CHANCE = 0.1;
+/** İtiraf etmeyenin köyü tehdit etme ihtimali. */
+export const THREAT_CHANCE = 0.4;
+
+/** En çok oyu alan o ve çoğunluğa en fazla 2 oy kaldı. */
+export function nearlyHanged(view: PlayerView): boolean {
+  const phase = view.game!.phase;
+  if (phase.kind !== "DAY" || phase.stage !== "OPEN") return false;
+  const mine = phase.tally[view.me.id] ?? 0;
+  const majority = Math.floor(phase.eligibleCount / 2) + 1;
+  return mine >= 2 && mine >= majority - 2 && mine >= Math.max(...Object.values(phase.tally));
+}
 
 /** Botun rolünden öğrendikleri: yalnızca kendi ekranında gördükleri. */
 function findings(view: PlayerView, seat: BotSeat): BotClaim[] {

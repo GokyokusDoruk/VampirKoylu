@@ -230,3 +230,7 @@ Linç öncesi gerilim ekranı, gündüz sarhoş duyurusu ve kaos gecesi sessizdi
 - Ekran yazıları `apps/web/src/i18n/en.ts` sözlüğünden gelir; anahtar Türkçe yazının kendisidir (`t("…")`). Karşılığı olmayan yazıda typecheck hata verir. Rol metinleri `roleInfo.ts` ve `i18n/roles.en.ts` içindedir.
 - Sunucu ve motor hataları Türkçe gönderir, ekran çevirir; eksik çeviriyi `apps/server/src/i18n.test.mjs` yakalar.
 - Anonslar kurucunun telefonunun dilinde okunur. Türkçede kayıtlar (`audio/narration/`), İngilizcede telefonun kendi sesi (`NARRATION_TEXT_EN`). İngilizce kayıt eklenirse `narrator.ts` içindeki `CLIP_DIR` ayarlanır.
+
+## Botlar
+
+Kurallar: `docs/01` §20. Karar `packages/engine/src/bots.ts` içinde saf fonksiyondur ve girdi olarak yalnızca botun koltuğuna giden `PlayerView` ile ondan biriken hafızayı alır; `GameState` görmez. `apps/server/src/bots.ts` her kayıttan önce botların ekranına bakar (`syncBots`), işlerine saat verir ve zamanı gelince hamleyi telefondan gelmiş gibi `applyPlayerAction` ile oynatır (`runBots`). Durable Object alarmı motorun son tarihi ile sıradaki bot anından erken olanına kurulur. Hafıza, sohbet ve saatler `RoomRecord.bots` içinde odayla kaydedilir. Seviye farkı `botLevels.test.ts` içinde yüzlerce deneme oyunuyla ölçülür.

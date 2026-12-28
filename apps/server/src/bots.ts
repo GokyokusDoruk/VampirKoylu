@@ -1,13 +1,17 @@
 // Botların odadaki yaşamı: ne gördükleri, hangi saniyede oynayacakları ve hamlelerinin uygulanması (saf fonksiyonlar).
 // Kararı @vk/engine/bots.ts verir ve yalnızca botun koltuğuna giden görünümü alır.
 import {
+  CONFESS_CHANCE,
   SKIP_VOTE,
+  THREAT_CHANCE,
+  banter,
   chooseVote,
   createRng,
   decide,
   eligibleVoters,
   isEvil,
   mindOf,
+  nearlyHanged,
   observeOwn,
   observePublic,
   speak,
@@ -29,6 +33,9 @@ const HURRY_VOTE_MS = 12_000;
 const VOTE_MARGIN_MS = 10_000;
 
 const viewOf = (room: RoomRecord, id: PlayerId): PlayerView => roomView(room, id, () => true);
+const isBanter = (s: BotsState["say"][number]): boolean => s.line?.kind === "LAF";
+/** Atışmada iki cümle arası. */
+const BANTER_GAP_MS = 2_200;
 const running = (room: RoomRecord): boolean => Boolean(room.bots && room.game && room.status === "IN_GAME" && room.pausedAt == null);
 const dayOpen = (room: RoomRecord): boolean => room.game?.phase.kind === "DAY" && room.game.phase.stage === "OPEN";
 
@@ -85,6 +92,12 @@ export function syncBots(room: RoomRecord, now: Millis): RoomRecord {
   const between = (from: Millis, to: Millis) => Math.round(now + from + rng.next() * Math.max(0, to - from));
   const ids = Object.keys(bots.seats).filter((id) => game.players[id]);
   const alive = (id: PlayerId) => game.players[id]!.alive;
+  const canTalk = (id: PlayerId) => alive(id) && !game.day!.silenced.includes(id);
+  /** Atışmanın sırası bozulmasın: kalan cümleler birlikte taşınır. */
+  const moveBanter = () => {
+    let k = 0;
+    bots.say = bots.say.map((s) => (isBanter(s) ? { ...s, at: now + 1_000 + BANTER_GAP_MS * k++ } : s));
+  };
 
   ids.forEach((id, i) => {
     const view = viewOf(room, id);
@@ -101,14 +114,28 @@ export function syncBots(room: RoomRecord, now: Millis): RoomRecord {
     if (bots.sayRound !== game.round) {
       // Her yaşayan bot günde 1–2 cümle yazar; hepsi sürenin ilk yarısında.
       bots.sayRound = game.round;
-      bots.say = ids.filter((id) => alive(id) && !game.day!.silenced.includes(id)).flatMap((by) => Array.from({ length: rng.next() < 0.5 ? 1 : 2 }, () => ({ by, at: between(Math.min(3_000, left / 4), left / 2) })));
-    } else if (bots.held) bots.say = bots.say.map((s) => (s.at <= now ? { ...s, at: between(1_000, 8_000) } : s));
+      bots.say = ids.filter(canTalk).flatMap((by) => Array.from({ length: rng.next() < 0.5 ? 1 : 2 }, () => ({ by, at: between(Math.min(3_000, left / 4), left / 2) })));
+      const from = between(left * 0.15, left * 0.4);
+      banter(ids.filter(canTalk), game.order.filter(alive), rng).forEach(({ by, line }, i) => bots.say.push({ by, at: from + i * BANTER_GAP_MS, line }));
+    } else if (bots.held) {
+      if (bots.say.some((s) => isBanter(s) && s.at <= now)) moveBanter();
+      bots.say = bots.say.map((s) => (s.at <= now ? { ...s, at: between(1_000, 8_000) } : s));
+    }
     bots.held = false;
     // Oy kullanabilecek bütün insanlar oyunu verdiyse beklenecek kimse yok.
     if (eligibleVoters(game).every((id) => bots.seats[id] || game.day!.votes[id] !== undefined)) {
+      if (bots.say.some((s) => isBanter(s) && s.at > now + HURRY_SAY_MS)) moveBanter();
       bots.say = bots.say.map((s) => (s.at > now + HURRY_SAY_MS ? { ...s, at: between(500, HURRY_SAY_MS) } : s));
       for (const plan of Object.values(bots.plan)) if (plan.at > now + HURRY_VOTE_MS) plan.at = between(HURRY_SAY_MS, HURRY_VOTE_MS);
     }
+    for (const by of ids) {
+      if (!alive(by) || bots.risked[by] === game.round || game.day!.silenced.includes(by) || !nearlyHanged(viewOf(room, by))) continue;
+      bots.risked[by] = game.round;
+      const line: BotLine | null = rng.next() < CONFESS_CHANCE ? { kind: "ITIRAF", role: game.players[by]!.role } : rng.next() < THREAT_CHANCE ? { kind: "TEHDIT" } : null;
+      if (line) bots.say.push({ by, at: between(Math.min(700, left / 4), Math.min(2_200, left / 2)), line });
+    }
+    // Atışanlardan biri öldüyse atışma da biter.
+    if (bots.say.some((s) => s.line?.kind === "LAF" && !(alive(s.by) && alive(s.line.to)))) bots.say = bots.say.filter((s) => !isBanter(s));
     bots.say = bots.say.filter((s) => alive(s.by));
   } else bots.held = true;
 
@@ -158,14 +185,14 @@ function talk(room: RoomRecord, slot: BotsState["say"][number], heat: GhostHeat)
   const view = viewOf(room, slot.by);
   const { round } = room.game!;
   return withBots(room, (bots, rng) => {
-    bots.say = bots.say.filter((s) => s.by !== slot.by || s.at !== slot.at);
+    bots.say = bots.say.filter((s) => s.by !== slot.by || s.at !== slot.at || s.line?.kind !== slot.line?.kind);
     const mind = mindOf(bots, slot.by, round, heat);
-    const mine = bots.chat.filter((m) => m.round === round && m.by === slot.by).map((m) => m.line);
+    const mine = bots.chat.filter((m) => m.round === round && m.by === slot.by && m.line.kind !== "LAF").map((m) => m.line);
     const about = (l: BotLine) => ("a" in l ? l.a : "");
-    let line = speak(view, mind, rng);
+    let line = slot.line ?? speak(view, mind, rng);
     // Aynı kişi hakkında iki kez konuşmasın, "emin değilim"i sonradan söylemesin.
-    for (let i = 0; i < 6 && line.kind !== "ACIKLA" && mine.some((m) => about(m) === about(line) || line.kind === "EMIN_DEGIL"); i++) line = speak(view, mind, rng);
-    if (mine.some((m) => JSON.stringify(m) === JSON.stringify(line))) return;
+    for (let i = 0; i < 6 && !slot.line && line.kind !== "ACIKLA" && mine.some((m) => about(m) === about(line) || line.kind === "EMIN_DEGIL"); i++) line = speak(view, mind, rng);
+    if (!slot.line && mine.some((m) => JSON.stringify(m) === JSON.stringify(line))) return;
     if (line.kind === "VAMPIR" || line.kind === "SUPHELI") mind.seat.facts.accused = { round, id: line.a };
     const caught = line.kind === "ACIKLA" ? line.facts.find((f) => f.kind === "TAKIM" && f.evil) : undefined;
     if (caught) mind.seat.facts.accused = { round, id: caught.a };
