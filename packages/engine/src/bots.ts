@@ -197,6 +197,8 @@ export interface BotMind {
   shown: Record<PlayerId, RoleId>;
   /** Bugün yazılanlar. */
   chat: BotMessage[];
+  /** Oyun boyunca kim kimi "masum" diye savundu. */
+  defended: { by: PlayerId; a: PlayerId; round: number }[];
   /** Oyun boyunca başkalarının rol açıklamaları ve kendisininkiler. */
   claims: Claim[];
   mine: Claim[];
@@ -214,6 +216,7 @@ export function mindOf(bots: BotsState, id: PlayerId, round: number, heat: Ghost
     days: bots.days,
     shown: bots.shown,
     chat: bots.chat.filter((m) => m.round === round && m.by !== id),
+    defended: bots.chat.flatMap((m) => (m.line.kind === "MASUM" && m.by !== id ? [{ by: m.by, a: m.line.a, round: m.round }] : [])),
     claims: claims.filter((m) => m.by !== id),
     mine: claims.filter((m) => m.by === id),
     confessed: Object.fromEntries(bots.chat.flatMap((m) => (m.line.kind === "ITIRAF" ? [[m.by, m.line.role]] : []))),
@@ -376,7 +379,7 @@ export function suspicion(view: PlayerView, mind: BotMind, rng: Rng): Record<Pla
   const days = level === "KOLAY" ? [] : level === "ORTA" ? mind.days.filter((d) => d.round >= game.round - 1) : mind.days;
   let current = normalize(score, evilLeft);
   // Zor bot kimliği açıklanmamış kişilerin oylarını da şüphe oranında tartar ve bir kez daha düşünür.
-  for (let pass = 0; pass < (hard ? 3 : 2) && days.length > 0; pass++) {
+  for (let pass = 0; pass < (hard ? 3 : 2) && level !== "KOLAY"; pass++) {
     const prev = current;
     const evilOf = (id: PlayerId): number => {
       const team = known.get(id);
@@ -385,6 +388,15 @@ export function suspicion(view: PlayerView, mind: BotMind, rng: Rng): Record<Pla
     };
     const next = { ...score };
     for (const id of unknown) for (const day of days) next[id]! += traits.votes * voteEvidence(id, day, hard, evilOf, base);
+    // Arkadaşını savunan vampir: biri vampirse öteki de şüphelidir. Beceriksiz bot bunu daha açık yapar.
+    for (const { by, a, round } of mind.defended) {
+      if (!hard && round < game.round - 1) continue;
+      const level = view.players.find((x) => x.id === by)?.bot;
+      const k = (hard ? 1 : 0.4) * (level === "KOLAY" ? 2.2 : level === "ORTA" ? 1.5 : 0.8);
+      const tie = (id: PlayerId) => (k * Math.max(0, evilOf(id) - base)) / (1 - base);
+      if (by in next) next[by]! += tie(a);
+      if (a in next) next[a]! += tie(by);
+    }
     current = normalize(next, evilLeft);
   }
 
@@ -463,7 +475,7 @@ function draw<T>(items: readonly T[], weight: (x: T) => number, rng: Rng): T {
 }
 
 /** Kuranın keskinliği: seviye yükseldikçe en yüksek ihtimal öne çıkar. */
-const focusOf = (seat: BotSeat): number => ({ KOLAY: 0, ORTA: 3.2, ZOR: 4.5 })[seat.level] * seat.traits.focus;
+const focusOf = (seat: BotSeat): number => ({ KOLAY: 0, ORTA: 3.2, ZOR: 6 })[seat.level] * seat.traits.focus;
 
 export interface VoteChoice {
   target: PlayerId;
@@ -491,6 +503,9 @@ function pickVote(view: PlayerView, mind: BotMind, rng: Rng): VoteChoice {
   if (seat.level === "KOLAY") {
     // Kendi öğrendiğini bile çoğu zaman unutur; vampirken arkadaşına da oy verebilir.
     const caught = options.filter((id) => game.me.seen[id] === "VAMPIR" || game.me.shaved[id] === "VAMPIR_TAKIMI");
+    // Beceriksiz vampir arada arkadaşına oy verir.
+    const mates = options.filter((id) => alliesOf(view).includes(id));
+    if (mates.length > 0 && rng.next() < 0.2) return { target: rng.pick(mates), thought: null };
     const target = caught.length > 0 && rng.next() < 0.2 ? rng.pick(caught) : rng.next() < 0.08 ? SKIP_VOTE : rng.pick(options);
     return { target, thought: target === SKIP_VOTE ? null : target };
   }
@@ -501,12 +516,12 @@ function pickVote(view: PlayerView, mind: BotMind, rng: Rng): VoteChoice {
     const victims = options.filter((id) => !allies.includes(id));
     const worth = importance(view, mind);
     if (victims.length === 0) return { target: SKIP_VOTE, thought: null };
-    const target = draw(victims, (id) => (1 + (tally[id] ?? 0) * (seat.level === "ZOR" ? 1.4 : 0.8)) * Math.sqrt(worth[id]!) * loyal(id), rng);
-    // Arkadaşına hiç oy vermeyen vampir oylarından belli olur: orta ve zor vampir arada kendini böyle gizler.
+    const target = draw(victims, (id) => (1 + (tally[id] ?? 0) * (seat.level === "ZOR" ? 2 : 0.8)) ** (seat.level === "ZOR" ? 3 : 1) * Math.sqrt(worth[id]!) * loyal(id), rng);
+    // Arkadaşına hiç oy vermeyen vampir oylarından belli olur: zor vampir sık sık, orta nadiren kendini böyle gizler.
     // Zor vampir, oylara bakmayan kolay botlardan gizlenmek için arkadaşını harcamaz.
     const watchers = victims.filter((id) => view.players.find((p) => p.id === id)!.bot !== "KOLAY").length / victims.length;
     const friends = options.filter((id) => allies.includes(id));
-    if (friends.length > 0 && rng.next() < (seat.level === "ZOR" ? 0.3 * watchers : 0.15)) return { target: draw(friends, (id) => 1 + (tally[id] ?? 0), rng), thought: target };
+    if (friends.length > 0 && rng.next() < (seat.level === "ZOR" ? 0.5 * watchers : 0.1)) return { target: draw(friends, (id) => 1 + (tally[id] ?? 0), rng), thought: target };
     // Zor vampir, kurtaramayacağı arkadaşına da oy verir.
     const doomed = seat.level === "ZOR" ? options.find((id) => allies.includes(id) && (tally[id] ?? 0) * 2 > (day?.eligibleCount ?? Infinity)) : undefined;
     return { target: doomed && rng.next() < 0.6 ? doomed : target, thought: target };
@@ -519,8 +534,9 @@ function pickVote(view: PlayerView, mind: BotMind, rng: Rng): VoteChoice {
   const mean = options.reduce((sum, id) => sum + p[id]!, 0) / options.length;
   // Kanıt yoksa bazen "kimse ölmesin".
   if (p[thought]! < mean * 1.35 && rng.next() < (seat.level === "ZOR" ? 0.15 : 0.1)) return { target: SKIP_VOTE, thought };
+  // Aynı kişiden şüphelenen köylüler oylarını bölmemeye çalışır; zor bot buna daha çok dikkat eder.
   const spare = game.me.cult?.members ?? []; // Tarikatçı üyelerini harcamak istemez
-  return { target: draw(options, (id) => p[id]! ** focusOf(seat) * loyal(id) * (spare.includes(id) ? 0.3 : 1), rng), thought };
+  return { target: draw(options, (id) => p[id]! ** focusOf(seat) * (1 + (tally[id] ?? 0) * (seat.level === "ZOR" ? 1 : 0.2)) * loyal(id) * (spare.includes(id) ? 0.3 : 1), rng), thought };
 }
 
 const LETTERS = [
@@ -801,7 +817,7 @@ export function speak(view: PlayerView, mind: BotMind, rng: Rng): BotLine {
 
   if (level === "KOLAY") {
     // Beceriksiz vampir arkadaşını açıkça savunur, bazen de ele verir.
-    if (evil && allies.length > 0 && rng.next() < 0.35) return rng.next() < 0.7 ? { kind: "MASUM", a: rng.pick(allies) } : { kind: "SUPHELI", a: rng.pick(allies) };
+    if (evil && allies.length > 0 && rng.next() < 0.65) return rng.next() < 0.85 ? { kind: "MASUM", a: rng.pick(allies) } : { kind: "SUPHELI", a: rng.pick(allies) };
     const [a, b] = rng.shuffle(others) as [PlayerId, PlayerId];
     return rng.pick<BotLine>([{ kind: "VAMPIR", a }, { kind: "ROL", a, role: rng.pick(roles) }, { kind: "MASUM", a }, { kind: "SUPHELI", a }, { kind: "TAKIM", a, b }, { kind: "EMIN_DEGIL" }]);
   }
@@ -813,7 +829,7 @@ export function speak(view: PlayerView, mind: BotMind, rng: Rng): BotLine {
     const a = thought ?? rng.pick(victims);
     const x = rng.next();
     // Zor vampir arkadaşını nadiren aklar: bağları belli olmasın.
-    if (allies.length > 0 && x < (level === "ZOR" ? 0.1 : 0.25)) return { kind: "MASUM", a: rng.pick(allies) };
+    if (allies.length > 0 && x < (level === "ZOR" ? 0.04 : 0.12)) return { kind: "MASUM", a: rng.pick(allies) };
     if (view.game!.round === 1 && x > 0.8) return { kind: "EMIN_DEGIL" };
     if (x < 0.5) return { kind: "SUPHELI", a };
     if (x < 0.75) return { kind: "VAMPIR", a };

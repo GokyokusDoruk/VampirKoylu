@@ -106,6 +106,15 @@ describe("rol açıklamaları", () => {
 });
 
 describe("karar", () => {
+  it("asılan vampiri dün savunmuş olan, zor bota şüpheli gelir", () => {
+    const v = view("KOYLU", { v: "VAMPIR" });
+    const s = bots("ZOR", []);
+    const score = () => suspicion(v, mindOf(s, "me", 3, {}), createRng(5)).b!;
+    const before = score();
+    s.chat.push({ id: 1, round: 2, by: "b", song: false, line: { kind: "MASUM", a: "v" } });
+    expect(score()).toBeGreaterThan(before * 1.3);
+  });
+
   it("ilk gündüz her seviye ve rolde botların yaklaşık %95’i kimse ölmesin der, sonraki gün demez", () => {
     for (const level of ["KOLAY", "ORTA", "ZOR"] as const) {
       for (const role of ["VAMPIR", "POLIS", "KOYLU"] as const) {
@@ -122,7 +131,7 @@ describe("karar", () => {
   });
 
   it("vampir bot arkadaşını suçlamaz; ona ancak gizlenmek için arada oy verir (zor daha sık)", () => {
-    for (const [level, low, high] of [["ORTA", 0.08, 0.22], ["ZOR", 0.22, 0.38]] as const) {
+    for (const [level, low, high] of [["ORTA", 0.04, 0.17], ["ZOR", 0.41, 0.59]] as const) {
       let friendly = 0;
       const rng = createRng(4);
       const v = view("VAMPIR", {}, { allies: ["v"] });

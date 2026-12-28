@@ -12,3 +12,10 @@ it("zor bot ortadan, orta bot kolaydan daha isabetli; aynı seviyedekiler hep ay
   expect(skill(hard)).toBeLessThan(2.5); // her şeyi bilmesin
   for (const x of [easy, mid, hard]) expect(x.split).toBeGreaterThan(GAMES / 2);
 }, 120_000);
+
+it("vampirler güçlendikçe köylüler daha az kazanır", () => {
+  for (const level of ["KOLAY", "ORTA", "ZOR"] as const) {
+    const wins = (vampires: "KOLAY" | "ZOR") => accuracy(level, GAMES, "OPEN", 1_000, vampires).village;
+    expect(wins("KOLAY")).toBeGreaterThan(wins("ZOR"));
+  }
+}, 120_000);

@@ -78,7 +78,7 @@ Hiçbiri kesin kanıt değildir, yalnızca puanı değiştirir. Orta bot bunlar�
 
 **Kolay botun hataları:** Polisken bulduğu vampire oy vermemek, vampirken arkadaşına oy vermek, masum bildiğini suçlamak. Vampiri ancak şans eseri tutturur.
 
-**Vampir bot:** Amacı köylüleri astırmaktır. Orta ve zor arkadaşını korur; kendini gizlemek için arada arkadaşına oy verir (orta %15; zor, karşısında oylara bakan ne kadar çok kişi varsa o kadar, en çok %30; arkadaşı zaten asılacaksa daha sık). Gece arkadaşlarının seçimine uyar; insan bir vampir seçim yaptıysa onu izler (öneri).
+**Vampir bot:** Amacı köylüleri astırmaktır. Orta ve zor arkadaşını korur; kendini gizlemek için arada arkadaşına oy verir (orta %10; zor, karşısında oylara bakan ne kadar çok kişi varsa o kadar, en çok %50; arkadaşı zaten asılacaksa daha sık). Gece arkadaşlarının seçimine uyar; insan bir vampir seçim yaptıysa onu izler (öneri).
 
 **Bütün roller oynanır.** Gündüz güçleri (Avcı, Avukat, Çoban, Küçük Enişte, kumar) dahil. Postacı bot hazır mektuplardan birini yollar (öneri). Kumarbaz ve Tarikatçı kendi kazanma koşulu için oynar.
 
@@ -101,6 +101,7 @@ Gündüz oylama listesinin en altında durur. Herkes okur (ölüler dahil), yaln
 - **İtiraf:** gündüz en çok oyu alan ve çoğunluğa 1–2 oyu kalan bot, günde bir kez **%10 ihtimalle** rolünü itiraf eder; itiraf %60 doğru, %40 yalandır.
 - **İlk gündüz:** ipucu olmadığı için her bot %95 ihtimalle "Kimse ölmesin"e basar.
 - **Gece süresi:** bot hamlesi 3–7 sn arasında rastgele biter; 3 sn son sayımla tur, ölü rolün sahte turuyla aynı (6–10 sn) sürer, süreden rol anlaşılmaz.
+- **Seviye farkı:** kolay vampir arkadaşını sohbette açıkça savunur; orta ve zor köylü bunu (zor bütün oyun boyunca) kanıt sayar. Zor köylü oyunu bölmemeye, zor vampir oy toplamış masumun üstüne gitmeye çalışır.
 - **Tehdit:** asılmak üzere olup itiraf etmeyen bot bazen (%40) "Beni asarsanız sonuçlarına katlanırsınız!" der.
 - **Atışma:** her gündüz bir kez botlar birbirine laf atar: "Eren, sen Doruk'u savundun!" (bazen alakasızca "Abdülhamit'i") → "Hayır, ben savunmadım! Çıkart göster!" → üçüncü bot "Alçak, puşt!". İki kalıp daha vardır. Kimsenin şüphesini etkilemez.
 - Kaynana'nın susturduğu bot o gün yazmaz. Türkücü'nün seçtiğinin cümlesi ♪ ile çıkar (öneri). Ölen bot yazmaz.
