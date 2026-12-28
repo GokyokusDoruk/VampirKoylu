@@ -1,0 +1,111 @@
+# Botlar: tasarım
+
+> Durum: onay bekliyor. "(öneri)" yazanlar konuşmada açıkça karara bağlanmadı; onayla birlikte kesinleşir.
+
+## 1. Amaç
+
+Odaya üç seviyede (kolay, orta, zor) bot eklenebilsin; az kişiyken de oyun oynanabilsin. Botların ne düşündüğü gündüz ekranının altındaki sohbet kutusundan izlenebilsin.
+
+**Hedefler**
+- Seviyeler gözle görülür biçimde ayrışır: zor > orta > kolay.
+- Aynı seviyedeki botlar aynı kişiye oy vermek zorunda değildir; her oy olasılıkla seçilir.
+- Botlar bir insan oyuncunun gördüğünden fazlasını görmez.
+
+**Kapsam dışı**
+- İnsanların sohbete yazması, botların sesli konuşmayı anlaması, yapay zekâ servisiyle üretilen serbest cümleler.
+
+**Olmaması gerekenler**
+- Botun gizli bilgi kullanması ya da sızdırması.
+- Botların insanlar konuşamadan oylamayı bitirmesi.
+- Kolay botun *hiçbir zaman* vampiri tutturamaması: oyu bedava masumiyet kanıtı olurdu.
+
+## 2. Yaklaşımlar
+
+| Yol | Artısı | Eksisi |
+|---|---|---|
+| **Sunucuda, kural ve olasılıkla (seçilen)** | Kimsenin telefonuna bağlı değil, gizli bilgi telefona gitmez, ücretsiz, test edilebilir | Zekâsı yazdığımız kurallar kadar |
+| Kurucunun telefonunda | Sunucuya az iş | Telefon uyuyunca botlar durur; botların rolleri telefona gider, hileye açık |
+| Yapay zekâ servisiyle | Doğal cümleler | Ücretli, gecikmeli, seviyesi ayarlanamaz; istenen zaten kalıp cümleler |
+
+Yapım biçimini kullanıcı bize bıraktı; seçim bizim.
+
+## 3. Lobi
+
+- Yalnızca kurucu görür: **Bot ekle: Kolay / Orta / Zor**. Her dokunuş bir bot ekler; seviyeler karışabilir. İnsan + bot toplamı en fazla 20'dir.
+- Botun hazır listeden benzersiz bir Türkçe adı olur; yanında 🤖 ve seviyesi yazar. Bu işaret oyunda da görünür (öneri).
+- Kurucu botu tek dokunuşla çıkarır. Botlar "yeni oyun"da odada kalır.
+- Bot her zaman bağlı sayılır. Kurucu ya da anlatıcı olamaz. Odada yalnızca botlar kalırsa oda kapanır.
+- Bir insan, botun adıyla odaya giremez (bugünkü "aynı adla geri dön" yolu botlara kapalıdır).
+- Bot varken kapalı oylama seçiliyse not: "Botlar açık oylamada daha iyi oynar" (öneri).
+
+## 4. Botun gördüğü
+
+Bot kararını yalnızca o koltuktaki oyuncuya gönderilen görünümden ve bunlardan biriktirdiği hafızadan verir: kendi rolü, takım arkadaşları, gece öğrendikleri, ölümler ve açıklanan kategoriler, sayılar, hayalet renkleri, bot sohbeti.
+
+Kimin kime oy verdiğini **yalnızca açık oylamada** bilir. Kapalıda o da yalnızca toplamları görür.
+
+## 5. Seviyeler
+
+| | Kolay | Orta | Zor |
+|---|---|---|---|
+| Hafıza | Yok | Son gün | Bütün oyun |
+| Oy analizi | Yok | O gün çok oy alanlar | Kim kimi astırdı, kim vampiri korudu, kimler birlikte oy veriyor |
+| Ölümler | Önemsemez | Köylü astıranlardan biraz şüphelenir | Her açıklamadan sonra geçmiş oyları baştan değerlendirir |
+| Gece gücü | Rastgele | Çoğunlukla mantıklı | En çok bilgi veren / en tehlikeli hedef |
+| Kendi öğrendiği | Bazen göz ardı eder | Kullanır | Kullanır; Kurt Adam ve büyü payını hesaplar |
+| Oy | Rastgele, saçma hatalarla | Şüphelilerinden birine | Çoğunlukla en yüksek ihtimale |
+
+**Olasılık**
+- Her bot yaşayan herkes için kendi şüphe puanını tutar. Rolleri ve bildikleri farklı olduğu için puanlar farklıdır.
+- Her bota oyun başında küçük bir kişilik verilir (oylara / ölümlere ne kadar önem verdiği, ne kadar çabuk şüphelendiği).
+- Oy bu puanlarla ağırlıklı kurayla seçilir; seviye kuranın keskinliğini belirler. Kanıt zayıfsa zor botun oyları da dağılır.
+- "Kimse ölmesin" de seçilebilir; kanıt zayıfken orta ve zorda ihtimali artar (öneri).
+
+**Kolay botun hataları:** Polisken bulduğu vampire oy vermemek, vampirken arkadaşına oy vermek, masum bildiğini suçlamak. Vampiri ancak şans eseri tutturur.
+
+**Vampir bot:** Amacı köylüleri astırmaktır. Orta ve zor arkadaşını korur; zor, arkadaşı zaten asılacaksa ona oy vererek kendini gizleyebilir. Gece arkadaşlarının seçimine uyar; insan bir vampir seçim yaptıysa onu izler (öneri).
+
+**Bütün roller oynanır.** Gündüz güçleri (Avcı, Avukat, Çoban, Küçük Enişte, kumar) dahil. Postacı bot hazır mektuplardan birini yollar (öneri). Kumarbaz ve Tarikatçı kendi kazanma koşulu için oynar.
+
+## 6. Sohbet kutusu
+
+Gündüz oylama listesinin en altında durur. Herkes okur (ölüler dahil), yalnızca botlar yazar. O günün mesajları görünür.
+
+1. Bence {isim} vampir.
+2. {isim} bana {rol} gibi geliyor.
+3. {isim} masum, ona oy vermeyin.
+4. {isim} çok şüpheli davranıyor.
+5. {isim} ile {isim} aynı takımda olabilir.
+6. Henüz kimseden emin değilim.
+
+- Yaşayan her bot günde 1–2 cümle yazar. Cümle botun düşüncesinden seçilir; {rol} yalnızca o oyunda bulunan rollerden olur.
+- **Vampir bot yalan söyler:** masumu suçlar, arkadaşını aklar. Kolay beceriksizce, zor inandırıcı biçimde.
+- Köylü bot düşündüğünü yazar.
+- Kaynana'nın susturduğu bot o gün yazmaz. Türkücü'nün seçtiğinin cümlesi ♪ ile çıkar (öneri). Ölen bot yazmaz.
+- Cümleler telefonun diline göre Türkçe ya da İngilizce görünür (oyun iki dilli).
+- Oyun bitince her botun gün gün **ne yazdığı ve gerçekte kimden şüphelendiği** listelenir. Oyun sürerken gerçek düşünceler hiçbir telefona gönderilmez.
+
+## 7. Zamanlama
+
+- Cümleler tartışma süresinin **ilk yarısında**, oylar **ikinci yarısında**, her bot için ayrı rastgele bir saniyede gelir. 2 dakikalık günde: 0–60 sn cümle, 60 sn'den son 10 saniyeye kadar oy.
+- Oy kullanabilen bütün yaşayan insanlar oy verdiyse (ya da hiç kalmadıysa) botlar beklemez: kalan cümleler ve oylar birkaç saniyeye yayılarak gelir.
+- Avukat ya da Avcı yüzünden oylar iade edilirse botlar kalan süreye göre yeniden oy zamanı seçer; mesaj hakkı yenilenmez.
+- Gece hamleleri de tur içinde rastgele bir saniyede yapılır; tur süresi kuralları değişmez.
+- Kurucu çıkıp oyun durduğunda botlar da durur, dönünce kaldığı yerden sürer.
+
+## 8. Yapım kısıtları
+
+- Kurallar değişmez: bot hamleleri insanlarınkiyle aynı yoldan geçer ve aynı denetime uğrar. Geçersiz kalan hamle oyunu durdurmaz; bot yeniden seçer.
+- Karar kısmı saf ve tohumlu olur: aynı durum + aynı tohum = aynı karar.
+- Bot hafızası ve planlanan saniyeler odayla birlikte kaydedilir; sunucu uyuyup uyansa da kaybolmaz. Botsuz ve eski kayıtlı odalar aynen çalışır.
+
+## 9. Başarı ölçütü
+
+- Yalnızca botlardan oluşan çok sayıda deneme oyunu her rol setinde, sıralı ve kaos gecede, takılmadan biter.
+- Açık oylamada köylü botların vampir takımına oy verme oranı: zor > orta > kolay, farklar belirgin; kolay rastgele seçim düzeyindedir.
+- Aynı seviyedeki botlar aynı günde farklı kişilere oy verebilir.
+- Botun kararı, görmemesi gereken bilgi değiştirilince değişmez.
+
+## 10. Yapana bırakılanlar
+
+Puan ağırlıkları, kesin gecikmeler, bot adları, hazır mektuplar ve kutunun mevcut tasarıma uyan görünümü.
