@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  BOT_LEVELS,
   MAX_PLAYERS,
   MIN_PLAYERS,
   ROLES,
@@ -15,6 +16,7 @@ import {
   type RoomSettings,
 } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
+import { BotTag, levelLabel } from "../BotChat.tsx";
 import { RoleArt } from "../RoleArt.tsx";
 import { rich, roleGuide, roleName, serverText, t } from "../i18n/index.tsx";
 import { unlockNarration } from "../narrator.ts";
@@ -102,7 +104,7 @@ export function LobbyScreen({ room, onLeave }: Props) {
                 <Avatar name={p.name} src={avatars[p.id]} size={52} dim={!p.connected} />
                 <span className="pname">
                   {p.name}
-                  {p.isHost && <span title={t("Oda kurucusu")}> 👑</span>}
+                  {p.isHost && <span title={t("Oda kurucusu")}> 👑</span>} <BotTag level={p.bot} />
                 </span>
                 {!p.connected && (
                   <span className={`status${offFor >= GRACE_MS ? " late" : ""}`}>
@@ -118,6 +120,19 @@ export function LobbyScreen({ room, onLeave }: Props) {
             );
           })}
         </ul>
+        {isHost && (
+          <div className="add-bot" role="group" aria-label={t("Bot ekle")}>
+            <span>🤖 {t("Bot ekle")}</span>
+            {BOT_LEVELS.map((level) => (
+              <button key={level} className="btn small-btn" disabled={count >= MAX_PLAYERS || conn !== "open"} onClick={() => send({ t: "ADD_BOT", level })}>
+                + {levelLabel(level)}
+              </button>
+            ))}
+          </div>
+        )}
+        {isHost && view.settings.votingMode === "CLOSED" && view.players.some((p) => p.bot) && (
+          <p className="muted center-text">{t("Botlar açık oylamada daha iyi oynar: kimin kime oy verdiğini görürler.")}</p>
+        )}
       </section>
 
       <RoleSetup count={count} custom={custom} editable={isHost && conn === "open"} onChange={(customRoles) => send({ t: "UPDATE_SETTINGS", settings: { customRoles } })} />

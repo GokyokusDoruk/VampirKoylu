@@ -1,5 +1,6 @@
 // İstemci ↔ sunucu mesajları ve oyuncuya özel görünüm (docs/02 §4).
 import type { GhostColor, GhostHeat } from "./ghosts.ts";
+import type { BotLevel, BotMessage, BotRecap } from "./bots.ts";
 import type { ClipId, MusicPlan } from "./narration.ts";
 import type {
   PoliceDuty,
@@ -62,6 +63,8 @@ export type ClientMessage =
   | { t: "START_GAME" }
   | { t: "PLAY_AGAIN" }
   | { t: "KICK"; playerId: PlayerId }
+  /** Kurucu lobiye bot ekler. */
+  | { t: "ADD_BOT"; level: BotLevel }
   | { t: "LEAVE" }
   | { t: "NARRATION_DONE"; clip: ClipId }
   | { t: "SNAKE_SCORE"; score: number }
@@ -115,6 +118,8 @@ export interface PublicPlayer {
   alive: boolean | null;
   /** Öldüyse açıklanan kategori. */
   revealed: RevealCategory | null;
+  /** Botsa seviyesi. */
+  bot: BotLevel | null;
 }
 
 export interface PlayerView {
@@ -130,6 +135,10 @@ export interface PlayerView {
   music: MusicPlan | null;
   /** Ölülerin yılan oyunundaki en yüksek skor (bu oyun için). */
   snakeBest: { name: string; score: number } | null;
+  /** Gündüz: botların bugün yazdıkları (herkese aynı). */
+  botChat: BotMessage[];
+  /** Yalnızca oyun bitince: her botun yazdıkları ve gerçekte kimden şüphelendiği. */
+  botRecap: BotRecap[] | null;
 }
 
 export interface GameView {

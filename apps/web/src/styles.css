@@ -579,3 +579,20 @@ body:has(.role-dialog[open]) { overflow: hidden; }
 .lang-toggle button.on { background: var(--blood); color: #fff; }
 .lang-toggle:has(+ .intro) { position: fixed; z-index: 1001; }
 .screen { padding-top: max(52px, calc(env(safe-area-inset-top) + 46px)); }
+
+/* Botlar */
+.bot-tag { display: inline-block; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; vertical-align: middle; }
+.bot-tag.zor { color: var(--blood2); border-color: var(--blood); }
+.bot-tag.orta { color: #f0d9a0; }
+.bot-tag.kolay { color: #6feb7d; }
+.add-bot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.add-bot > span { flex: 1 0 auto; font-weight: 700; }
+.bot-chat h2, .bot-recap h2 { margin-bottom: 8px; }
+.bot-lines { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: rgba(0, 0, 0, .22); }
+.bot-lines p { margin: 0; display: flex; flex-direction: column; font-size: 15px; overflow-wrap: anywhere; }
+.bot-lines b { font-size: 12px; color: var(--muted); }
+.bot-recap details { border-top: 1px solid var(--line); padding: 10px 0; }
+.bot-recap summary { cursor: pointer; font-weight: 700; min-height: 32px; }
+.bot-recap-row { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; font-size: 14px; overflow-wrap: anywhere; }
+.bot-recap-row small { color: var(--muted); }
+.bot-recap-row small.bad { color: var(--blood2); }

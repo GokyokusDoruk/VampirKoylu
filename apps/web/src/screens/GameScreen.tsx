@@ -4,6 +4,7 @@ import { Capacitor } from "@capacitor/core";
 import { KeepAwake } from "@capacitor-community/keep-awake";
 import { MAX_LETTER_LENGTH, MUSIC_CUES, ROLES, ghostHeat, isEvil, SKIP_VOTE, type GhostColor, type InfoNote, type VoteVerdict, type NightTurnKind, type RevealCategory, type RevealFrame, type RoleId, type ClientMessage, type GameAction, type PhaseView, type PlayerId, type PlayerView, type PoliceDuty, type PublicPlayer, type SeerResult, type ShavedRole } from "@vk/engine";
 import { Avatar } from "../Avatar.tsx";
+import { BotChat, BotRecapList, BotTag } from "../BotChat.tsx";
 import { Center } from "../Fit.tsx";
 import { RoleArt } from "../RoleArt.tsx";
 import { Snake } from "../Snake.tsx";
@@ -468,7 +469,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave
                 return (
                   <li key={p.id}>
                     <Avatar name={p.name} src={avatarOf(p.id)} size={44} dim={p.alive === false} />
-                    <span className="pname">{p.name}</span>
+                    <span className="pname">{p.name} <BotTag level={p.bot} /></span>
                     <span className={role && isEvil(role) ? "tagx bad" : "tagx"}>{role ? roleName(role) : "—"}</span>
                     {role && <RoleArt role={role} size={34} />}
                   </li>
@@ -476,6 +477,7 @@ function PhaseBody({ phase, view, now, act, byId, avatarOf, onPlayAgain, onLeave
               })}
             </ul>
           </section>
+          {view.botRecap && <BotRecapList recap={view.botRecap} name={name} />}
           {view.me.isHost ? (
             <button className="btn primary big" onClick={onPlayAgain}>
               {t("Yeni oyun (lobiye dön)")}
@@ -830,7 +832,7 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick, ghosts, onGhost }:
                 <Avatar name={p.name} src={avatarOf(p.id)} size={44} dim={dead || !p.connected} />
                 <span className="pname">
                   <PName id={p.id}>{p.name}</PName>
-                  {p.id === me && <span className="muted"> {t("(sen)")}</span>}
+                  {p.id === me && <span className="muted"> {t("(sen)")}</span>} <BotTag level={p.bot} />
                   {!dead && phase.silenced.includes(p.id) && " 🤫"}
                   {!dead && phase.singers.includes(p.id) && " 🎤"}
                   {!dead && phase.cuffs.some((c) => c.includes(p.id)) && " 🔗"}
@@ -869,6 +871,7 @@ function DayVoting({ phase, view, now, act, avatarOf, onKick, ghosts, onGhost }:
         </li>
       </ul>
 
+      {view.players.some((p) => p.bot) && <BotChat messages={view.botChat} name={name} />}
     </>
   );
 }

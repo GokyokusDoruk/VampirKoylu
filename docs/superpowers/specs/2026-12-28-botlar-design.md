@@ -96,6 +96,8 @@ Gündüz oylama listesinin en altında durur. Herkes okur (ölüler dahil), yaln
 - Yaşayan her bot günde 1–2 cümle yazar. Cümle botun düşüncesinden seçilir; {rol} yalnızca o oyunda bulunan rollerden olur.
 - **Vampir bot yalan söyler:** masumu suçlar, arkadaşını aklar. Kolay beceriksizce, zor inandırıcı biçimde.
 - Köylü bot düşündüğünü yazar.
+- **Bilgi veren roller** (Polis, Yedek Polis, Duktur, Bekçi, Falcı, Medyum, Berber) gücünü mantıklı ama yanılabilir kullanır; kimse %100 bilmez. Rolünü ve bildiklerini **ilk gün asla**, ikinci günden sonra **yalnızca bazen** açıklar: "Ben Polis: Ali vampir takımından, Can köylü takımından."
+- Zor vampir bot çok seyrek olarak Polis taklidi yapar (oyunda en fazla bir kez). Botlar açıklamalara körü körüne inanmaz; zor bot çelişen sözü fark eder.
 - Kaynana'nın susturduğu bot o gün yazmaz. Türkücü'nün seçtiğinin cümlesi ♪ ile çıkar (öneri). Ölen bot yazmaz.
 - Cümleler telefonun diline göre Türkçe ya da İngilizce görünür (oyun iki dilli).
 - Oyun bitince her botun gün gün **ne yazdığı ve gerçekte kimden şüphelendiği** listelenir. Oyun sürerken gerçek düşünceler hiçbir telefona gönderilmez.
