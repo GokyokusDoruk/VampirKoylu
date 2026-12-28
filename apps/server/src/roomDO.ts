@@ -1,7 +1,9 @@
 // Her oda kodu için bir Durable Object: bağlantılar, kalıcılık, yayın. Kurallar room.ts / @vk/engine'de.
 import { DurableObject } from "cloudflare:workers";
 import { GhostBoard, nextDeadline, randomSeed, upgradeGame, type ClientMessage, type Effect, type ErrorCode, type ErrorResponse, type JoinResponse, type PlayerId, type ServerMessage } from "@vk/engine";
+import { nextBotAt, runBots, syncBots } from "./bots.ts";
 import {
+  addBot,
   createRoom,
   applyGameEvent,
   applyPlayerAction,
@@ -133,6 +135,8 @@ export class RoomDO extends DurableObject<Env> {
         if (res.ok) this.closeSocketsOf(msg.playerId, CLOSE_KICKED, "Odadan çıkarıldın");
         return this.apply(ws, res);
       }
+      case "ADD_BOT":
+        return this.apply(ws, addBot(room, playerId, msg.level, newPlayerId(), Date.now()));
       case "LEAVE": {
         const res = leaveRoom(room, playerId);
         if (!res.ok) return this.sendError(ws, res.error, res.message);
@@ -193,6 +197,14 @@ export class RoomDO extends DurableObject<Env> {
         return;
       }
     }
+    const botAt = nextBotAt(room);
+    if (botAt !== null && botAt <= now) {
+      const step = runBots(room, now, this.ghosts.heat(now));
+      await this.save(step.room);
+      this.runEffects(step.effects);
+      this.broadcastViews();
+      return;
+    }
     await this.scheduleAlarm();
   }
 
@@ -248,6 +260,7 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   private async save(room: RoomRecord): Promise<void> {
+    room = syncBots(room, Date.now());
     this.room = this.sockets().length > 0 ? { ...room, lastActivityAt: Date.now() } : room;
     await this.ctx.storage.put("room", this.room);
     await this.scheduleAlarm();
@@ -259,13 +272,12 @@ export class RoomDO extends DurableObject<Env> {
     return last + (this.sockets().length > 0 ? STALE_TTL_MS : EMPTY_TTL_MS);
   }
 
-  /** Alarm: oyunun bir sonraki son tarihi ya da odanın kapanma anı, hangisi önceyse. */
+  /** Alarm: oyunun bir sonraki son tarihi, sıradaki bot hamlesi ya da odanın kapanma anı, hangisi önceyse. */
   private async scheduleAlarm(): Promise<void> {
     const room = this.room;
     if (!room) return;
     const idleAt = this.expiresAt(room);
-    const deadline = runningDeadline(room);
-    await this.ctx.storage.setAlarm(Math.max(Date.now() + 10, deadline === null ? idleAt : Math.min(deadline, idleAt)));
+    await this.ctx.storage.setAlarm(Math.max(Date.now() + 10, Math.min(idleAt, runningDeadline(room) ?? Infinity, nextBotAt(room) ?? Infinity)));
   }
 
   private sockets(): { ws: WebSocket; playerId: PlayerId }[] {

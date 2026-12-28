@@ -416,3 +416,19 @@ Kurtarma ve her ölüm ayrı ekranlarda sırayla çıkar.
 - Aynı isme yeşil ve kırmızı dokunuşlar birbirini götürür. Kimin boyadığı kimseye gönderilmez.
 - **Ölüler artık kimsenin rolünü bilmez** (S6 kalktı): roller telefonlarına oyun bitene kadar gönderilmez. Boyamak yalnızca tahmindir, yanıltmak serbesttir.
 - Oyunun durumunu değiştirmez, kaydedilmez. Renkler saniyede en çok 5 kez yayınlanır.
+
+## 20. Botlar (v10)
+
+Kurucu lobide istediği kadar **kolay / orta / zor** bot ekler (oda en fazla 20 kişi). Bot normal oyuncudur: aynı kurallar, aynı süreler. Botun adıyla bir insan girerse ad insanın olur, bot başka ada geçer. Odada yalnızca botlar kalırsa oda kapanır.
+
+- **Gördüğü:** yalnızca o koltuktaki telefonun göreceği. Kimin kime oy verdiğini ancak açık oylamada bilir.
+- **Kolay:** rastgele oynar, bildiğini bile çoğu zaman kullanmaz. **Orta:** son iki günün oylarına, ölümlere ve öğrendiklerine bakar. **Zor:** bütün oyunu hatırlar, her ölümden sonra oyları baştan değerlendirir, açıklamaların çelişkisini fark eder.
+- Oy her botun kendi şüphe puanlarıyla ağırlıklı kuradır; aynı seviyedeki botlar farklı kişilere oy verebilir.
+- **Süre:** cümleler tartışmanın ilk yarısında, oylar ikinci yarısında rastgele saniyelerde gelir. Oy verebilen bütün insanlar oy verdiyse (ya da hiç kalmadıysa) botlar 12 saniye içinde bitirir.
+- **Sohbet:** gündüz ekranının altındaki kutuya yalnızca botlar yazar; yaşayan her bot günde 1–2 kalıp cümle. Vampir bot yalan söyler. Susturulan yazmaz, Türkücü'nün seçtiği ♪ ile yazar.
+- **Rol açıklama:** bilgi veren roller bildiklerini ilk gün hiç, sonra yalnızca bazen açıklar. Vampir botlar her köylü rolünün sahtesini uydurabilir; köylü bot da arada başka bir rolü sahiplenir ama kimseyi suçlamaz.
+- **İlk gündüz:** her bot %95 ihtimalle "Kimse ölmesin"e basar.
+- **Gece:** bot hamlesi rastgele 3–7 sn arasında biter; tur, sahibi ölü rolün sahte turuyla aynı uzunlukta (6–10 sn) sürer.
+- **Atışma:** her gündüz bir kez üç bot (iki bot varsa ikisi) sırayla atışır; yalnızca eğlencedir, kimsenin şüphesini etkilemez.
+- **İtiraf:** en çok oyu alan ve çoğunluğa 1–2 oyu kalan bot, günde bir kez %10 ihtimalle rolünü itiraf eder (%60 doğru, %40 yalan); etmezse bazen köyü tehdit eder.
+- Oyun bitince her botun gün gün yazdıkları ve gerçekte kimden şüphelendiği listelenir; oyun sürerken telefonlara gönderilmez.

@@ -9,6 +9,9 @@ import {
   assignRoles,
   createGame,
   defaultRoleCounts,
+  freeBotName,
+  BOT_LEVELS,
+  newBots,
   isRoleCountsDraft,
   makeConfig,
   musicFor,
@@ -16,6 +19,9 @@ import {
   reduce,
   validateRoleCounts,
   viewFor,
+  type BotLevel,
+  type BotRecap,
+  type BotsState,
   type Effect,
   type ErrorCode,
   type GameEvent,
@@ -49,6 +55,8 @@ export interface Member {
   joinedAt: Millis;
   /** null = bağlı (veya hiç bağlanmadı ama yeni katıldı). */
   disconnectedSince: Millis | null;
+  /** Botsa seviyesi (insanlarda yok). */
+  bot?: BotLevel;
 }
 
 export interface RoomRecord {
@@ -64,6 +72,8 @@ export interface RoomRecord {
   lawyerSong?: 0 | 1;
   /** Ölülerin yılan oyunu rekoru (oyun başında sıfırlanır). */
   snakeBest?: { playerId: PlayerId; score: number } | null;
+  /** Botların hafızası, sohbeti ve bekleyen hamleleri; botsuz oyunda yok. */
+  bots?: BotsState | null;
   /** Kurucu oyun sırasında çıktıysa çıktığı an; dönene kadar oyun durur. */
   pausedAt?: Millis | null;
   /** Son bağlantı / mesaj anı; kimse yokken oda bu kadar sonra silinir. */
@@ -135,7 +145,11 @@ export function joinRoom(
   const { name } = profile.value;
 
   const existing = room.members.find((m) => sameName(m.name, name));
-  if (existing) {
+  if (existing?.bot && room.status !== "IN_GAME") {
+    // Ad insanın olur; bot boştaki başka bir ada geçer.
+    const renamed = freeBotName(room.members.map((m) => m.name), Math.random);
+    room = { ...room, members: room.members.map((m) => (m.id === existing.id ? { ...m, name: renamed } : m)) };
+  } else if (existing && !existing.bot) {
     if (isConnected(existing.id)) return fail("AD_ALINMIS", "Bu kullanıcı adı odada kullanılıyor");
     const members = room.members.map((m) =>
       m.id === existing.id ? { ...m, tokenHash, avatar: profile.value.avatar ?? m.avatar } : m,
@@ -150,6 +164,13 @@ export function joinRoom(
   return ok({ room: { ...room, members: [...room.members, member] }, playerId: newPlayerId, rejoined: false });
 }
 
+/** Kurucu yokken geçen süre kadar botların bekleyen saatleri de ileri kayar. */
+const shiftBots = (bots: BotsState, ms: Millis): BotsState => ({
+  ...bots,
+  plan: Object.fromEntries(Object.entries(bots.plan).map(([id, p]) => [id, { ...p, at: p.at + ms }])),
+  say: bots.say.map((s) => ({ ...s, at: s.at + ms })),
+});
+
 export function findByTokenHash(room: RoomRecord, tokenHash: string): Member | undefined {
   return room.members.find((m) => m.tokenHash === tokenHash);
 }
@@ -157,7 +178,7 @@ export function findByTokenHash(room: RoomRecord, tokenHash: string): Member | u
 export function markConnected(room: RoomRecord, playerId: PlayerId, now: Millis): RoomRecord {
   if (playerId === room.hostId && room.pausedAt != null) {
     // Kurucu döndü: oyun kaldığı saniyeden sürer.
-    room = { ...room, pausedAt: null, game: room.game && shiftGame(room.game, now - room.pausedAt) };
+    room = { ...room, pausedAt: null, game: room.game && shiftGame(room.game, now - room.pausedAt), ...(room.bots ? { bots: shiftBots(room.bots, now - room.pausedAt) } : {}) };
   }
   return { ...room, members: room.members.map((m) => (m.id === playerId ? { ...m, disconnectedSince: null } : m)) };
 }
@@ -184,6 +205,16 @@ export function updateSettings(room: RoomRecord, by: PlayerId, patch: Partial<Ro
   return ok({ ...room, settings: s });
 }
 
+/** Kurucu lobiye bot ekler; botun oturumu yoktur, hep bağlı sayılır. */
+export function addBot(room: RoomRecord, by: PlayerId, level: BotLevel, id: PlayerId, now: Millis, rnd: () => number = Math.random): Result<RoomRecord> {
+  if (by !== room.hostId) return fail("YETKI_YOK", "Botu yalnızca oda kurucusu ekleyebilir");
+  if (room.status !== "LOBBY") return fail("OYUN_BASLADI", "Bot yalnızca lobide eklenebilir");
+  if (!BOT_LEVELS.includes(level)) return fail("GECERSIZ_HAMLE", "Bot seviyesi geçersiz");
+  if (room.members.length >= MAX_PLAYERS) return fail("ODA_DOLU", `Oda dolu (en fazla ${MAX_PLAYERS} kişi)`);
+  const name = freeBotName(room.members.map((m) => m.name), rnd);
+  return ok({ ...room, members: [...room.members, { id, name, avatar: null, tokenHash: "", joinedAt: now, disconnectedSince: null, bot: level }] });
+}
+
 /** Lobide host herkesi çıkarabilir. Oyun sırasında çıkarma motora (REMOVE_PLAYER) gider — Task 4. */
 export function kickFromLobby(room: RoomRecord, by: PlayerId, target: PlayerId): Result<RoomRecord> {
   if (by !== room.hostId) return fail("YETKI_YOK", "Oyuncuyu yalnızca oda kurucusu çıkarabilir");
@@ -197,12 +228,12 @@ export function kickFromLobby(room: RoomRecord, by: PlayerId, target: PlayerId):
 export function leaveRoom(room: RoomRecord, playerId: PlayerId): Result<RoomRecord | null> {
   if (room.status === "IN_GAME") return fail("OYUN_BASLADI", "Oyun sırasında ayrılmak için host seni oyundan çıkarmalı");
   const next = removeMember(room, playerId);
-  return ok(next.members.length === 0 ? null : next);
+  return ok(next.members.some((m) => !m.bot) ? next : null); // yalnızca botlar kaldıysa da oda kapanır
 }
 
 function removeMember(room: RoomRecord, playerId: PlayerId): RoomRecord {
   const members = room.members.filter((m) => m.id !== playerId);
-  const successor = members[0]?.id ?? room.hostId; // en eski üye
+  const successor = members.find((m) => !m.bot)?.id ?? room.hostId; // en eski insan üye
   return {
     ...room,
     members,
@@ -223,18 +254,33 @@ export function roomView(room: RoomRecord, playerId: PlayerId, isConnected: (id:
     players: room.members.map((m) => ({
       id: m.id,
       name: m.name,
-      connected: isConnected(m.id),
+      connected: m.bot !== undefined || isConnected(m.id),
       disconnectedSince: isConnected(m.id) ? null : m.disconnectedSince,
       isHost: m.id === room.hostId,
       alive: status?.[m.id]?.alive ?? null,
       revealed: status?.[m.id]?.revealed ?? null,
+      bot: m.bot ?? null,
     })),
     settings: room.settings,
     paused: room.pausedAt != null,
     game: game ? viewFor(game, playerId) : null,
     music: game && isNarrator ? musicFor(game) : null,
     snakeBest: snakeBestView(room),
+    botChat: game?.phase.kind === "DAY" ? (room.bots?.chat.filter((m) => m.round === game.round) ?? []) : [],
+    botRecap: room.status === "POST_GAME" && room.bots ? botRecap(room.bots) : null,
   };
+}
+
+/** Oyun sonu dökümü; oyun sürerken gerçek düşünceler hiçbir telefona gitmez. */
+function botRecap(bots: BotsState): BotRecap[] {
+  const rounds = [...new Set([...bots.chat, ...bots.thoughts].map((x) => x.round))].sort((a, b) => a - b);
+  return rounds.flatMap((round) =>
+    Object.keys(bots.seats).flatMap((by) => {
+      const said = bots.chat.filter((m) => m.round === round && m.by === by).map((m) => m.line);
+      const thought = bots.thoughts.find((x) => x.round === round && x.by === by);
+      return said.length > 0 || thought ? [{ round, by, said, thought: thought ? { target: thought.target, evil: thought.evil } : null }] : [];
+    }),
+  );
 }
 
 export const MAX_SNAKE_SCORE = 400;
@@ -272,7 +318,9 @@ export function startGame(room: RoomRecord, by: PlayerId, now: Millis, seed: num
 
   const assignment = assignRoles(ids, counts, seed);
   const { state, effects } = createGame({ id: gameId, playerIds: ids, assignment, config: makeConfig(room.settings), now, lawyerSong: room.lawyerSong ?? (seed % 2 === 0 ? 0 : 1) });
-  return ok({ room: { ...room, status: "IN_GAME", game: state, snakeBest: null, lastActivityAt: now }, effects });
+  const levels = Object.fromEntries(room.members.flatMap((m) => (m.bot ? [[m.id, m.bot]] : [])));
+  const bots = Object.keys(levels).length > 0 ? newBots(levels, seed ^ 0x5bd1e995) : null;
+  return ok({ room: { ...room, status: "IN_GAME", game: state, snakeBest: null, bots, lastActivityAt: now }, effects });
 }
 
 const PLAYER_ACTIONS: ReadonlySet<string> = new Set<GameAction["type"]>(["ACK_ROLE", "DAY_VOTE", "HUNTER_FIRE", "HUNTER_TARGET", "BET", "NIGHT_PICK", "LETTER", "DEFEND", "SHEPHERD_PICK", "REVENGE_PICK"]);
@@ -317,7 +365,7 @@ export function speechFor(room: RoomRecord, e: Extract<Effect, { type: "NARRATE"
 export function playAgain(room: RoomRecord, by: PlayerId): Result<RoomRecord> {
   if (by !== room.hostId) return fail("YETKI_YOK", "Yeni oyunu yalnızca oda kurucusu açabilir");
   if (room.status !== "POST_GAME") return fail("GECERSIZ_HAMLE", "Oyun henüz bitmedi");
-  return ok({ ...room, status: "LOBBY", game: null });
+  return ok({ ...room, status: "LOBBY", game: null, bots: null });
 }
 
 /** Oyun sırasında host, 2 dakikadır bağlı olmayan oyuncuyu çıkarabilir (S9). */
