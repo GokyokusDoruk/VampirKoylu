@@ -1,6 +1,6 @@
 # Botlar: tasarım
 
-> Durum: onay bekliyor. "(öneri)" yazanlar konuşmada açıkça karara bağlanmadı; onayla birlikte kesinleşir.
+> Durum: **ONAYLANDI.** "(öneri)" yazanlar da onayla kesinleşti.
 
 ## 1. Amaç
 
